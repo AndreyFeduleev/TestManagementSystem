@@ -11,9 +11,11 @@
 - **Экспорт и импорт Excel (`.xlsx`):**
   - Маршруты `GET /api/v1/projects/:projectId/export/xlsx` и `POST /api/v1/projects/:projectId/import/xlsx` на базе `exceljs` с защитой от инъекции формул (`sanitizeCsvCell`), проверкой ZIP-сигнатуры, лимитом размера (`CSV_MAX_MB`) и поддержкой режимов `create` / `upsert`.
   - В библиотеке тестов добавлена кнопка экспорта **XLSX**, а в модальном окне импорта появилась вкладка **XLSX**.
+- **История версий (ревизий) тест-кейсов и чек-листов:**
+  - Миграция БД [`003_item_revisions.ts`](apps/server/src/db/migrations/003_item_revisions.ts) (`test_item_revisions`), сервис [`revisionService.ts`](apps/server/src/services/revisionService.ts) и маршруты `GET /api/v1/items/:itemId/revisions` и `POST /api/v1/items/:itemId/revisions/:revisionId/restore`.
+  - В редакторе тест-кейса/чек-листа добавлена вкладка **«История версий»** с просмотром изменений по версиям и откатом к выбранной ревизии через `ConfirmModal`.
 
 ### Запланировано далее
-- История версий (ревизий) тест-кейсов.
 - Корпоративный **SSO (OIDC / LDAP)**.
 
 ---

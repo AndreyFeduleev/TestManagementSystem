@@ -234,6 +234,13 @@ export const api = {
     apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}/restore`, { method: 'POST' }),
   purgeItem: (itemId: string) =>
     apiFetch<{ ok: boolean }>(`/api/v1/items/${itemId}/purge`, { method: 'DELETE' }),
+  listItemRevisions: (itemId: string) =>
+    apiFetch<{ revisions: import('./types').TestItemRevision[] }>(`/api/v1/items/${itemId}/revisions`),
+  restoreItemRevision: (itemId: string, revisionId: string) =>
+    apiFetch<{ item: TestItemDetail; restoredFromVersion: number; newVersion: number }>(
+      `/api/v1/items/${itemId}/revisions/${revisionId}/restore`,
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
 
   exportCsvUrl: (projectId: string, suiteId?: string) => {
     const qs = new URLSearchParams();

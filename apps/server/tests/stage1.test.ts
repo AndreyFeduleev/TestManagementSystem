@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   'sessions',
   'suites',
   'tags',
+  'test_item_revisions',
   'test_item_tags',
   'test_items',
   'test_runs',

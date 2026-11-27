@@ -249,3 +249,27 @@ export interface ProjectIntegration {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface TestItemRevisionSnapshot {
+  suiteId: string | null;
+  title: string;
+  description: string | null;
+  preconditions: string | null;
+  priority: Priority;
+  status: TestItemStatus;
+  automationStatus: AutomationStatus;
+  tags: string[];
+  steps: { action: string; expectedResult: string }[];
+  checklistItems: { section: string | null; title: string; expectedHint: string | null }[];
+}
+
+export interface TestItemRevision {
+  id: string;
+  testItemId: string;
+  version: number;
+  changeType: 'created' | 'updated' | 'restored' | 'imported';
+  snapshot: TestItemRevisionSnapshot;
+  createdBy: string | null;
+  authorName: string | null;
+  createdAt: string;
+}

@@ -184,6 +184,16 @@ export interface AttachmentsTable {
   created_at: string;
 }
 
+export interface TestItemRevisionsTable {
+  id: string;
+  test_item_id: string;
+  version: number;
+  change_type: 'created' | 'updated' | 'restored' | 'imported';
+  snapshot_json: string;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -201,4 +211,5 @@ export interface Database {
   integrations: IntegrationsTable;
   issue_links: IssueLinksTable;
   attachments: AttachmentsTable;
+  test_item_revisions: TestItemRevisionsTable;
 }

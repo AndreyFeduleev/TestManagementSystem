@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, FileText, Paperclip, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, FileText, History, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
+import { ConfirmModal } from './ConfirmModal';
 import type {
   Attachment,
   AutomationStatus,
@@ -9,6 +10,7 @@ import type {
   Suite,
   TestItemDetail,
   TestItemKind,
+  TestItemRevision,
   TestItemStatus,
 } from '../types';
 
@@ -73,6 +75,72 @@ export function ItemEditorModal({
     editingItem?.attachments ?? [],
   );
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [activeTab, setActiveTab] = useState<'editor' | 'history'>('editor');
+  const [revisions, setRevisions] = useState<TestItemRevision[]>([]);
+  const [revisionsLoading, setRevisionsLoading] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<TestItemRevision | null>(null);
+  const [restoring, setRestoring] = useState(false);
+
+  const loadRevisions = async () => {
+    if (!editingItem) return;
+    setRevisionsLoading(true);
+    setError(null);
+    try {
+      const res = await api.listItemRevisions(editingItem.id);
+      setRevisions(res.revisions);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load revisions');
+    } finally {
+      setRevisionsLoading(false);
+    }
+  };
+
+  const handleTabSwitch = (tab: 'editor' | 'history') => {
+    setActiveTab(tab);
+    if (tab === 'history') {
+      void loadRevisions();
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!editingItem || !restoreTarget) return;
+    setRestoring(true);
+    setError(null);
+    try {
+      await api.restoreItemRevision(editingItem.id, restoreTarget.id);
+      setRestoreTarget(null);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to restore revision');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const describeDiff = (cur: TestItemRevision, prev?: TestItemRevision): string[] => {
+    if (!prev) return [];
+    const diffs: string[] = [];
+    if (cur.snapshot.title !== prev.snapshot.title) diffs.push(t('title'));
+    if (cur.snapshot.priority !== prev.snapshot.priority) diffs.push(t('priority'));
+    if (cur.snapshot.status !== prev.snapshot.status) diffs.push(t('status'));
+    if (cur.snapshot.automationStatus !== prev.snapshot.automationStatus) diffs.push(t('automation'));
+    if ((cur.snapshot.description ?? '') !== (prev.snapshot.description ?? ''))
+      diffs.push(t('projectDesc'));
+    if ((cur.snapshot.preconditions ?? '') !== (prev.snapshot.preconditions ?? ''))
+      diffs.push(t('preconditions'));
+    if (cur.snapshot.suiteId !== prev.snapshot.suiteId) diffs.push(t('suite'));
+    if (JSON.stringify(cur.snapshot.tags) !== JSON.stringify(prev.snapshot.tags))
+      diffs.push(t('tagsLabel'));
+    if (JSON.stringify(cur.snapshot.steps) !== JSON.stringify(prev.snapshot.steps))
+      diffs.push(t('revisionStepsCount'));
+    if (
+      JSON.stringify(cur.snapshot.checklistItems) !==
+      JSON.stringify(prev.snapshot.checklistItems)
+    ) {
+      diffs.push(t('revisionChecklistCount'));
+    }
+    return diffs;
+  };
 
   const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -207,7 +275,128 @@ export function ItemEditorModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        {editingItem && (
+          <div className="px-4 sm:px-6 pt-2.5 border-b border-slate-200 flex gap-2 bg-slate-50/70">
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('editor')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 cursor-pointer ${
+                activeTab === 'editor'
+                  ? 'border-indigo-600 text-indigo-700 bg-white'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t('tabEditor')}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('history')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 cursor-pointer inline-flex items-center gap-1.5 ${
+                activeTab === 'history'
+                  ? 'border-indigo-600 text-indigo-700 bg-white'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>{t('tabHistory')}</span>
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'history' && editingItem ? (
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-3">
+            {error && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                {error}
+              </div>
+            )}
+            {revisionsLoading ? (
+              <div className="py-8 text-center text-sm text-slate-500">...</div>
+            ) : revisions.length === 0 ? (
+              <div className="py-8 text-center text-sm text-slate-500">
+                {t('revisionHistoryEmpty')}
+              </div>
+            ) : (
+              revisions.map((rev, idx) => {
+                const isCurrent = idx === 0;
+                const prev = revisions[idx + 1];
+                const diffs = describeDiff(rev, prev);
+                const changeLabel =
+                  rev.changeType === 'created'
+                    ? t('revisionCreated')
+                    : rev.changeType === 'restored'
+                      ? t('revisionRestored')
+                      : rev.changeType === 'imported'
+                        ? t('revisionImported')
+                        : t('revisionUpdated');
+
+                return (
+                  <div
+                    key={rev.id}
+                    className="p-3.5 rounded-lg border border-slate-200 bg-slate-50/60 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="px-2 py-0.5 rounded bg-slate-200 font-mono font-semibold text-slate-800">
+                          v{rev.version}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
+                          {changeLabel}
+                        </span>
+                        {isCurrent && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                            {t('revisionCurrentBadge')}
+                          </span>
+                        )}
+                        <span className="text-slate-500">
+                          {rev.authorName ?? 'System'} · {new Date(rev.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                      {!isCurrent && (
+                        <button
+                          type="button"
+                          onClick={() => setRestoreTarget(rev)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>{t('revisionRestoreBtn')}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="text-sm font-medium text-slate-900">{rev.snapshot.title}</div>
+                    <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+                      <span>{tPriority(rev.snapshot.priority)}</span>
+                      <span>·</span>
+                      <span>{tItemStatus(rev.snapshot.status)}</span>
+                      <span>·</span>
+                      <span>
+                        {kind === 'case'
+                          ? `${t('revisionStepsCount')}: ${rev.snapshot.steps.length}`
+                          : `${t('revisionChecklistCount')}: ${rev.snapshot.checklistItems.length}`}
+                      </span>
+                      {rev.snapshot.tags.length > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{rev.snapshot.tags.join(', ')}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {prev && (
+                      <div className="text-xs text-slate-500">
+                        {diffs.length > 0
+                          ? `${t('revisionChanges')}: ${diffs.join(', ')}`
+                          : t('revisionNoChanges')}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {error && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
               {error}
@@ -597,7 +786,22 @@ export function ItemEditorModal({
             </button>
           </div>
         </form>
+        )}
       </div>
+
+      {restoreTarget && (
+        <ConfirmModal
+          open={true}
+          title={t('revisionRestoreConfirmTitle')}
+          message={`${t('revisionRestoreConfirmMsg')} (v${restoreTarget.version})`}
+          confirmLabel={t('revisionRestoreBtn')}
+          cancelLabel={t('cancel')}
+          danger={false}
+          loading={restoring}
+          onCancel={() => setRestoreTarget(null)}
+          onConfirm={() => void handleConfirmRestore()}
+        />
+      )}
     </div>
   );
 }

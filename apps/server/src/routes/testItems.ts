@@ -18,6 +18,12 @@ import {
   getTestItemDetail,
   syncItemTags,
 } from '../services/repositoryService.js';
+import {
+  ensureInitialRevisionIfMissing,
+  listTestItemRevisions,
+  recordTestItemRevision,
+  restoreTestItemRevision,
+} from '../services/revisionService.js';
 
 export async function registerTestItemRoutes(
   app: FastifyInstance,
@@ -308,6 +314,7 @@ export async function registerTestItemRoutes(
         }
 
         await syncItemTags(trx, projectId, id, input.tags);
+        await recordTestItemRevision(trx, id, actorId, 'created');
         return id;
       });
 
@@ -361,6 +368,12 @@ export async function registerTestItemRoutes(
       }
 
       await dbHandle.db.transaction().execute(async (trx) => {
+        await ensureInitialRevisionIfMissing(
+          trx,
+          itemId,
+          existing.updated_by ?? existing.created_by,
+        );
+
         const updates: {
           suite_id?: string | null;
           title?: string;
@@ -429,6 +442,8 @@ export async function registerTestItemRoutes(
         if (input.tags !== undefined) {
           await syncItemTags(trx, existing.project_id, itemId, input.tags);
         }
+
+        await recordTestItemRevision(trx, itemId, request.currentUser?.id ?? null, 'updated');
       });
 
       const item = await getTestItemDetail(dbHandle.db, itemId);
@@ -547,6 +562,40 @@ export async function registerTestItemRoutes(
       });
 
       return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { itemId: string } }>(
+    '/api/v1/items/:itemId/revisions',
+    { preHandler: requirePermission('items.read') },
+    async (request, reply) => {
+      const revisions = await listTestItemRevisions(dbHandle.db, request.params.itemId);
+      return reply.send({ revisions });
+    },
+  );
+
+  app.post<{ Params: { itemId: string; revisionId: string } }>(
+    '/api/v1/items/:itemId/revisions/:revisionId/restore',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const { itemId, revisionId } = request.params;
+      const { restoredFromVersion, newVersion } = await restoreTestItemRevision(
+        dbHandle.db,
+        itemId,
+        revisionId,
+        request.currentUser?.id ?? null,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'item.revision_restored',
+        entityType: 'test_item',
+        entityId: itemId,
+        metadata: { restoredFromVersion, newVersion },
+      });
+
+      const item = await getTestItemDetail(dbHandle.db, itemId);
+      return reply.send({ item, restoredFromVersion, newVersion });
     },
   );
 }
