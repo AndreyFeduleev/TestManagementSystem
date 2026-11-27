@@ -1,5 +1,6 @@
-import { JsonImportInputSchema } from '@testfed/shared';
+import { JsonImportInputSchema, XlsxImportInputSchema } from '@testfed/shared';
 import type { FastifyInstance } from 'fastify';
+import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { requirePermission } from '../auth/plugin.js';
 import { recordAuditEvent } from '../auth/audit.js';
@@ -8,8 +9,13 @@ import {
   exportProjectMarkdown,
   importProjectJson,
 } from '../services/formatsService.js';
+import { exportProjectXlsx, importProjectXlsx } from '../services/xlsxService.js';
 
-export async function registerFormatRoutes(app: FastifyInstance, dbHandle: DbHandle) {
+export async function registerFormatRoutes(
+  app: FastifyInstance,
+  config: AppConfig,
+  dbHandle: DbHandle,
+) {
   app.get<{
     Params: { projectId: string };
     Querystring: {
@@ -91,6 +97,71 @@ export async function registerFormatRoutes(app: FastifyInstance, dbHandle: DbHan
         .header('Content-Type', 'text/markdown; charset=utf-8')
         .header('Content-Disposition', `attachment; filename="${projectKey.toLowerCase()}-cases.md"`);
       return reply.send(markdownText);
+    },
+  );
+
+  app.get<{
+    Params: { projectId: string };
+    Querystring: {
+      suiteId?: string;
+      kind?: string;
+      priority?: string;
+      status?: string;
+      tag?: string;
+      q?: string;
+    };
+  }>(
+    '/api/v1/projects/:projectId/export/xlsx',
+    { preHandler: requirePermission('export.csv') },
+    async (request, reply) => {
+      const { projectKey, buffer } = await exportProjectXlsx(
+        dbHandle.db,
+        request.params.projectId,
+        request.query,
+      );
+
+      reply
+        .header(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        .header(
+          'Content-Disposition',
+          `attachment; filename="${projectKey.toLowerCase()}-cases.xlsx"`,
+        );
+      return reply.send(buffer);
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/import/xlsx',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const input = XlsxImportInputSchema.parse(request.body);
+      const maxBytes = config.CSV_MAX_MB * 1024 * 1024;
+      const result = await importProjectXlsx(
+        dbHandle.db,
+        request.params.projectId,
+        request.currentUser?.id ?? null,
+        input,
+        maxBytes,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'items.imported_xlsx',
+        entityType: 'project',
+        entityId: request.params.projectId,
+        metadata: {
+          mode: input.mode,
+          createdCases: result.createdCases,
+          createdChecklists: result.createdChecklists,
+          updatedItems: result.updatedItems,
+          createdSuites: result.createdSuites,
+        },
+      });
+
+      return reply.code(200).send(result);
     },
   );
 }

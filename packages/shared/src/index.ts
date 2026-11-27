@@ -352,6 +352,12 @@ export const JsonImportInputSchema = z.object({
 });
 export type JsonImportInput = z.infer<typeof JsonImportInputSchema>;
 
+export const XlsxImportInputSchema = z.object({
+  mode: CsvImportModeSchema.default('create'),
+  dataBase64: z.string().min(1),
+});
+export type XlsxImportInput = z.infer<typeof XlsxImportInputSchema>;
+
 export const CreateIssueLinkInputSchema = z.object({
   provider: IssueProviderSchema.default('generic'),
   externalKey: z.string().trim().min(1).max(100),

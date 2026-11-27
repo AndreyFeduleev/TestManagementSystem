@@ -272,14 +272,12 @@ function parseTags(raw: string): string[] {
   );
 }
 
-export function parseTestItemsFromCsv(
-  csvText: string,
+export function parseTestItemsFromRows(
+  rows: string[][],
   options?: {
-    delimiter?: CsvDelimiter;
     columnMap?: Partial<Record<CsvFieldName, string>>;
   },
 ): {
-  detectedDelimiter: CsvDelimiter;
   headers: string[];
   suggestedMapping: Partial<Record<CsvFieldName, string>>;
   totalRows: number;
@@ -287,10 +285,8 @@ export function parseTestItemsFromCsv(
   warnings: string[];
   errors: string[];
 } {
-  const { delimiter, rows } = parseCsvRows(csvText, options?.delimiter);
   if (rows.length === 0) {
     return {
-      detectedDelimiter: delimiter,
       headers: [],
       suggestedMapping: {},
       totalRows: 0,
@@ -326,7 +322,6 @@ export function parseTestItemsFromCsv(
   if (indexFor('title') === undefined) {
     errors.push('Missing required "title" column mapping');
     return {
-      detectedDelimiter: delimiter,
       headers,
       suggestedMapping,
       totalRows: rows.length - 1,
@@ -425,7 +420,6 @@ export function parseTestItemsFromCsv(
   }
 
   return {
-    detectedDelimiter: delimiter,
     headers,
     suggestedMapping,
     totalRows: rows.length - 1,
@@ -435,10 +429,30 @@ export function parseTestItemsFromCsv(
   };
 }
 
-export function exportTestItemsToCsv(
-  items: ExportableTestItem[],
-  delimiter: CsvDelimiter = ',',
-): string {
+export function parseTestItemsFromCsv(
+  csvText: string,
+  options?: {
+    delimiter?: CsvDelimiter;
+    columnMap?: Partial<Record<CsvFieldName, string>>;
+  },
+): {
+  detectedDelimiter: CsvDelimiter;
+  headers: string[];
+  suggestedMapping: Partial<Record<CsvFieldName, string>>;
+  totalRows: number;
+  items: ParsedCsvTestItem[];
+  warnings: string[];
+  errors: string[];
+} {
+  const { delimiter, rows } = parseCsvRows(csvText, options?.delimiter);
+  const parsed = parseTestItemsFromRows(rows, { columnMap: options?.columnMap });
+  return {
+    detectedDelimiter: delimiter,
+    ...parsed,
+  };
+}
+
+export function buildExportTabularRows(items: ExportableTestItem[]): string[][] {
   const rows: string[][] = [];
 
   for (const item of items) {
@@ -515,5 +529,12 @@ export function exportTestItemsToCsv(
     }
   }
 
-  return stringifyCsv(CANONICAL_CSV_HEADERS, rows, delimiter);
+  return rows;
+}
+
+export function exportTestItemsToCsv(
+  items: ExportableTestItem[],
+  delimiter: CsvDelimiter = ',',
+): string {
+  return stringifyCsv(CANONICAL_CSV_HEADERS, buildExportTabularRows(items), delimiter);
 }

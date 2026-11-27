@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FileSpreadsheet, Upload, X } from 'lucide-react';
-import { api } from '../api';
+import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { SAMPLE_CSV } from '../sampleCsv';
 import type { CsvImportSummary, CsvPreviewResponse } from '../types';
@@ -13,9 +13,12 @@ interface CsvImportModalProps {
 
 export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModalProps) {
   const { t } = useI18n();
-  const [formatTab, setFormatTab] = useState<'csv' | 'json'>('csv');
+  const [formatTab, setFormatTab] = useState<'csv' | 'json' | 'xlsx'>('csv');
   const [csvText, setCsvText] = useState('');
   const [jsonText, setJsonText] = useState('');
+  const [xlsxBase64, setXlsxBase64] = useState('');
+  const [xlsxFileName, setXlsxFileName] = useState('');
+  const [xlsxSizeBytes, setXlsxSizeBytes] = useState(0);
   const [mode, setMode] = useState<'create' | 'upsert'>('create');
   const [preview, setPreview] = useState<CsvPreviewResponse | null>(null);
   const [summary, setSummary] = useState<CsvImportSummary | null>(null);
@@ -25,6 +28,15 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (formatTab === 'xlsx') {
+      const b64 = await fileToBase64(file);
+      setXlsxBase64(b64);
+      setXlsxFileName(file.name);
+      setXlsxSizeBytes(file.size);
+      setSummary(null);
+      setError(null);
+      return;
+    }
     const text = await file.text();
     if (formatTab === 'json') {
       setJsonText(text);
@@ -62,6 +74,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
       if (formatTab === 'json') {
         const parsed = JSON.parse(jsonText);
         const res = await api.importJson(projectId, parsed, mode);
+        setSummary(res);
+      } else if (formatTab === 'xlsx') {
+        const res = await api.importXlsx(projectId, xlsxBase64, mode);
         setSummary(res);
       } else {
         const res = await api.importCsv(projectId, csvText, mode);
@@ -158,6 +173,20 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                 >
                   {t('importTabJson')}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormatTab('xlsx');
+                    setError(null);
+                  }}
+                  className={`px-3 py-1 rounded-md cursor-pointer ${
+                    formatTab === 'xlsx'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {t('importTabXlsx')}
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -167,10 +196,22 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                   </label>
                   <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm text-slate-700 cursor-pointer">
                     <Upload className="w-4 h-4 text-slate-500" />
-                    <span>{formatTab === 'json' ? '.json' : '.csv'}</span>
+                    <span>
+                      {formatTab === 'json'
+                        ? '.json'
+                        : formatTab === 'xlsx'
+                          ? '.xlsx'
+                          : '.csv'}
+                    </span>
                     <input
                       type="file"
-                      accept={formatTab === 'json' ? '.json,application/json' : '.csv,text/csv'}
+                      accept={
+                        formatTab === 'json'
+                          ? '.json,application/json'
+                          : formatTab === 'xlsx'
+                            ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                            : '.csv,text/csv'
+                      }
                       onChange={handleFile}
                       className="hidden"
                     />
@@ -218,7 +259,7 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
                   />
                 </div>
-              ) : (
+              ) : formatTab === 'json' ? (
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     {t('jsonOrPaste')}
@@ -230,6 +271,15 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                     placeholder='{"format":"testfed-json","version":1,"items":[{"kind":"case","title":"Login works"}]}'
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
                   />
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+                  <div>{t('xlsxFileHint')}</div>
+                  {xlsxFileName && (
+                    <div className="font-medium text-slate-800">
+                      {t('xlsxSelectedFile')}: {xlsxFileName} ({Math.max(1, Math.round(xlsxSizeBytes / 1024))} KB)
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -274,7 +324,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                     loading ||
                     (formatTab === 'csv'
                       ? !csvText.trim() || (preview?.errors.length ?? 0) > 0
-                      : !jsonText.trim())
+                      : formatTab === 'json'
+                        ? !jsonText.trim()
+                        : !xlsxBase64)
                   }
                   className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                 >

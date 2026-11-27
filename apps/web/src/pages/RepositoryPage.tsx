@@ -521,6 +521,13 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           <Download className="w-3.5 h-3.5" />
           <span>{t('exportMd')}</span>
         </a>
+        <a
+          href={api.exportXlsxUrl(projectId, selectedSuite)}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>{t('exportXlsx')}</span>
+        </a>
         {canRun && (
           <button
             type="button"

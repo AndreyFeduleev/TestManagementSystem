@@ -253,10 +253,21 @@ export const api = {
     const query = qs.toString();
     return `/api/v1/projects/${projectId}/export/markdown${query ? `?${query}` : ''}`;
   },
+  exportXlsxUrl: (projectId: string, suiteId?: string) => {
+    const qs = new URLSearchParams();
+    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
+    const query = qs.toString();
+    return `/api/v1/projects/${projectId}/export/xlsx${query ? `?${query}` : ''}`;
+  },
   importJson: (projectId: string, bundle: unknown, mode: 'create' | 'upsert') =>
     apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/json`, {
       method: 'POST',
       body: JSON.stringify({ mode, bundle }),
+    }),
+  importXlsx: (projectId: string, dataBase64: string, mode: 'create' | 'upsert') =>
+    apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/xlsx`, {
+      method: 'POST',
+      body: JSON.stringify({ mode, dataBase64 }),
     }),
   runReportHtmlUrl: (runId: string) => `/api/v1/runs/${runId}/report/html`,
   previewCsv: (projectId: string, csvText: string) =>

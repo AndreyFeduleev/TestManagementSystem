@@ -95,7 +95,7 @@ export async function buildApp({
   await registerSuiteRoutes(app, dbHandle);
   await registerTestItemRoutes(app, dbHandle);
   await registerCsvRoutes(app, config, dbHandle);
-  await registerFormatRoutes(app, dbHandle);
+  await registerFormatRoutes(app, config, dbHandle);
   await registerRunRoutes(app, dbHandle, config, trackerFetch);
   await registerIntegrationRoutes(app, config, dbHandle, trackerFetch);
   const resolvedStorage =

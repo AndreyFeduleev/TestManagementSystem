@@ -229,6 +229,10 @@ export const DICT = {
     importTabJson: 'JSON',
     jsonOrPaste: 'Или вставьте JSON (формат testfed-json)',
     htmlReport: 'HTML / PDF отчёт',
+    exportXlsx: 'XLSX',
+    importTabXlsx: 'XLSX',
+    xlsxFileHint: 'Поддерживается стандартная таблица Testfed (.xlsx), формат колонок совпадает с CSV.',
+    xlsxSelectedFile: 'Выбран файл',
   },
   en: {
     brand: 'Testfed',
@@ -448,6 +452,10 @@ export const DICT = {
     importTabJson: 'JSON',
     jsonOrPaste: 'Or paste JSON (testfed-json format)',
     htmlReport: 'HTML / PDF Report',
+    exportXlsx: 'XLSX',
+    importTabXlsx: 'XLSX',
+    xlsxFileHint: 'Supports standard Testfed workbook (.xlsx) with the same columns as CSV.',
+    xlsxSelectedFile: 'Selected file',
   },
 } as const;
 
