@@ -1,0 +1,204 @@
+import type {
+  AutomationStatus,
+  IssueProvider,
+  Priority,
+  RunItemStatus,
+  RunStatus,
+  TestItemKind,
+  TestItemStatus,
+  UserRole,
+} from '@testfed/shared';
+
+export interface UsersTable {
+  id: string;
+  email: string;
+  password_hash: string | null;
+  display_name: string;
+  role: UserRole;
+  auth_provider: string;
+  external_subject: string | null;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SessionsTable {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface AuditEventsTable {
+  id: string;
+  actor_user_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata_json: string | null;
+  created_at: string;
+}
+
+export interface ProjectsTable {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  next_item_seq: number;
+  is_archived: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectMembersTable {
+  project_id: string;
+  user_id: string;
+  role: UserRole;
+  created_at: string;
+}
+
+export interface SuitesTable {
+  id: string;
+  project_id: string;
+  parent_id: string | null;
+  title: string;
+  description: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestItemsTable {
+  id: string;
+  project_id: string;
+  suite_id: string | null;
+  code: string;
+  kind: TestItemKind;
+  title: string;
+  description: string | null;
+  preconditions: string | null;
+  priority: Priority;
+  status: TestItemStatus;
+  automation_status: AutomationStatus;
+  position: number;
+  deleted_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestStepsTable {
+  id: string;
+  test_item_id: string;
+  position: number;
+  action: string;
+  expected_result: string;
+}
+
+export interface ChecklistItemsTable {
+  id: string;
+  test_item_id: string;
+  section: string | null;
+  position: number;
+  title: string;
+  expected_hint: string | null;
+}
+
+export interface TagsTable {
+  id: string;
+  project_id: string;
+  name: string;
+}
+
+export interface TestItemTagsTable {
+  test_item_id: string;
+  tag_id: string;
+}
+
+export interface TestRunsTable {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string | null;
+  environment: string | null;
+  status: RunStatus;
+  created_by: string | null;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface RunItemsTable {
+  id: string;
+  run_id: string;
+  test_item_id: string | null;
+  snapshot_json: string;
+  status: RunItemStatus;
+  item_results_json: string | null;
+  actual_result: string | null;
+  comment: string | null;
+  executed_by: string | null;
+  executed_at: string | null;
+}
+
+export interface IntegrationsTable {
+  id: string;
+  project_id: string;
+  provider: IssueProvider;
+  name: string;
+  base_url: string;
+  auth_type: string;
+  credentials_encrypted: string | null;
+  default_project_key: string | null;
+  is_enabled: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IssueLinksTable {
+  id: string;
+  project_id: string;
+  test_item_id: string | null;
+  run_item_id: string | null;
+  provider: IssueProvider;
+  external_key: string;
+  external_url: string | null;
+  cached_title: string | null;
+  cached_status: string | null;
+  synced_at: string | null;
+  created_at: string;
+}
+
+export interface AttachmentsTable {
+  id: string;
+  project_id: string;
+  test_item_id: string | null;
+  run_item_id: string | null;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_key: string;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface Database {
+  users: UsersTable;
+  sessions: SessionsTable;
+  audit_events: AuditEventsTable;
+  projects: ProjectsTable;
+  project_members: ProjectMembersTable;
+  suites: SuitesTable;
+  test_items: TestItemsTable;
+  test_steps: TestStepsTable;
+  checklist_items: ChecklistItemsTable;
+  tags: TagsTable;
+  test_item_tags: TestItemTagsTable;
+  test_runs: TestRunsTable;
+  run_items: RunItemsTable;
+  integrations: IntegrationsTable;
+  issue_links: IssueLinksTable;
+  attachments: AttachmentsTable;
+}

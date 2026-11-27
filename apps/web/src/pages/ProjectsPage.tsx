@@ -1,0 +1,261 @@
+import React, { useEffect, useState } from 'react';
+import { FolderKanban, Play, Plus, Trash2 } from 'lucide-react';
+import { api } from '../api';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { useI18n } from '../i18n';
+import { can, type Project, type PublicUser } from '../types';
+
+interface ProjectsPageProps {
+  user: PublicUser;
+  onNavigate: (path: string) => void;
+}
+
+export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
+  const { t } = useI18n();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [key, setKey] = useState('');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Project | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await api.listProjects();
+      setProjects(res.projects);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await api.createProject({ key, name, description: description || null });
+      setKey('');
+      setName('');
+      setDescription('');
+      setShowCreate(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setDeleting(true);
+    try {
+      await api.deleteProject(id);
+      setConfirmTarget(null);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const canManage = can(user.role, 'projects.manage');
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-slate-900">{t('projects')}</h1>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setShowCreate(!showCreate)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{t('newProject')}</span>
+          </button>
+        )}
+      </div>
+
+      {showCreate && (
+        <form
+          onSubmit={handleCreate}
+          className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm"
+        >
+          {error && (
+            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+              {error}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('projectKey')} *
+              </label>
+              <input
+                type="text"
+                required
+                placeholder={t('projectKeyPlaceholder')}
+                value={key}
+                onChange={(e) => setKey(e.target.value.toUpperCase())}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('projectName')} *
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              {t('projectDesc')}
+            </label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+            >
+              {t('create')}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {loading ? (
+        <div className="text-sm text-slate-500">{t('loading')}</div>
+      ) : projects.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-2xl mx-auto space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-slate-900">{t('onboardingTitle')}</h2>
+            <p className="text-sm text-slate-600">{t('onboardingSubtitle')}</p>
+          </div>
+          <div className="space-y-2 text-sm text-slate-700 bg-slate-50 rounded-lg p-4 border border-slate-200">
+            <div>{t('onboardingStep1')}</div>
+            <div>{t('onboardingStep2')}</div>
+            <div>{t('onboardingStep3')}</div>
+          </div>
+          {canManage && !showCreate && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('createFirstProject')}</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {projects.map((p) => (
+            <div
+              key={p.id}
+              className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-4 hover:border-indigo-300 transition-colors"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
+                    {p.key}
+                  </span>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmTarget(p)}
+                      title={t('delete')}
+                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                <h2 className="text-base font-semibold text-slate-900">{p.name}</h2>
+                {p.description && (
+                  <p className="text-xs text-slate-500 line-clamp-2">{p.description}</p>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-lg p-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{p.caseCount}</div>
+                    <div className="text-[11px] text-slate-500">{t('casesCount')}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{p.checklistCount}</div>
+                    <div className="text-[11px] text-slate-500">{t('checklistsCount')}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-indigo-600">{p.activeRunCount}</div>
+                    <div className="text-[11px] text-slate-500">{t('activeRuns')}</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`/projects/${p.id}/repository`)}
+                    className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
+                  >
+                    <FolderKanban className="w-3.5 h-3.5" />
+                    <span>{t('repository')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`/projects/${p.id}/runs`)}
+                    className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>{t('testRuns')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <ConfirmModal
+        open={confirmTarget !== null}
+        title={t('confirmDeleteTitle')}
+        message={
+          confirmTarget
+            ? `${confirmTarget.key} (${confirmTarget.name}): ${t('confirmDeleteProject')}`
+            : ''
+        }
+        confirmLabel={t('confirmDeleteBtn')}
+        cancelLabel={t('cancel')}
+        loading={deleting}
+        onCancel={() => setConfirmTarget(null)}
+        onConfirm={() => {
+          if (confirmTarget) void handleDelete(confirmTarget.id);
+        }}
+      />
+    </div>
+  );
+}

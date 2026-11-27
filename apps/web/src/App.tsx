@@ -1,0 +1,114 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from './api';
+import { Layout } from './components/Layout';
+import { I18nProvider, useI18n } from './i18n';
+import { AuthPage } from './pages/AuthPage';
+import { ProjectsPage } from './pages/ProjectsPage';
+import { RepositoryPage } from './pages/RepositoryPage';
+import { RunnerPage } from './pages/RunnerPage';
+import { RunsPage } from './pages/RunsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import type { AuthMode, PublicUser } from './types';
+
+function AppInner() {
+  const { t } = useI18n();
+  const [path, setPath] = useState(() => window.location.pathname || '/projects');
+  const [authMode, setAuthMode] = useState<AuthMode>('single-user');
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadAuth = useCallback(async () => {
+    setLoading(true);
+    try {
+      const me = await api.getAuthMe();
+      setAuthMode(me.authMode);
+      setNeedsSetup(me.needsSetup);
+      setUser(me.user);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAuth();
+  }, [loadAuth]);
+
+  useEffect(() => {
+    const onPopState = () => setPath(window.location.pathname || '/projects');
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = (nextPath: string) => {
+    if (nextPath !== path) {
+      window.history.pushState(null, '', nextPath);
+      setPath(nextPath);
+    }
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    setUser(null);
+    navigate('/projects');
+  };
+
+  const renderContent = () => {
+    if (loading) {
+      return <div className="text-sm text-slate-500 p-6">{t('loading')}</div>;
+    }
+
+    if (!user) {
+      return (
+        <AuthPage
+          needsSetup={needsSetup}
+          onAuthenticated={(u) => {
+            setUser(u);
+            setNeedsSetup(false);
+          }}
+        />
+      );
+    }
+
+    const repoMatch = path.match(/^\/projects\/([^/]+)\/repository$/);
+    if (repoMatch) {
+      return <RepositoryPage projectId={repoMatch[1]!} user={user} onNavigate={navigate} />;
+    }
+
+    const runsMatch = path.match(/^\/projects\/([^/]+)\/runs$/);
+    if (runsMatch) {
+      return <RunsPage projectId={runsMatch[1]!} user={user} onNavigate={navigate} />;
+    }
+
+    const runnerMatch = path.match(/^\/runs\/([^/]+)$/);
+    if (runnerMatch) {
+      return <RunnerPage runId={runnerMatch[1]!} user={user} onNavigate={navigate} />;
+    }
+
+    if (path.startsWith('/settings')) {
+      return <SettingsPage user={user} onNavigate={navigate} />;
+    }
+
+    return <ProjectsPage user={user} onNavigate={navigate} />;
+  };
+
+  return (
+    <Layout
+      user={user}
+      authMode={authMode}
+      currentPath={path}
+      onNavigate={navigate}
+      onLogout={handleLogout}
+    >
+      {renderContent()}
+    </Layout>
+  );
+}
+
+export function App() {
+  return (
+    <I18nProvider>
+      <AppInner />
+    </I18nProvider>
+  );
+}

@@ -1,0 +1,29 @@
+import 'dotenv/config';
+import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
+import { createDatabase } from './db/connection.js';
+import { runMigrations } from './db/migrate.js';
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const dbHandle = createDatabase(config);
+  await runMigrations(dbHandle.db);
+
+  const app = await buildApp({ config, dbHandle, logger: true });
+
+  const shutdown = async () => {
+    await app.close();
+    await dbHandle.close();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  await app.listen({ port: config.PORT, host: config.HOST });
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

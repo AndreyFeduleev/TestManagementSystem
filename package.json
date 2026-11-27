@@ -1,0 +1,22 @@
+{
+  "name": "testfed",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @testfed/server dev",
+    "dev:server": "pnpm --filter @testfed/server dev",
+    "dev:web": "pnpm --filter @testfed/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "benchmark": "pnpm --filter @testfed/server benchmark",
+    "start": "pnpm --filter @testfed/server start"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}

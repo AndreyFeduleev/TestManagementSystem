@@ -1,0 +1,395 @@
+import crypto from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import {
+  CreateIssueLinkInputSchema,
+  CreateRunInputSchema,
+  UpdateRunInputSchema,
+  UpdateRunItemInputSchema,
+} from '@testfed/shared';
+import { recordAuditEvent } from '../auth/audit.js';
+import { requirePermission } from '../auth/plugin.js';
+import type { DbHandle } from '../db/connection.js';
+import type { RunItemStatus } from '@testfed/shared';
+import type { AppConfig } from '../config.js';
+import { decryptSecret, resolveMasterKey } from '../services/cryptoService.js';
+import { generateRunHtmlReport } from '../services/runReportService.js';
+import { getTrackerAdapter } from '../services/trackers/registry.js';
+import {
+  computeRunStats,
+  createTestRun,
+  getRunDetail,
+  serializeRun,
+  updateRunItemResult,
+} from '../services/runsService.js';
+
+export async function registerRunRoutes(
+  app: FastifyInstance,
+  dbHandle: DbHandle,
+  config?: AppConfig,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/runs',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const project = await dbHandle.db
+        .selectFrom('projects')
+        .select('id')
+        .where('id', '=', projectId)
+        .executeTakeFirst();
+
+      if (!project) {
+        return reply.code(404).send({ error: 'Project not found' });
+      }
+
+      const runs = await dbHandle.db
+        .selectFrom('test_runs')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .execute();
+
+      if (runs.length === 0) {
+        return reply.send({ runs: [] });
+      }
+
+      const runIds = runs.map((r) => r.id);
+      const itemStatuses = await dbHandle.db
+        .selectFrom('run_items')
+        .select(['run_id', 'status'])
+        .where('run_id', 'in', runIds)
+        .execute();
+
+      const statusesByRun = new Map<string, RunItemStatus[]>();
+      for (const row of itemStatuses) {
+        const list = statusesByRun.get(row.run_id) ?? [];
+        list.push(row.status);
+        statusesByRun.set(row.run_id, list);
+      }
+
+      return reply.send({
+        runs: runs.map((r) => serializeRun(r, computeRunStats(statusesByRun.get(r.id) ?? []))),
+      });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/runs',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const input = CreateRunInputSchema.parse(request.body);
+      const detail = await createTestRun(
+        dbHandle.db,
+        projectId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.created',
+        entityType: 'test_run',
+        entityId: detail?.run.id ?? null,
+        metadata: { projectId, title: input.title, total: detail?.run.stats.total ?? 0 },
+      });
+
+      return reply.code(201).send(detail);
+    },
+  );
+
+  app.get<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const detail = await getRunDetail(dbHandle.db, request.params.runId);
+      if (!detail) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+      return reply.send(detail);
+    },
+  );
+
+  app.patch<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { runId } = request.params;
+      const input = UpdateRunInputSchema.parse(request.body);
+
+      const existing = await dbHandle.db
+        .selectFrom('test_runs')
+        .selectAll()
+        .where('id', '=', runId)
+        .executeTakeFirst();
+
+      if (!existing) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+
+      const updates: {
+        title?: string;
+        description?: string | null;
+        environment?: string | null;
+        status?: typeof existing.status;
+        closed_at?: string | null;
+      } = {};
+
+      if (input.title !== undefined) updates.title = input.title;
+      if (input.description !== undefined) updates.description = input.description;
+      if (input.environment !== undefined) updates.environment = input.environment;
+      if (input.status !== undefined) {
+        updates.status = input.status;
+        updates.closed_at = input.status === 'closed' ? new Date().toISOString() : null;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await dbHandle.db
+          .updateTable('test_runs')
+          .set(updates)
+          .where('id', '=', runId)
+          .execute();
+      }
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.updated',
+        entityType: 'test_run',
+        entityId: runId,
+        metadata: updates,
+      });
+
+      const detail = await getRunDetail(dbHandle.db, runId);
+      return reply.send(detail);
+    },
+  );
+
+  app.delete<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { runId } = request.params;
+      const existing = await dbHandle.db
+        .selectFrom('test_runs')
+        .select(['id', 'title'])
+        .where('id', '=', runId)
+        .executeTakeFirst();
+
+      if (!existing) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+
+      await dbHandle.db.deleteFrom('test_runs').where('id', '=', runId).execute();
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.deleted',
+        entityType: 'test_run',
+        entityId: runId,
+        metadata: { title: existing.title },
+      });
+
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId/report/html',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const nonce = crypto.randomBytes(16).toString('base64');
+      const { html } = await generateRunHtmlReport(dbHandle.db, request.params.runId, {
+        scriptNonce: nonce,
+      });
+      reply
+        .header('Content-Type', 'text/html; charset=utf-8')
+        .header(
+          'Content-Security-Policy',
+          `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'`,
+        );
+      return reply.send(html);
+    },
+  );
+
+  app.patch<{ Params: { runItemId: string } }>(
+    '/api/v1/run-items/:runItemId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const input = UpdateRunItemInputSchema.parse(request.body);
+      const result = await updateRunItemResult(
+        dbHandle.db,
+        request.params.runItemId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+      return reply.send(result);
+    },
+  );
+
+  app.post<{ Params: { runItemId: string } }>(
+    '/api/v1/run-items/:runItemId/issues',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { runItemId } = request.params;
+      const input = CreateIssueLinkInputSchema.parse(request.body);
+
+      const runItem = await dbHandle.db
+        .selectFrom('run_items')
+        .innerJoin('test_runs', 'test_runs.id', 'run_items.run_id')
+        .select([
+          'run_items.id as id',
+          'run_items.test_item_id as testItemId',
+          'test_runs.project_id as projectId',
+        ])
+        .where('run_items.id', '=', runItemId)
+        .executeTakeFirst();
+
+      if (!runItem) {
+        return reply.code(404).send({ error: 'Run item not found' });
+      }
+
+      let externalUrl = input.externalUrl ?? null;
+      let cachedTitle = input.cachedTitle ?? null;
+      let cachedStatus = input.cachedStatus ?? null;
+      let syncedAt: string | null = null;
+
+      if (
+        config &&
+        (input.provider === 'youtrack' || input.provider === 'jira')
+      ) {
+        const integration = await dbHandle.db
+          .selectFrom('integrations')
+          .selectAll()
+          .where('project_id', '=', runItem.projectId)
+          .where('provider', '=', input.provider)
+          .where('is_enabled', '=', 1)
+          .executeTakeFirst();
+
+        if (integration?.credentials_encrypted) {
+          try {
+            const masterKey = resolveMasterKey(config);
+            const adapter = getTrackerAdapter(integration.provider, fetchFn);
+            const summary = await adapter.getIssue(
+              {
+                provider: integration.provider,
+                baseUrl: integration.base_url,
+                authType: integration.auth_type === 'basic' ? 'basic' : 'bearer',
+                credentials: decryptSecret(
+                  integration.credentials_encrypted,
+                  masterKey,
+                ),
+                defaultProjectKey: integration.default_project_key,
+              },
+              input.externalKey,
+            );
+            externalUrl = summary.url;
+            cachedTitle = summary.title;
+            cachedStatus = summary.status;
+            syncedAt = new Date().toISOString();
+          } catch {
+            // Non-blocking: still link the key if tracker is temporarily unreachable
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      const id = crypto.randomUUID();
+      await dbHandle.db
+        .insertInto('issue_links')
+        .values({
+          id,
+          project_id: runItem.projectId,
+          test_item_id: runItem.testItemId,
+          run_item_id: runItemId,
+          provider: input.provider,
+          external_key: input.externalKey,
+          external_url: externalUrl,
+          cached_title: cachedTitle,
+          cached_status: cachedStatus,
+          synced_at: syncedAt,
+          created_at: now,
+        })
+        .execute();
+
+      return reply.code(201).send({
+        issueLink: {
+          id,
+          provider: input.provider,
+          externalKey: input.externalKey,
+          externalUrl,
+          cachedTitle,
+          cachedStatus,
+        },
+      });
+    },
+  );
+
+  app.post<{ Params: { itemId: string } }>(
+    '/api/v1/items/:itemId/issues',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const { itemId } = request.params;
+      const input = CreateIssueLinkInputSchema.parse(request.body);
+
+      const item = await dbHandle.db
+        .selectFrom('test_items')
+        .select(['id', 'project_id'])
+        .where('id', '=', itemId)
+        .executeTakeFirst();
+
+      if (!item) {
+        return reply.code(404).send({ error: 'Test item not found' });
+      }
+
+      const now = new Date().toISOString();
+      const id = crypto.randomUUID();
+      await dbHandle.db
+        .insertInto('issue_links')
+        .values({
+          id,
+          project_id: item.project_id,
+          test_item_id: item.id,
+          run_item_id: null,
+          provider: input.provider,
+          external_key: input.externalKey,
+          external_url: input.externalUrl ?? null,
+          cached_title: input.cachedTitle ?? null,
+          cached_status: input.cachedStatus ?? null,
+          synced_at: null,
+          created_at: now,
+        })
+        .execute();
+
+      return reply.code(201).send({
+        issueLink: {
+          id,
+          provider: input.provider,
+          externalKey: input.externalKey,
+          externalUrl: input.externalUrl ?? null,
+          cachedTitle: input.cachedTitle ?? null,
+          cachedStatus: input.cachedStatus ?? null,
+        },
+      });
+    },
+  );
+
+  app.delete<{ Params: { issueLinkId: string } }>(
+    '/api/v1/issues/:issueLinkId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { issueLinkId } = request.params;
+      const existing = await dbHandle.db
+        .selectFrom('issue_links')
+        .select('id')
+        .where('id', '=', issueLinkId)
+        .executeTakeFirst();
+
+      if (!existing) {
+        return reply.code(404).send({ error: 'Issue link not found' });
+      }
+
+      await dbHandle.db.deleteFrom('issue_links').where('id', '=', issueLinkId).execute();
+      return reply.send({ ok: true });
+    },
+  );
+}

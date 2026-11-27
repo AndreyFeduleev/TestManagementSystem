@@ -1,0 +1,60 @@
+services:
+  testfed:
+    build: .
+    container_name: testfed-sqlite
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      AUTH_MODE: multi-user
+      DATA_DIR: /data
+      CSV_MAX_MB: 10
+    volumes:
+      - testfed_data:/data
+    mem_limit: 512m
+    restart: unless-stopped
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    container_name: testfed-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-testfed}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-testfed}
+      POSTGRES_DB: ${POSTGRES_DB:-testfed}
+    volumes:
+      - testfed_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-testfed}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  testfed-pg:
+    profiles: ["postgres"]
+    build: .
+    container_name: testfed-app-pg
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      AUTH_MODE: multi-user
+      DATA_DIR: /data
+      DATABASE_URL: postgres://${POSTGRES_USER:-testfed}:${POSTGRES_PASSWORD:-testfed}@postgres:5432/${POSTGRES_DB:-testfed}
+      CSV_MAX_MB: 10
+    volumes:
+      - testfed_data:/data
+    mem_limit: 512m
+    restart: unless-stopped
+
+volumes:
+  testfed_data:
+  testfed_pg_data:

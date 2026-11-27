@@ -1,0 +1,251 @@
+export type UserRole = 'admin' | 'lead' | 'tester' | 'viewer';
+export type AuthMode = 'single-user' | 'multi-user';
+export type TestItemKind = 'case' | 'checklist';
+export type Priority = 'critical' | 'high' | 'medium' | 'low';
+export type TestItemStatus = 'draft' | 'active' | 'deprecated';
+export type AutomationStatus = 'manual' | 'automated';
+export type RunStatus = 'open' | 'closed';
+export type RunItemStatus = 'untested' | 'passed' | 'failed' | 'blocked' | 'skipped';
+export type IssueProvider = 'youtrack' | 'jira' | 'redmine' | 'generic';
+
+export type Permission =
+  | 'users.manage'
+  | 'projects.manage'
+  | 'integrations.manage'
+  | 'items.write'
+  | 'items.purge'
+  | 'runs.write'
+  | 'items.read'
+  | 'runs.read'
+  | 'export.csv';
+
+const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
+  'users.manage': ['admin'],
+  'projects.manage': ['admin', 'lead'],
+  'integrations.manage': ['admin', 'lead'],
+  'items.write': ['admin', 'lead', 'tester'],
+  'items.purge': ['admin', 'lead'],
+  'runs.write': ['admin', 'lead', 'tester'],
+  'items.read': ['admin', 'lead', 'tester', 'viewer'],
+  'runs.read': ['admin', 'lead', 'tester', 'viewer'],
+  'export.csv': ['admin', 'lead', 'tester', 'viewer'],
+};
+
+export function can(role: UserRole | undefined, permission: Permission): boolean {
+  if (!role) return false;
+  return ROLE_PERMISSIONS[permission].includes(role);
+}
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AuthMeResponse {
+  authMode: AuthMode;
+  needsSetup: boolean;
+  user: PublicUser | null;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  version: string;
+  dbDialect: 'sqlite' | 'postgres';
+  authMode: AuthMode;
+}
+
+export interface Project {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isArchived: boolean;
+  caseCount: number;
+  checklistCount: number;
+  activeRunCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Suite {
+  id: string;
+  projectId: string;
+  parentId: string | null;
+  title: string;
+  description: string | null;
+  position: number;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TestItemSummary {
+  id: string;
+  projectId: string;
+  suiteId: string | null;
+  code: string;
+  kind: TestItemKind;
+  title: string;
+  description: string | null;
+  preconditions: string | null;
+  priority: Priority;
+  status: TestItemStatus;
+  automationStatus: AutomationStatus;
+  position: number;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  tags: string[];
+  stepCount: number;
+  checklistItemCount: number;
+}
+
+export interface IssueLink {
+  id: string;
+  provider: IssueProvider;
+  externalKey: string;
+  externalUrl: string | null;
+  cachedTitle: string | null;
+  cachedStatus: string | null;
+}
+
+export interface Attachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  url: string;
+}
+
+export interface TestItemDetail extends Omit<TestItemSummary, 'stepCount' | 'checklistItemCount'> {
+  steps: { id: string; position: number; action: string; expectedResult: string }[];
+  checklistItems: {
+    id: string;
+    section: string | null;
+    position: number;
+    title: string;
+    expectedHint: string | null;
+  }[];
+  issueLinks: IssueLink[];
+  attachments?: Attachment[];
+}
+
+export interface CsvPreviewResponse {
+  detectedDelimiter: ',' | ';';
+  headers: string[];
+  suggestedMapping: Record<string, string>;
+  totalRows: number;
+  parsedItemsCount: number;
+  caseCount: number;
+  checklistCount: number;
+  previewItems: {
+    code: string | null;
+    kind: TestItemKind;
+    suitePath: string | null;
+    title: string;
+    priority: Priority;
+    tags: string[];
+    steps: unknown[];
+    checklistItems: unknown[];
+  }[];
+  warnings: string[];
+  errors: string[];
+}
+
+export interface CsvImportSummary {
+  createdCases: number;
+  createdChecklists: number;
+  updatedItems: number;
+  createdSuites: number;
+  warnings: string[];
+}
+
+export interface RunStats {
+  total: number;
+  untested: number;
+  passed: number;
+  failed: number;
+  blocked: number;
+  skipped: number;
+}
+
+export interface TestRun {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  environment: string | null;
+  status: RunStatus;
+  createdBy: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  stats: RunStats;
+}
+
+export interface SubItemResult {
+  itemId: string;
+  status: RunItemStatus;
+  note?: string;
+}
+
+export interface RunItemSnapshot {
+  code: string;
+  kind: TestItemKind;
+  title: string;
+  description: string | null;
+  preconditions: string | null;
+  priority: Priority;
+  tags: string[];
+  steps: { id: string; position: number; action: string; expectedResult: string }[];
+  checklistItems: {
+    id: string;
+    section: string | null;
+    position: number;
+    title: string;
+    expectedHint: string | null;
+  }[];
+}
+
+export interface RunItem {
+  id: string;
+  runId: string;
+  testItemId: string | null;
+  snapshot: RunItemSnapshot;
+  status: RunItemStatus;
+  itemResults: SubItemResult[];
+  actualResult: string | null;
+  comment: string | null;
+  executedBy: string | null;
+  executedAt: string | null;
+  issueLinks: IssueLink[];
+  attachments?: Attachment[];
+}
+
+export interface AuditEvent {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ProjectIntegration {
+  id: string;
+  projectId: string;
+  provider: 'youtrack' | 'jira';
+  name: string;
+  baseUrl: string;
+  authType: 'bearer' | 'basic';
+  defaultProjectKey: string | null;
+  isEnabled: boolean;
+  hasCredentials: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

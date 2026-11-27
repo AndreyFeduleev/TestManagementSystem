@@ -1,0 +1,411 @@
+import type {
+  Attachment,
+  AuditEvent,
+  AuthMeResponse,
+  CsvImportSummary,
+  CsvPreviewResponse,
+  HealthResponse,
+  IssueLink,
+  IssueProvider,
+  Project,
+  ProjectIntegration,
+  PublicUser,
+  RunItem,
+  RunItemStatus,
+  RunStats,
+  SubItemResult,
+  Suite,
+  TestItemDetail,
+  TestItemKind,
+  TestItemSummary,
+  TestRun,
+  UserRole,
+} from './types';
+
+export function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? '');
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (init?.body) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(path, {
+    ...init,
+    credentials: 'same-origin',
+    headers: {
+      ...headers,
+      ...(init?.headers as Record<string, string> | undefined),
+    },
+  });
+
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const data = (await res.json()) as {
+        error?: string;
+        details?: { fieldErrors?: Record<string, string[] | undefined> };
+      };
+      if (data.error) {
+        msg = data.error;
+        const fieldErrors = data.details?.fieldErrors;
+        if (fieldErrors) {
+          const parts = Object.entries(fieldErrors)
+            .filter(([, errs]) => Array.isArray(errs) && errs.length > 0)
+            .map(([field, errs]) => `${field}: ${errs!.join(', ')}`);
+          if (parts.length > 0) {
+            msg = `${msg} (${parts.join('; ')})`;
+          }
+        }
+      }
+    } catch {
+      // ignore non-json error body
+    }
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as T;
+}
+
+export const api = {
+  getHealth: () => apiFetch<HealthResponse>('/api/v1/health'),
+  getAuthMe: () => apiFetch<AuthMeResponse>('/api/v1/auth/me'),
+  setupAdmin: (payload: { email: string; password: string; displayName: string }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  logout: () => apiFetch<{ ok: boolean }>('/api/v1/auth/logout', { method: 'POST' }),
+
+  listUsers: () => apiFetch<{ users: PublicUser[] }>('/api/v1/users'),
+  createUser: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    role: UserRole;
+  }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (
+    id: string,
+    payload: { displayName?: string; role?: UserRole; isActive?: boolean; password?: string },
+  ) =>
+    apiFetch<{ user: PublicUser }>(`/api/v1/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  listAudit: (limit = 50) => apiFetch<{ events: AuditEvent[] }>(`/api/v1/audit?limit=${limit}`),
+
+  listProjects: () => apiFetch<{ projects: Project[] }>('/api/v1/projects'),
+  getProject: (id: string) => apiFetch<{ project: Project }>(`/api/v1/projects/${id}`),
+  createProject: (payload: { key: string; name: string; description?: string | null }) =>
+    apiFetch<{ project: Project }>('/api/v1/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteProject: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/projects/${id}`, { method: 'DELETE' }),
+
+  listSuites: (projectId: string) =>
+    apiFetch<{ suites: Suite[] }>(`/api/v1/projects/${projectId}/suites`),
+  createSuite: (
+    projectId: string,
+    payload: { parentId?: string | null; title: string; description?: string | null },
+  ) =>
+    apiFetch<{ suite: Suite }>(`/api/v1/projects/${projectId}/suites`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSuite: (suiteId: string, payload: { title?: string; parentId?: string | null }) =>
+    apiFetch<{ suite: Suite }>(`/api/v1/suites/${suiteId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  copySuite: (suiteId: string, payload: { title?: string } = {}) =>
+    apiFetch<{ suite: Suite; copiedSuiteCount: number; copiedItemCount: number }>(
+      `/api/v1/suites/${suiteId}/copy`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteSuite: (suiteId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/suites/${suiteId}`, { method: 'DELETE' }),
+
+  listTags: (projectId: string) =>
+    apiFetch<{ tags: { id: string; name: string }[] }>(`/api/v1/projects/${projectId}/tags`),
+  listItems: (
+    projectId: string,
+    params: {
+      suiteId?: string;
+      kind?: string;
+      priority?: string;
+      tag?: string;
+      q?: string;
+      deleted?: boolean;
+    },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.suiteId) qs.set('suiteId', params.suiteId);
+    if (params.kind) qs.set('kind', params.kind);
+    if (params.priority) qs.set('priority', params.priority);
+    if (params.tag) qs.set('tag', params.tag);
+    if (params.q) qs.set('q', params.q);
+    if (params.deleted) qs.set('deleted', 'true');
+    qs.set('limit', '200');
+    return apiFetch<{ items: TestItemSummary[]; total: number }>(
+      `/api/v1/projects/${projectId}/items?${qs.toString()}`,
+    );
+  },
+  getItem: (itemId: string) => apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}`),
+  createItem: (
+    projectId: string,
+    payload: {
+      suiteId?: string | null;
+      kind: TestItemKind;
+      title: string;
+      description?: string | null;
+      preconditions?: string | null;
+      priority?: string;
+      status?: string;
+      automationStatus?: string;
+      tags?: string[];
+      steps?: { action: string; expectedResult: string }[];
+      checklistItems?: { section?: string | null; title: string; expectedHint?: string | null }[];
+    },
+  ) =>
+    apiFetch<{ item: TestItemDetail }>(`/api/v1/projects/${projectId}/items`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateItem: (
+    itemId: string,
+    payload: {
+      suiteId?: string | null;
+      title?: string;
+      description?: string | null;
+      preconditions?: string | null;
+      priority?: string;
+      status?: string;
+      automationStatus?: string;
+      tags?: string[];
+      steps?: { action: string; expectedResult: string }[];
+      checklistItems?: { section?: string | null; title: string; expectedHint?: string | null }[];
+    },
+  ) =>
+    apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  copyItem: (itemId: string) =>
+    apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}/copy`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  trashItem: (itemId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/items/${itemId}`, { method: 'DELETE' }),
+  restoreItem: (itemId: string) =>
+    apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}/restore`, { method: 'POST' }),
+  purgeItem: (itemId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/items/${itemId}/purge`, { method: 'DELETE' }),
+
+  exportCsvUrl: (projectId: string, suiteId?: string) => {
+    const qs = new URLSearchParams();
+    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
+    const query = qs.toString();
+    return `/api/v1/projects/${projectId}/export/csv${query ? `?${query}` : ''}`;
+  },
+  exportJsonUrl: (projectId: string, suiteId?: string) => {
+    const qs = new URLSearchParams();
+    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
+    const query = qs.toString();
+    return `/api/v1/projects/${projectId}/export/json${query ? `?${query}` : ''}`;
+  },
+  exportMarkdownUrl: (projectId: string, suiteId?: string) => {
+    const qs = new URLSearchParams();
+    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
+    const query = qs.toString();
+    return `/api/v1/projects/${projectId}/export/markdown${query ? `?${query}` : ''}`;
+  },
+  importJson: (projectId: string, bundle: unknown, mode: 'create' | 'upsert') =>
+    apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/json`, {
+      method: 'POST',
+      body: JSON.stringify({ mode, bundle }),
+    }),
+  runReportHtmlUrl: (runId: string) => `/api/v1/runs/${runId}/report/html`,
+  previewCsv: (projectId: string, csvText: string) =>
+    apiFetch<CsvPreviewResponse>(`/api/v1/projects/${projectId}/import/csv/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ csvText }),
+    }),
+  importCsv: (projectId: string, csvText: string, mode: 'create' | 'upsert') =>
+    apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/csv`, {
+      method: 'POST',
+      body: JSON.stringify({ csvText, mode }),
+    }),
+
+  listRuns: (projectId: string) =>
+    apiFetch<{ runs: TestRun[] }>(`/api/v1/projects/${projectId}/runs`),
+  createRun: (
+    projectId: string,
+    payload: {
+      title: string;
+      environment?: string | null;
+      suiteIds?: string[];
+      includeAllActive?: boolean;
+    },
+  ) =>
+    apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/projects/${projectId}/runs`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getRun: (runId: string) => apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/runs/${runId}`),
+  updateRun: (runId: string, payload: { status?: 'open' | 'closed'; title?: string }) =>
+    apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/runs/${runId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteRun: (runId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/runs/${runId}`, { method: 'DELETE' }),
+  updateRunItem: (
+    runItemId: string,
+    payload: {
+      status?: RunItemStatus;
+      itemResults?: SubItemResult[];
+      subItemPatch?: SubItemResult;
+      actualResult?: string | null;
+      comment?: string | null;
+    },
+  ) =>
+    apiFetch<{ runItem: RunItem; stats: RunStats }>(`/api/v1/run-items/${runItemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  uploadRunItemAttachment: (
+    runItemId: string,
+    payload: { fileName: string; mimeType: string; dataBase64: string },
+  ) =>
+    apiFetch<{ attachment: Attachment }>(
+      `/api/v1/run-items/${runItemId}/attachments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  uploadItemAttachment: (
+    itemId: string,
+    payload: { fileName: string; mimeType: string; dataBase64: string },
+  ) =>
+    apiFetch<{ attachment: Attachment }>(`/api/v1/items/${itemId}/attachments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteAttachment: (attachmentId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/attachments/${attachmentId}`, {
+      method: 'DELETE',
+    }),
+  addRunItemIssue: (
+    runItemId: string,
+    payload: { provider: IssueProvider; externalKey: string; externalUrl?: string | null },
+  ) =>
+    apiFetch<{ issueLink: IssueLink }>(`/api/v1/run-items/${runItemId}/issues`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteIssueLink: (issueLinkId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/issues/${issueLinkId}`, { method: 'DELETE' }),
+  syncIssueLink: (issueLinkId: string) =>
+    apiFetch<{ issueLink: IssueLink }>(`/api/v1/issues/${issueLinkId}/sync`, {
+      method: 'POST',
+    }),
+  createRemoteBug: (
+    runItemId: string,
+    payload: {
+      integrationId?: string;
+      projectKey?: string;
+      title: string;
+      description: string;
+      issueType?: string;
+    },
+  ) =>
+    apiFetch<{ issueLink: IssueLink }>(`/api/v1/run-items/${runItemId}/issues/create`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listIntegrations: (projectId: string) =>
+    apiFetch<{ integrations: ProjectIntegration[] }>(
+      `/api/v1/projects/${projectId}/integrations`,
+    ),
+  createIntegration: (
+    projectId: string,
+    payload: {
+      provider: 'youtrack' | 'jira';
+      name: string;
+      baseUrl: string;
+      authType: 'bearer' | 'basic';
+      credentials: string;
+      defaultProjectKey: string;
+    },
+  ) =>
+    apiFetch<{ integration: ProjectIntegration }>(
+      `/api/v1/projects/${projectId}/integrations`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  testIntegration: (integrationId: string) =>
+    apiFetch<{ ok: boolean; message?: string }>(
+      `/api/v1/integrations/${integrationId}/test`,
+      { method: 'POST' },
+    ),
+  updateIntegration: (
+    integrationId: string,
+    payload: {
+      name?: string;
+      baseUrl?: string;
+      authType?: 'bearer' | 'basic';
+      credentials?: string;
+      defaultProjectKey?: string;
+      isEnabled?: boolean;
+    },
+  ) =>
+    apiFetch<{ integration: ProjectIntegration }>(
+      `/api/v1/integrations/${integrationId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteIntegration: (integrationId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/integrations/${integrationId}`, {
+      method: 'DELETE',
+    }),
+};

@@ -1,0 +1,940 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
+import { api, fileToBase64 } from '../api';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { useI18n } from '../i18n';
+import {
+  can,
+  type IssueProvider,
+  type ProjectIntegration,
+  type PublicUser,
+  type RunItem,
+  type RunItemStatus,
+  type SubItemResult,
+  type TestRun,
+} from '../types';
+
+interface RunnerPageProps {
+  runId: string;
+  user: PublicUser;
+  onNavigate: (path: string) => void;
+}
+
+const STATUS_STYLE: Record<RunItemStatus, string> = {
+  untested: 'bg-slate-100 text-slate-700',
+  passed: 'bg-emerald-100 text-emerald-800',
+  failed: 'bg-rose-100 text-rose-800',
+  blocked: 'bg-amber-100 text-amber-800',
+  skipped: 'bg-slate-200 text-slate-700',
+};
+
+export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
+  const { t } = useI18n();
+  const [run, setRun] = useState<TestRun | null>(null);
+  const [items, setItems] = useState<RunItem[]>([]);
+  const [filter, setFilter] = useState<'all' | RunItemStatus>('all');
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [actualDraft, setActualDraft] = useState('');
+  const [commentDraft, setCommentDraft] = useState('');
+  const [issueKey, setIssueKey] = useState('');
+  const [issueUrl, setIssueUrl] = useState('');
+  const [issueProvider, setIssueProvider] = useState<IssueProvider>('youtrack');
+  const [confirmIssueId, setConfirmIssueId] = useState<string | null>(null);
+  const [deletingIssue, setDeletingIssue] = useState(false);
+  const [integrations, setIntegrations] = useState<ProjectIntegration[]>([]);
+  const [bugModalOpen, setBugModalOpen] = useState(false);
+  const [bugIntegrationId, setBugIntegrationId] = useState('');
+  const [bugTitle, setBugTitle] = useState('');
+  const [bugDesc, setBugDesc] = useState('');
+  const [bugSubmitting, setBugSubmitting] = useState(false);
+  const [bugError, setBugError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notesSaved, setNotesSaved] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [confirmAttachmentId, setConfirmAttachmentId] = useState<string | null>(null);
+
+  const canWrite = can(user.role, 'runs.write');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.getRun(runId);
+      setRun(res.run);
+      setItems(res.items);
+      const intRes = await api.listIntegrations(res.run.projectId);
+      setIntegrations(intRes.integrations.filter((i) => i.isEnabled));
+      if (res.items.length > 0) {
+        setActiveId((prev) => {
+          if (prev && res.items.some((i) => i.id === prev)) {
+            return prev;
+          }
+          const first = res.items[0]!;
+          setActualDraft(first.actualResult ?? '');
+          setCommentDraft(first.comment ?? '');
+          return first.id;
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [runId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const selectItem = (item: RunItem) => {
+    setActiveId(item.id);
+    setActualDraft(item.actualResult ?? '');
+    setCommentDraft(item.comment ?? '');
+    setNotesSaved(false);
+  };
+
+  const updateStatus = async (runItem: RunItem, status: RunItemStatus) => {
+    setActionError(null);
+    try {
+      const res = await api.updateRunItem(runItem.id, { status });
+      setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
+      setRun((prev) => (prev ? { ...prev, stats: res.stats } : prev));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const updateChecklistSubItem = async (
+    runItem: RunItem,
+    subItemId: string,
+    status: RunItemStatus,
+  ) => {
+    setActionError(null);
+    // Optimistic update so rapid sequential clicks are reflected immediately
+    setItems((prev) =>
+      prev.map((it) => {
+        if (it.id !== runItem.id) return it;
+        const map = new Map<string, SubItemResult>(
+          it.itemResults.map((r) => [r.itemId, r]),
+        );
+        map.set(subItemId, { itemId: subItemId, status });
+        return { ...it, itemResults: Array.from(map.values()) };
+      }),
+    );
+
+    try {
+      const res = await api.updateRunItem(runItem.id, {
+        subItemPatch: { itemId: subItemId, status },
+      });
+      setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
+      setRun((prev) => (prev ? { ...prev, stats: res.stats } : prev));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+      await load();
+    }
+  };
+
+  const handleUploadAttachment = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    runItem: RunItem,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingFile(true);
+    setActionError(null);
+    try {
+      const dataBase64 = await fileToBase64(file);
+      const res = await api.uploadRunItemAttachment(runItem.id, {
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        dataBase64,
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === runItem.id
+            ? { ...it, attachments: [...(it.attachments ?? []), res.attachment] }
+            : it,
+        ),
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    setActionError(null);
+    try {
+      await api.deleteAttachment(attachmentId);
+      setConfirmAttachmentId(null);
+      setItems((prev) =>
+        prev.map((it) => ({
+          ...it,
+          attachments: (it.attachments ?? []).filter((a) => a.id !== attachmentId),
+        })),
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  const saveNotes = async (runItem: RunItem) => {
+    setActionError(null);
+    setNotesSaved(false);
+    try {
+      const res = await api.updateRunItem(runItem.id, {
+        actualResult: actualDraft.trim() || null,
+        comment: commentDraft.trim() || null,
+      });
+      setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
+      setNotesSaved(true);
+      setTimeout(() => setNotesSaved(false), 2500);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleAddIssue = async (e: React.FormEvent, runItem: RunItem) => {
+    e.preventDefault();
+    if (!issueKey.trim()) return;
+    setActionError(null);
+    try {
+      await api.addRunItemIssue(runItem.id, {
+        provider: issueProvider,
+        externalKey: issueKey.trim(),
+        externalUrl: issueUrl.trim() || null,
+      });
+      setIssueKey('');
+      setIssueUrl('');
+      await load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleDeleteIssue = async (issueId: string) => {
+    setDeletingIssue(true);
+    setActionError(null);
+    try {
+      await api.deleteIssueLink(issueId);
+      setConfirmIssueId(null);
+      await load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setDeletingIssue(false);
+    }
+  };
+
+  const handleSyncIssue = async (issueId: string) => {
+    setActionError(null);
+    try {
+      await api.syncIssueLink(issueId);
+      await load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const openBugModal = (runItem: RunItem) => {
+    const firstInt = integrations[0];
+    setBugIntegrationId(firstInt?.id ?? '');
+    setBugTitle(`[${runItem.snapshot.code}] ${runItem.snapshot.title}`);
+
+    const lines: string[] = [];
+    if (run?.environment) lines.push(`Environment: ${run.environment}`);
+    if (runItem.snapshot.preconditions) {
+      lines.push(`Preconditions: ${runItem.snapshot.preconditions}`);
+    }
+    if (runItem.snapshot.kind === 'case' && runItem.snapshot.steps.length > 0) {
+      lines.push('', 'Steps:');
+      runItem.snapshot.steps.forEach((s, i) => {
+        lines.push(`${i + 1}. ${s.action} -> ${s.expectedResult}`);
+      });
+    } else if (runItem.snapshot.checklistItems.length > 0) {
+      lines.push('', 'Checklist:');
+      runItem.snapshot.checklistItems.forEach((ci) => {
+        const st =
+          runItem.itemResults.find((r) => r.itemId === ci.id)?.status ?? 'untested';
+        lines.push(`- [${st}] ${ci.title}`);
+      });
+    }
+    if (actualDraft.trim()) lines.push('', `Actual result: ${actualDraft.trim()}`);
+    if (commentDraft.trim()) lines.push(`Comment: ${commentDraft.trim()}`);
+
+    setBugDesc(lines.join('\n'));
+    setBugError(null);
+    setBugModalOpen(true);
+  };
+
+  const handleCreateBugSubmit = async (e: React.FormEvent, runItem: RunItem) => {
+    e.preventDefault();
+    setBugSubmitting(true);
+    setBugError(null);
+    try {
+      await api.createRemoteBug(runItem.id, {
+        integrationId: bugIntegrationId || undefined,
+        title: bugTitle.trim(),
+        description: bugDesc,
+      });
+      setBugModalOpen(false);
+      await load();
+    } catch (err) {
+      setBugError(err instanceof Error ? err.message : 'Failed to create bug');
+    } finally {
+      setBugSubmitting(false);
+    }
+  };
+
+  const toggleRunStatus = async () => {
+    if (!run) return;
+    const nextStatus = run.status === 'open' ? 'closed' : 'open';
+    const res = await api.updateRun(run.id, { status: nextStatus });
+    setRun(res.run);
+  };
+
+  if (loading || !run) {
+    return <div className="text-sm text-slate-500">{t('loading')}</div>;
+  }
+
+  const isClosed = run.status === 'closed';
+  const editable = canWrite && !isClosed;
+  const filteredItems =
+    filter === 'all' ? items : items.filter((i) => i.status === filter);
+  const selectedItem =
+    filteredItems.find((i) => i.id === activeId) ?? filteredItems[0] ?? null;
+  const total = Math.max(run.stats.total, 1);
+  const completedCount = run.stats.total - run.stats.untested;
+  const progressPct = Math.round((completedCount / total) * 100);
+  const nextUntestedItem = items.find(
+    (i) => i.status === 'untested' && i.id !== selectedItem?.id,
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+        <button
+          type="button"
+          onClick={() => onNavigate('/projects')}
+          className="hover:text-indigo-600 cursor-pointer"
+        >
+          {t('projects')}
+        </button>
+        <span>/</span>
+        <button
+          type="button"
+          onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
+          className="hover:text-indigo-600 cursor-pointer"
+        >
+          {t('testRuns')}
+        </button>
+        <span>/</span>
+        <span className="font-medium text-slate-700 truncate">{run.title}</span>
+      </div>
+
+      {/* Header */}
+      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
+              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">{run.title}</h1>
+              {run.environment && (
+                <div className="text-xs text-slate-500">{run.environment}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700">
+              {progressPct}% {t('progressCompleted')}
+            </span>
+            <a
+              href={api.runReportHtmlUrl(runId)}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              {t('htmlReport')}
+            </a>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={toggleRunStatus}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {isClosed ? <RotateCcw className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                <span>{isClosed ? t('reopenRun') : t('closeRun')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+          <div
+            className="bg-emerald-500"
+            style={{ width: `${(run.stats.passed / total) * 100}%` }}
+          />
+          <div
+            className="bg-rose-500"
+            style={{ width: `${(run.stats.failed / total) * 100}%` }}
+          />
+          <div
+            className="bg-amber-400"
+            style={{ width: `${(run.stats.blocked / total) * 100}%` }}
+          />
+          <div
+            className="bg-slate-400"
+            style={{ width: `${(run.stats.skipped / total) * 100}%` }}
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer ${
+                filter === f
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              {f === 'all' ? `${t('all')} (${run.stats.total})` : `${t(f)} (${run.stats[f]})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {actionError && (
+        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+          {actionError}
+        </div>
+      )}
+
+      {/* Runner body: list + active detail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-4 space-y-1.5">
+          {filteredItems.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              onClick={() => selectItem(it)}
+              className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                selectedItem?.id === it.id
+                  ? 'bg-indigo-50/70 border-indigo-400'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="font-mono text-xs font-semibold text-indigo-700">
+                  {it.snapshot.code}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                    STATUS_STYLE[it.status]
+                  }`}
+                >
+                  {t(it.status)}
+                </span>
+              </div>
+              <div className="text-sm font-medium text-slate-900 line-clamp-2">
+                {it.snapshot.title}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {selectedItem && (
+        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                    {selectedItem.snapshot.code}
+                  </span>
+                  <span
+                    className={`text-xs font-medium px-2 py-0.5 rounded ${
+                      STATUS_STYLE[selectedItem.status]
+                    }`}
+                  >
+                    {t(selectedItem.status)}
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  {selectedItem.snapshot.title}
+                </h2>
+              </div>
+
+              {nextUntestedItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (filter !== 'all' && filter !== 'untested') {
+                      setFilter('all');
+                    }
+                    selectItem(nextUntestedItem);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-medium hover:bg-indigo-100 cursor-pointer shrink-0"
+                >
+                  {t('nextUntested')}
+                </button>
+              )}
+            </div>
+            {selectedItem.snapshot.preconditions && (
+              <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                <span className="font-semibold">{t('preconditions')}: </span>
+                {selectedItem.snapshot.preconditions}
+              </div>
+            )}
+
+            {/* Touch-friendly status buttons */}
+            {editable && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => updateStatus(selectedItem, st)}
+                    className={`py-2.5 px-3 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+                      selectedItem.status === st
+                        ? 'ring-2 ring-indigo-500 ' + STATUS_STYLE[st]
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t(st)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Case steps */}
+            {selectedItem.snapshot.kind === 'case' &&
+              selectedItem.snapshot.steps.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t('steps')}
+                  </div>
+                  {selectedItem.snapshot.steps.map((s, idx) => (
+                    <div
+                      key={s.id}
+                      className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-sm space-y-1"
+                    >
+                      <div className="font-medium text-slate-900">
+                        {idx + 1}. {s.action}
+                      </div>
+                      {s.expectedResult && (
+                        <div className="text-xs text-slate-600">
+                          → {s.expectedResult}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            {/* Checklist interactive items */}
+            {selectedItem.snapshot.kind === 'checklist' &&
+              selectedItem.snapshot.checklistItems.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t('checklistItems')}
+                  </div>
+                  {selectedItem.snapshot.checklistItems.map((ci) => {
+                    const subStatus =
+                      selectedItem.itemResults.find((r) => r.itemId === ci.id)?.status ??
+                      'untested';
+                    return (
+                      <div
+                        key={ci.id}
+                        className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          {ci.section && (
+                            <span className="text-[11px] font-semibold text-indigo-600 uppercase mr-1.5">
+                              [{ci.section}]
+                            </span>
+                          )}
+                          <span className="text-sm font-medium text-slate-900">{ci.title}</span>
+                          {ci.expectedHint && (
+                            <div className="text-xs text-slate-500">{ci.expectedHint}</div>
+                          )}
+                        </div>
+                        {editable ? (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() => updateChecklistSubItem(selectedItem, ci.id, st)}
+                                className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
+                                  subStatus === st
+                                    ? STATUS_STYLE[st] + ' border-current'
+                                    : 'bg-white text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {st === 'passed'
+                                  ? t('checkPassShort')
+                                  : st === 'failed'
+                                    ? t('checkFailShort')
+                                    : st === 'blocked'
+                                      ? t('checkBlockShort')
+                                      : t('checkSkipShort')}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <span
+                            className={`px-2 py-0.5 rounded text-xs font-medium ${
+                              STATUS_STYLE[subStatus]
+                            }`}
+                          >
+                            {t(subStatus)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+            {/* Actual result & comment */}
+            <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <textarea
+                  rows={2}
+                  disabled={!editable}
+                  value={actualDraft}
+                  onChange={(e) => setActualDraft(e.target.value)}
+                  placeholder={t('actualResult')}
+                  className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
+                />
+                <textarea
+                  rows={2}
+                  disabled={!editable}
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  placeholder={t('comment')}
+                  className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
+                />
+              </div>
+              {editable && (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => saveNotes(selectedItem)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 cursor-pointer"
+                  >
+                    {t('saveResult')}
+                  </button>
+                  {notesSaved && (
+                    <span className="text-xs font-medium text-emerald-700">
+                      {t('savedFeedback')}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Attachments */}
+            <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t('attachments')}
+                </div>
+                {editable && (
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <Paperclip className="w-3.5 h-3.5" />
+                    <span>{uploadingFile ? t('uploading') : t('attachFile')}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,.txt,.log,.json,.csv,.pdf,.zip"
+                      disabled={uploadingFile}
+                      onChange={(e) => handleUploadAttachment(e, selectedItem)}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+
+              {(selectedItem.attachments?.length ?? 0) > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {selectedItem.attachments!.map((att) => {
+                    const isImage = att.mimeType.startsWith('image/');
+                    return (
+                      <div
+                        key={att.id}
+                        className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2"
+                      >
+                        <a
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 min-w-0 flex-1 hover:text-indigo-700"
+                        >
+                          {isImage ? (
+                            <img
+                              src={att.url}
+                              alt={att.fileName}
+                              className="w-10 h-10 object-cover rounded border border-slate-200 shrink-0 bg-white"
+                            />
+                          ) : (
+                            <span className="w-10 h-10 rounded border border-slate-200 bg-white flex items-center justify-center shrink-0 text-slate-500">
+                              <FileText className="w-4 h-4" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-slate-800 truncate">
+                              {att.fileName}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {Math.max(1, Math.round(att.sizeBytes / 1024))} KB
+                            </div>
+                          </div>
+                        </a>
+                        {editable && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAttachmentId(att.id)}
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Linked issues */}
+            <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t('linkedIssues')}
+                </div>
+                {editable && integrations.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => openBugModal(selectedItem)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium hover:bg-rose-100 cursor-pointer"
+                  >
+                    <Bug className="w-3.5 h-3.5" />
+                    <span>{t('createBugBtn')}</span>
+                  </button>
+                )}
+              </div>
+              {selectedItem.issueLinks.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedItem.issueLinks.map((link) => (
+                    <div
+                      key={link.id}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-xs"
+                    >
+                      <Link2 className="w-3 h-3 text-slate-500" />
+                      <span className="uppercase text-[10px] text-slate-500">{link.provider}</span>
+                      {link.externalUrl ? (
+                        <a
+                          href={link.externalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-indigo-700 hover:underline"
+                        >
+                          {link.externalKey}
+                        </a>
+                      ) : (
+                        <span className="font-semibold text-slate-800">{link.externalKey}</span>
+                      )}
+                      {link.cachedStatus && (
+                        <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-medium text-slate-700 border border-slate-200">
+                          {link.cachedStatus}
+                        </span>
+                      )}
+                      {editable && (link.provider === 'youtrack' || link.provider === 'jira') && (
+                        <button
+                          type="button"
+                          title={t('syncStatus')}
+                          onClick={() => handleSyncIssue(link.id)}
+                          className="text-slate-400 hover:text-indigo-600 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                        </button>
+                      )}
+                      {editable && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmIssueId(link.id)}
+                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {editable && (
+                <form
+                  onSubmit={(e) => handleAddIssue(e, selectedItem)}
+                  className="flex flex-wrap gap-2"
+                >
+                  <select
+                    value={issueProvider}
+                    onChange={(e) => setIssueProvider(e.target.value as IssueProvider)}
+                    className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="youtrack">YouTrack</option>
+                    <option value="jira">Jira</option>
+                    <option value="generic">URL</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={issueKey}
+                    onChange={(e) => setIssueKey(e.target.value)}
+                    placeholder={t('issueKeyPlaceholder')}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs w-36"
+                  />
+                  <input
+                    type="url"
+                    value={issueUrl}
+                    onChange={(e) => setIssueUrl(e.target.value)}
+                    placeholder={t('issueUrlPlaceholder')}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-[160px]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50 cursor-pointer"
+                  >
+                    {t('addIssue')}
+                  </button>
+                </form>
+              )}
+              {editable && integrations.length === 0 && (
+                <p className="text-[11px] text-slate-500">
+                  {t('noIntegrationHint')}{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/settings')}
+                    className="text-indigo-600 hover:underline cursor-pointer"
+                  >
+                    {t('settings')}
+                  </button>
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <ConfirmModal
+        open={confirmIssueId !== null}
+        title={t('confirmDeleteTitle')}
+        message={t('confirmDeleteIssue')}
+        confirmLabel={t('confirmDeleteBtn')}
+        cancelLabel={t('cancel')}
+        loading={deletingIssue}
+        onCancel={() => setConfirmIssueId(null)}
+        onConfirm={() => {
+          if (confirmIssueId) void handleDeleteIssue(confirmIssueId);
+        }}
+      />
+
+      <ConfirmModal
+        open={confirmAttachmentId !== null}
+        title={t('confirmDeleteTitle')}
+        message={t('confirmDeleteAttachment')}
+        confirmLabel={t('confirmDeleteBtn')}
+        cancelLabel={t('cancel')}
+        onCancel={() => setConfirmAttachmentId(null)}
+        onConfirm={() => {
+          if (confirmAttachmentId) void handleDeleteAttachment(confirmAttachmentId);
+        }}
+      />
+
+      {bugModalOpen && selectedItem && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">{t('createBugTitle')}</h3>
+              <button
+                type="button"
+                onClick={() => setBugModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {bugError && (
+              <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{bugError}</div>
+            )}
+            <form onSubmit={(e) => handleCreateBugSubmit(e, selectedItem)} className="space-y-3">
+              {integrations.length > 1 && (
+                <select
+                  value={bugIntegrationId}
+                  onChange={(e) => setBugIntegrationId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                >
+                  {integrations.map((intItem) => (
+                    <option key={intItem.id} value={intItem.id}>
+                      {intItem.provider.toUpperCase()} — {intItem.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('bugTitleLabel')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bugTitle}
+                  onChange={(e) => setBugTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('bugDescLabel')}
+                </label>
+                <textarea
+                  rows={6}
+                  value={bugDesc}
+                  onChange={(e) => setBugDesc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBugModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm cursor-pointer"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={bugSubmitting}
+                  className="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {bugSubmitting ? '...' : t('createBugBtn')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

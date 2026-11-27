@@ -1,0 +1,458 @@
+import { z } from 'zod';
+
+export const APP_VERSION = '0.3.0';
+
+export const UserRoleSchema = z.enum(['admin', 'lead', 'tester', 'viewer']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const AuthModeSchema = z.enum(['single-user', 'multi-user']);
+export type AuthMode = z.infer<typeof AuthModeSchema>;
+
+export const TestItemKindSchema = z.enum(['case', 'checklist']);
+export type TestItemKind = z.infer<typeof TestItemKindSchema>;
+
+export const PrioritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export type Priority = z.infer<typeof PrioritySchema>;
+
+export const TestItemStatusSchema = z.enum(['draft', 'active', 'deprecated']);
+export type TestItemStatus = z.infer<typeof TestItemStatusSchema>;
+
+export const AutomationStatusSchema = z.enum(['manual', 'automated']);
+export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
+
+export const RunStatusSchema = z.enum(['open', 'closed']);
+export type RunStatus = z.infer<typeof RunStatusSchema>;
+
+export const RunItemStatusSchema = z.enum([
+  'untested',
+  'passed',
+  'failed',
+  'blocked',
+  'skipped',
+]);
+export type RunItemStatus = z.infer<typeof RunItemStatusSchema>;
+
+export const IssueProviderSchema = z.enum(['youtrack', 'jira', 'redmine', 'generic']);
+export type IssueProvider = z.infer<typeof IssueProviderSchema>;
+
+export const DbDialectSchema = z.enum(['sqlite', 'postgres']);
+export type DbDialect = z.infer<typeof DbDialectSchema>;
+
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  version: z.string(),
+  dbDialect: DbDialectSchema,
+  authMode: AuthModeSchema,
+});
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export type Permission =
+  | 'users.manage'
+  | 'projects.manage'
+  | 'integrations.manage'
+  | 'items.write'
+  | 'items.purge'
+  | 'runs.write'
+  | 'items.read'
+  | 'runs.read'
+  | 'export.csv';
+
+export const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
+  'users.manage': ['admin'],
+  'projects.manage': ['admin', 'lead'],
+  'integrations.manage': ['admin', 'lead'],
+  'items.write': ['admin', 'lead', 'tester'],
+  'items.purge': ['admin', 'lead'],
+  'runs.write': ['admin', 'lead', 'tester'],
+  'items.read': ['admin', 'lead', 'tester', 'viewer'],
+  'runs.read': ['admin', 'lead', 'tester', 'viewer'],
+  'export.csv': ['admin', 'lead', 'tester', 'viewer'],
+};
+
+export function hasPermission(role: UserRole, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[permission].includes(role);
+}
+
+export const PublicUserSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  displayName: z.string(),
+  role: UserRoleSchema,
+  isActive: z.boolean(),
+  createdAt: z.string(),
+});
+export type PublicUser = z.infer<typeof PublicUserSchema>;
+
+export const AuthMeResponseSchema = z.object({
+  authMode: AuthModeSchema,
+  needsSetup: z.boolean(),
+  user: PublicUserSchema.nullable(),
+});
+export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
+
+export const SetupAdminInputSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(128),
+  displayName: z.string().trim().min(1).max(100),
+});
+export type SetupAdminInput = z.infer<typeof SetupAdminInputSchema>;
+
+export const LoginInputSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1).max(128),
+});
+export type LoginInput = z.infer<typeof LoginInputSchema>;
+
+export const CreateUserInputSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(128),
+  displayName: z.string().trim().min(1).max(100),
+  role: UserRoleSchema,
+});
+export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
+
+export const UpdateUserInputSchema = z.object({
+  displayName: z.string().trim().min(1).max(100).optional(),
+  role: UserRoleSchema.optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().min(8).max(128).optional(),
+});
+export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
+
+export const AuditEventSchema = z.object({
+  id: z.string(),
+  actorUserId: z.string().nullable(),
+  action: z.string(),
+  entityType: z.string(),
+  entityId: z.string().nullable(),
+  metadata: z.record(z.unknown()).nullable(),
+  createdAt: z.string(),
+});
+export type AuditEvent = z.infer<typeof AuditEventSchema>;
+
+export const CreateProjectInputSchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .min(2)
+    .max(16)
+    .regex(/^[A-Za-z][A-Za-z0-9_-]*$/),
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(2000).nullable().optional(),
+});
+export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
+
+export const UpdateProjectInputSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  isArchived: z.boolean().optional(),
+});
+export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
+
+export const CreateSuiteInputSchema = z.object({
+  parentId: z.string().nullable().optional(),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().max(2000).nullable().optional(),
+  position: z.number().int().min(0).optional(),
+});
+export type CreateSuiteInput = z.infer<typeof CreateSuiteInputSchema>;
+
+export const UpdateSuiteInputSchema = z.object({
+  parentId: z.string().nullable().optional(),
+  title: z.string().trim().min(1).max(160).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  position: z.number().int().min(0).optional(),
+});
+export type UpdateSuiteInput = z.infer<typeof UpdateSuiteInputSchema>;
+
+export const CopySuiteInputSchema = z.object({
+  targetProjectId: z.string().optional(),
+  targetParentId: z.string().nullable().optional(),
+  title: z.string().trim().min(1).max(160).optional(),
+});
+export type CopySuiteInput = z.infer<typeof CopySuiteInputSchema>;
+
+export const TestStepInputSchema = z.object({
+  action: z.string().trim().min(1).max(4000),
+  expectedResult: z.string().max(4000).default(''),
+});
+export type TestStepInput = z.infer<typeof TestStepInputSchema>;
+
+export const ChecklistItemInputSchema = z.object({
+  section: z.string().trim().max(120).nullable().optional(),
+  title: z.string().trim().min(1).max(1000),
+  expectedHint: z.string().max(2000).nullable().optional(),
+});
+export type ChecklistItemInput = z.infer<typeof ChecklistItemInputSchema>;
+
+export const CreateTestItemInputSchema = z.object({
+  suiteId: z.string().nullable().optional(),
+  kind: TestItemKindSchema,
+  title: z.string().trim().min(1).max(240),
+  description: z.string().max(5000).nullable().optional(),
+  preconditions: z.string().max(5000).nullable().optional(),
+  priority: PrioritySchema.default('medium'),
+  status: TestItemStatusSchema.default('active'),
+  automationStatus: AutomationStatusSchema.default('manual'),
+  tags: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
+  steps: z.array(TestStepInputSchema).max(200).optional(),
+  checklistItems: z.array(ChecklistItemInputSchema).max(500).optional(),
+});
+export type CreateTestItemInput = z.infer<typeof CreateTestItemInputSchema>;
+
+export const UpdateTestItemInputSchema = z.object({
+  suiteId: z.string().nullable().optional(),
+  title: z.string().trim().min(1).max(240).optional(),
+  description: z.string().max(5000).nullable().optional(),
+  preconditions: z.string().max(5000).nullable().optional(),
+  priority: PrioritySchema.optional(),
+  status: TestItemStatusSchema.optional(),
+  automationStatus: AutomationStatusSchema.optional(),
+  position: z.number().int().min(0).optional(),
+  tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
+  steps: z.array(TestStepInputSchema).max(200).optional(),
+  checklistItems: z.array(ChecklistItemInputSchema).max(500).optional(),
+});
+export type UpdateTestItemInput = z.infer<typeof UpdateTestItemInputSchema>;
+
+export const CopyTestItemInputSchema = z.object({
+  targetProjectId: z.string().optional(),
+  targetSuiteId: z.string().nullable().optional(),
+  title: z.string().trim().min(1).max(240).optional(),
+});
+export type CopyTestItemInput = z.infer<typeof CopyTestItemInputSchema>;
+
+export const CsvFieldNameSchema = z.enum([
+  'code',
+  'kind',
+  'suite_path',
+  'title',
+  'description',
+  'preconditions',
+  'priority',
+  'status',
+  'automation_status',
+  'tags',
+  'step_section',
+  'step_action',
+  'step_expected',
+]);
+export type CsvFieldName = z.infer<typeof CsvFieldNameSchema>;
+
+export const CsvImportModeSchema = z.enum(['create', 'upsert']);
+export type CsvImportMode = z.infer<typeof CsvImportModeSchema>;
+
+export const CsvDelimiterSchema = z.enum([',', ';']);
+export type CsvDelimiter = z.infer<typeof CsvDelimiterSchema>;
+
+export const CsvPreviewInputSchema = z.object({
+  csvText: z.string().min(1),
+  delimiter: CsvDelimiterSchema.optional(),
+  columnMap: z.record(CsvFieldNameSchema, z.string()).optional(),
+});
+export type CsvPreviewInput = z.infer<typeof CsvPreviewInputSchema>;
+
+export const CsvImportInputSchema = z.object({
+  csvText: z.string().min(1),
+  mode: CsvImportModeSchema.default('create'),
+  delimiter: CsvDelimiterSchema.optional(),
+  columnMap: z.record(CsvFieldNameSchema, z.string()).optional(),
+});
+export type CsvImportInput = z.infer<typeof CsvImportInputSchema>;
+
+export const CreateRunInputSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  environment: z.string().trim().max(120).nullable().optional(),
+  itemIds: z.array(z.string()).optional(),
+  suiteIds: z.array(z.string()).optional(),
+  includeAllActive: z.boolean().optional(),
+});
+export type CreateRunInput = z.infer<typeof CreateRunInputSchema>;
+
+export const UpdateRunInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  environment: z.string().trim().max(120).nullable().optional(),
+  status: RunStatusSchema.optional(),
+});
+export type UpdateRunInput = z.infer<typeof UpdateRunInputSchema>;
+
+export const SubItemResultSchema = z.object({
+  itemId: z.string(),
+  status: RunItemStatusSchema,
+  note: z.string().max(1000).optional(),
+});
+export type SubItemResult = z.infer<typeof SubItemResultSchema>;
+
+export const UpdateRunItemInputSchema = z.object({
+  status: RunItemStatusSchema.optional(),
+  itemResults: z.array(SubItemResultSchema).optional(),
+  subItemPatch: SubItemResultSchema.optional(),
+  actualResult: z.string().max(4000).nullable().optional(),
+  comment: z.string().max(4000).nullable().optional(),
+});
+export type UpdateRunItemInput = z.infer<typeof UpdateRunItemInputSchema>;
+
+export const ALLOWED_ATTACHMENT_MIMES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'text/plain',
+  'application/json',
+  'application/pdf',
+  'text/csv',
+  'application/zip',
+] as const;
+
+export const UploadAttachmentInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(120),
+  dataBase64: z.string().min(1),
+});
+export type UploadAttachmentInput = z.infer<typeof UploadAttachmentInputSchema>;
+
+export const JsonImportItemSchema = z.object({
+  code: z.string().trim().min(1).max(60).optional(),
+  kind: TestItemKindSchema.default('case'),
+  title: z.string().trim().min(1).max(240),
+  suitePath: z.string().trim().max(400).nullable().optional().default(null),
+  description: z.string().max(10000).nullable().optional().default(null),
+  preconditions: z.string().max(10000).nullable().optional().default(null),
+  priority: PrioritySchema.default('medium'),
+  status: TestItemStatusSchema.default('draft'),
+  automationStatus: AutomationStatusSchema.default('manual'),
+  tags: z.array(z.string().trim().min(1).max(64)).optional().default([]),
+  steps: z.array(TestStepInputSchema).optional().default([]),
+  checklistItems: z.array(ChecklistItemInputSchema).optional().default([]),
+});
+export type JsonImportItem = z.infer<typeof JsonImportItemSchema>;
+
+export const JsonExportBundleSchema = z.object({
+  format: z.literal('testfed-json'),
+  version: z.literal(1),
+  exportedAt: z.string(),
+  project: z.object({
+    key: z.string(),
+    name: z.string(),
+  }),
+  items: z.array(JsonImportItemSchema),
+});
+export type JsonExportBundle = z.infer<typeof JsonExportBundleSchema>;
+
+export const JsonImportInputSchema = z.object({
+  mode: CsvImportModeSchema.default('create'),
+  bundle: z.union([
+    JsonExportBundleSchema,
+    z.object({
+      items: z.array(JsonImportItemSchema),
+    }),
+  ]),
+});
+export type JsonImportInput = z.infer<typeof JsonImportInputSchema>;
+
+export const CreateIssueLinkInputSchema = z.object({
+  provider: IssueProviderSchema.default('generic'),
+  externalKey: z.string().trim().min(1).max(100),
+  externalUrl: z.string().trim().url().max(2000).nullable().optional(),
+  cachedTitle: z.string().max(300).nullable().optional(),
+  cachedStatus: z.string().max(80).nullable().optional(),
+});
+export type CreateIssueLinkInput = z.infer<typeof CreateIssueLinkInputSchema>;
+
+export function computeChecklistStatus(
+  totalItems: number,
+  results: readonly { status: RunItemStatus }[],
+): RunItemStatus {
+  if (totalItems <= 0 || results.length === 0) {
+    return 'untested';
+  }
+  if (results.some((r) => r.status === 'failed')) {
+    return 'failed';
+  }
+  if (results.some((r) => r.status === 'blocked')) {
+    return 'blocked';
+  }
+  const evaluated = results.filter((r) => r.status !== 'untested');
+  if (evaluated.length < totalItems) {
+    return 'untested';
+  }
+  if (evaluated.some((r) => r.status === 'passed')) {
+    return 'passed';
+  }
+  return 'skipped';
+}
+
+export const ActiveTrackerProviderSchema = z.enum(['youtrack', 'jira']);
+export type ActiveTrackerProvider = z.infer<typeof ActiveTrackerProviderSchema>;
+
+export const TrackerAuthTypeSchema = z.enum(['bearer', 'basic']);
+export type TrackerAuthType = z.infer<typeof TrackerAuthTypeSchema>;
+
+export const CreateIntegrationInputSchema = z.object({
+  provider: ActiveTrackerProviderSchema,
+  name: z.string().trim().min(1).max(120),
+  baseUrl: z.string().trim().url().max(500),
+  authType: TrackerAuthTypeSchema.default('bearer'),
+  credentials: z.string().min(1).max(2000),
+  defaultProjectKey: z.string().trim().min(1).max(50),
+  isEnabled: z.boolean().default(true),
+});
+export type CreateIntegrationInput = z.infer<typeof CreateIntegrationInputSchema>;
+
+export const UpdateIntegrationInputSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  baseUrl: z.string().trim().url().max(500).optional(),
+  authType: TrackerAuthTypeSchema.optional(),
+  credentials: z.string().min(1).max(2000).optional(),
+  defaultProjectKey: z.string().trim().min(1).max(50).optional(),
+  isEnabled: z.boolean().optional(),
+});
+export type UpdateIntegrationInput = z.infer<typeof UpdateIntegrationInputSchema>;
+
+export const CreateRemoteBugInputSchema = z.object({
+  integrationId: z.string().optional(),
+  projectKey: z.string().trim().min(1).max(50).optional(),
+  title: z.string().trim().min(1).max(250),
+  description: z.string().max(15000).default(''),
+  issueType: z.string().trim().min(1).max(60).default('Bug'),
+});
+export type CreateRemoteBugInput = z.infer<typeof CreateRemoteBugInputSchema>;
+
+// Extensibility contracts for v0.2+ issue tracker integrations
+export interface TrackerConfig {
+  provider: IssueProvider;
+  baseUrl: string;
+  authType: 'bearer' | 'basic' | 'api_key';
+  credentials: string;
+  defaultProjectKey?: string | null;
+}
+
+export interface ExternalIssueSummary {
+  key: string;
+  url: string;
+  title: string;
+  status: string;
+}
+
+export interface CreateIssueInput {
+  projectKey?: string;
+  title: string;
+  description: string;
+  priority?: Priority;
+}
+
+export interface IssueTrackerAdapter {
+  readonly provider: IssueProvider;
+  testConnection(config: TrackerConfig): Promise<{ ok: boolean; message?: string }>;
+  getIssue(config: TrackerConfig, key: string): Promise<ExternalIssueSummary>;
+  createIssue(config: TrackerConfig, draft: CreateIssueInput): Promise<ExternalIssueSummary>;
+}
+
+// Extensibility contract for import/export formats (CSV in v0.1; JSON/MD/XLSX in v0.3)
+export interface ImportExportDriver<TOptions = Record<string, unknown>, TResult = unknown> {
+  readonly format: string;
+  exportData(payload: unknown, options?: TOptions): Promise<Buffer | string>;
+  importData(input: Buffer | string, options?: TOptions): Promise<TResult>;
+}
