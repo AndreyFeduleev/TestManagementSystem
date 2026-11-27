@@ -408,6 +408,7 @@ export function ItemEditorModal({
             <input
               type="text"
               required
+              placeholder={t('itemTitlePlaceholder')}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -494,6 +495,7 @@ export function ItemEditorModal({
               </label>
               <input
                 type="text"
+                placeholder={t('itemDescPlaceholder')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
@@ -509,6 +511,7 @@ export function ItemEditorModal({
                 </label>
                 <textarea
                   rows={2}
+                  placeholder={t('preconditionsPlaceholder')}
                   value={preconditions}
                   onChange={(e) => setPreconditions(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"

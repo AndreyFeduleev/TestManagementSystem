@@ -500,34 +500,40 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             </button>
           </>
         )}
-        <a
-          href={api.exportCsvUrl(projectId, selectedSuite)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{t('exportCsv')}</span>
-        </a>
-        <a
-          href={api.exportJsonUrl(projectId, selectedSuite)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{t('exportJson')}</span>
-        </a>
-        <a
-          href={api.exportMarkdownUrl(projectId, selectedSuite)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{t('exportMd')}</span>
-        </a>
-        <a
-          href={api.exportXlsxUrl(projectId, selectedSuite)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{t('exportXlsx')}</span>
-        </a>
+        <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+          <span className="px-2.5 py-2 text-xs font-medium text-slate-500 bg-slate-50 border-r border-slate-200 inline-flex items-center gap-1">
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{t('exportLabel')}</span>
+          </span>
+          <a
+            href={api.exportCsvUrl(projectId, selectedSuite)}
+            title="Export CSV"
+            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
+          >
+            {t('exportCsv')}
+          </a>
+          <a
+            href={api.exportJsonUrl(projectId, selectedSuite)}
+            title="Export JSON"
+            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
+          >
+            {t('exportJson')}
+          </a>
+          <a
+            href={api.exportMarkdownUrl(projectId, selectedSuite)}
+            title="Export Markdown"
+            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
+          >
+            {t('exportMd')}
+          </a>
+          <a
+            href={api.exportXlsxUrl(projectId, selectedSuite)}
+            title="Export Excel (.xlsx)"
+            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {t('exportXlsx')}
+          </a>
+        </div>
         {canRun && (
           <button
             type="button"

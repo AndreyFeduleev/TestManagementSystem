@@ -130,10 +130,10 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           >
             {t('testRuns')}
           </button>
-          {canWrite && (
+          {canWrite && !showCreate && (
             <button
               type="button"
-              onClick={() => setShowCreate(!showCreate)}
+              onClick={() => setShowCreate(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />

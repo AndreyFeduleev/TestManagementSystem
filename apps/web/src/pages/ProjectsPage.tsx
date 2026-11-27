@@ -68,10 +68,10 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-900">{t('projects')}</h1>
-        {canManage && (
+        {canManage && !showCreate && projects.length > 0 && (
           <button
             type="button"
-            onClick={() => setShowCreate(!showCreate)}
+            onClick={() => setShowCreate(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -85,6 +85,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
           onSubmit={handleCreate}
           className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm"
         >
+          <h2 className="text-sm font-semibold text-slate-900">{t('newProject')}</h2>
           {error && (
             <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
               {error}
@@ -101,7 +102,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 placeholder={t('projectKeyPlaceholder')}
                 value={key}
                 onChange={(e) => setKey(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
             </div>
@@ -112,6 +113,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               <input
                 type="text"
                 required
+                placeholder={t('projectNamePlaceholder')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -124,6 +126,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
             </label>
             <input
               type="text"
+              placeholder={t('projectDescPlaceholder')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"

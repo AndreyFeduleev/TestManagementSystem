@@ -615,7 +615,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   disabled={!editable}
                   value={actualDraft}
                   onChange={(e) => setActualDraft(e.target.value)}
-                  placeholder={t('actualResult')}
+                  placeholder={t('actualResultPlaceholder')}
                   className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
                 />
                 <textarea
@@ -623,7 +623,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   disabled={!editable}
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
-                  placeholder={t('comment')}
+                  placeholder={t('commentPlaceholder')}
                   className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
                 />
               </div>
