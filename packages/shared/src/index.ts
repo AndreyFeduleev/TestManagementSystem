@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 
 export const UserRoleSchema = z.enum(['admin', 'lead', 'tester', 'viewer']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
@@ -357,6 +357,24 @@ export const XlsxImportInputSchema = z.object({
   dataBase64: z.string().min(1),
 });
 export type XlsxImportInput = z.infer<typeof XlsxImportInputSchema>;
+
+export const LdapLoginInputSchema = z.object({
+  username: z.string().trim().min(1).max(200),
+  password: z.string().min(1).max(200),
+});
+export type LdapLoginInput = z.infer<typeof LdapLoginInputSchema>;
+
+export const AuthProvidersResponseSchema = z.object({
+  oidc: z.object({
+    enabled: z.boolean(),
+    label: z.string(),
+  }),
+  ldap: z.object({
+    enabled: z.boolean(),
+    label: z.string(),
+  }),
+});
+export type AuthProvidersResponse = z.infer<typeof AuthProvidersResponseSchema>;
 
 export const CreateIssueLinkInputSchema = z.object({
   provider: IssueProviderSchema.default('generic'),

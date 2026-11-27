@@ -248,6 +248,13 @@ export const DICT = {
     revisionNoChanges: 'Без изменений по сравнению с предыдущей версией',
     revisionStepsCount: 'Шагов',
     revisionChecklistCount: 'Пунктов',
+    ssoDivider: 'или войти через',
+    ssoSignInWith: 'Войти через',
+    authTabLocal: 'Локальный вход',
+    authTabLdap: 'LDAP',
+    ldapUsername: 'Логин / Email (LDAP)',
+    ssoErrorDisabled: 'Учётная запись отключена администратором.',
+    ssoErrorFailed: 'Не удалось выполнить вход через SSO.',
   },
   en: {
     brand: 'Testfed',
@@ -486,6 +493,13 @@ export const DICT = {
     revisionNoChanges: 'No field differences from previous version',
     revisionStepsCount: 'Steps',
     revisionChecklistCount: 'Items',
+    ssoDivider: 'or continue with',
+    ssoSignInWith: 'Sign in with',
+    authTabLocal: 'Local',
+    authTabLdap: 'LDAP',
+    ldapUsername: 'Username / Email (LDAP)',
+    ssoErrorDisabled: 'Account is disabled by administrator.',
+    ssoErrorFailed: 'SSO authentication failed.',
   },
 } as const;
 

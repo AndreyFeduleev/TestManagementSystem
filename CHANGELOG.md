@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] — 2026-11-28
+
 ### Добавлено (Added)
 - **Экспорт и импорт Excel (`.xlsx`):**
   - Маршруты `GET /api/v1/projects/:projectId/export/xlsx` и `POST /api/v1/projects/:projectId/import/xlsx` на базе `exceljs` с защитой от инъекции формул (`sanitizeCsvCell`), проверкой ZIP-сигнатуры, лимитом размера (`CSV_MAX_MB`) и поддержкой режимов `create` / `upsert`.
@@ -14,9 +18,14 @@
 - **История версий (ревизий) тест-кейсов и чек-листов:**
   - Миграция БД [`003_item_revisions.ts`](apps/server/src/db/migrations/003_item_revisions.ts) (`test_item_revisions`), сервис [`revisionService.ts`](apps/server/src/services/revisionService.ts) и маршруты `GET /api/v1/items/:itemId/revisions` и `POST /api/v1/items/:itemId/revisions/:revisionId/restore`.
   - В редакторе тест-кейса/чек-листа добавлена вкладка **«История версий»** с просмотром изменений по версиям и откатом к выбранной ревизии через `ConfirmModal`.
+- **Корпоративный SSO (OIDC + LDAP / Active Directory) для `multi-user`:**
+  - Поддержка **OIDC Authorization Code + PKCE** (`GET /api/v1/auth/oidc/login`, `GET /api/v1/auth/oidc/callback`) с проверкой подписи `id_token` по JWKS (`RS256` / `PS256` / `ES256`), `state` и `nonce`.
+  - Поддержка **LDAP / Active Directory** (`POST /api/v1/auth/ldap/login`) на базе `ldapts` с экранированием фильтров по RFC 4515 и JIT-созданием учётных записей с ролью `SSO_DEFAULT_ROLE`.
+  - На экране входа ([`AuthPage.tsx`](apps/web/src/pages/AuthPage.tsx)) динамически отображаются кнопки входа через настроенные корпоративные провайдеры.
 
-### Запланировано далее
-- Корпоративный **SSO (OIDC / LDAP)**.
+### Безопасность (Security)
+- Защита OIDC-потока с помощью подписанной `httpOnly` cookie (`testfed_oidc_tx`), PKCE (`S256`) и обязательной проверки `iss`, `aud`, `exp`, `nonce`.
+- Защита от LDAP Injection (RFC 4515 escaping) и блокировка входа отключённых пользователей (`403` / `sso_error=disabled`).
 
 ---
 

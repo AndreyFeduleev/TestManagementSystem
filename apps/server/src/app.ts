@@ -23,6 +23,10 @@ import { registerTestItemRoutes } from './routes/testItems.js';
 import { registerUserRoutes } from './routes/users.js';
 import { ServiceHttpError } from './services/repositoryService.js';
 import { LocalDiskStorage, type StorageAdapter } from './storage/storageAdapter.js';
+import {
+  defaultLdapAuthenticate,
+  type LdapAuthenticator,
+} from './services/ssoService.js';
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -31,6 +35,8 @@ export interface BuildAppOptions {
   webDistDir?: string;
   trackerFetch?: typeof fetch;
   storage?: StorageAdapter;
+  ssoFetch?: typeof fetch;
+  ldapAuthenticator?: LdapAuthenticator;
 }
 
 export async function buildApp({
@@ -40,6 +46,8 @@ export async function buildApp({
   webDistDir,
   trackerFetch = fetch,
   storage,
+  ssoFetch = fetch,
+  ldapAuthenticator = defaultLdapAuthenticate,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
@@ -89,7 +97,10 @@ export async function buildApp({
     });
   });
 
-  await registerAuthRoutes(app, config, dbHandle);
+  await registerAuthRoutes(app, config, dbHandle, {
+    ssoFetch,
+    ldapAuthenticator,
+  });
   await registerUserRoutes(app, dbHandle);
   await registerProjectRoutes(app, dbHandle);
   await registerSuiteRoutes(app, dbHandle);

@@ -2,6 +2,7 @@ import type {
   Attachment,
   AuditEvent,
   AuthMeResponse,
+  AuthProvidersResponse,
   CsvImportSummary,
   CsvPreviewResponse,
   HealthResponse,
@@ -89,6 +90,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getHealth: () => apiFetch<HealthResponse>('/api/v1/health'),
   getAuthMe: () => apiFetch<AuthMeResponse>('/api/v1/auth/me'),
+  authProviders: () => apiFetch<AuthProvidersResponse>('/api/v1/auth/providers'),
+  ldapLogin: (payload: { username: string; password: string }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/auth/ldap/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   setupAdmin: (payload: { email: string; password: string; displayName: string }) =>
     apiFetch<{ user: PublicUser }>('/api/v1/auth/setup', {
       method: 'POST',

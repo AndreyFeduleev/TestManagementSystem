@@ -1,6 +1,6 @@
 # Установка, настройка и эксплуатация Testfed
 
-> **Актуально для версии:** `v0.3.0`
+> **Актуально для версии:** `v0.4.0`
 > Документ обновляется при каждом изменении параметров запуска, переменных окружения или инфраструктуры.
 
 ---
@@ -173,6 +173,9 @@ POSTGRES_USER=tms_user POSTGRES_PASSWORD=StrongSecretPassword POSTGRES_DB=tms do
 | `ADMIN_NAME` | `Admin` | Отображаемое имя автосоздаваемого админа |
 | `ENCRYPTION_KEY` | *(пусто)* | Мастер-ключ шифрования токенов интеграций (`AES-256-GCM`); если пусто, ключ автосоздаётся в `${DATA_DIR}/.master.key` |
 | `INTEGRATION_ALLOWED_HOSTS` | *(пусто)* | Необязательный белый список хостов через запятую для YouTrack/Jira (защита от SSRF) |
+| `SSO_DEFAULT_ROLE` | `tester` | Роль при автосоздании (JIT) пользователей через OIDC / LDAP |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | *(пусто)* | Настройки провайдера OpenID Connect (PKCE) для `multi-user` |
+| `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD`, `LDAP_USER_FILTER` | *(пусто)* | Настройки корпоративного LDAP / Active Directory для `multi-user` |
 
 ---
 
@@ -181,7 +184,7 @@ POSTGRES_USER=tms_user POSTGRES_PASSWORD=StrongSecretPassword POSTGRES_DB=tms do
 ### Проверка работоспособности и тесты
 ```bash
 curl http://127.0.0.1:3000/api/v1/health
-# Ответ: {"status":"ok","version":"0.3.0","dbDialect":"sqlite","authMode":"single-user"}
+# Ответ: {"status":"ok","version":"0.4.0","dbDialect":"sqlite","authMode":"single-user"}
 
 pnpm typecheck    # проверка TypeScript
 pnpm test         # все unit- и интеграционные тесты

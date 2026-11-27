@@ -273,3 +273,8 @@ export interface TestItemRevision {
   authorName: string | null;
   createdAt: string;
 }
+
+export interface AuthProvidersResponse {
+  oidc: { enabled: boolean; label: string };
+  ldap: { enabled: boolean; label: string };
+}

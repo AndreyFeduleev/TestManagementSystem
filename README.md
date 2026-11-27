@@ -1,12 +1,12 @@
-# Testfed — Self-Hosted Test Management System (v0.3.0)
+# Testfed — Self-Hosted Test Management System (v0.4.0)
 
 Легковесная автономная система управления тестированием (TMS) с веб-интерфейсом для десктопов (Windows/macOS/Linux) и мобильных устройств (iOS/Android/Linux). Работает без обязательных внешних облаков, CDN и сторонних сервисов.
 
 ## Документация и релизы
 
 - **[Установка, настройка и эксплуатация](docs/INSTALLATION.md)** — требования, локальный запуск, Docker Compose (SQLite / PostgreSQL), `systemd` + Nginx, все переменные `.env`, бэкапы и troubleshooting.
-- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, дерево сьютов, тест-кейсы, чек-листы, копирование, корзина, импорт/экспорт CSV/JSON/Markdown, прогоны, вложения, HTML/PDF-отчёты, интеграции с YouTrack/Jira и роли RBAC.
-- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.3.0`) и планы на следующие релизы.
+- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, дерево сьютов, тест-кейсы, чек-листы, история версий, копирование, корзина, импорт/экспорт CSV/JSON/Markdown/XLSX, прогоны, вложения, HTML/PDF-отчёты, интеграции с YouTrack/Jira, SSO (OIDC/LDAP) и роли RBAC.
+- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.4.0`) и планы на следующие релизы.
 - **[Архитектурный план](docs/PLAN.md)** — утверждённая архитектура и этапы развития.
 
 ---
