@@ -335,6 +335,13 @@ export async function importProjectCsv(
   const parsed = parseTestItemsFromCsv(input.csvText, {
     delimiter: input.delimiter,
     columnMap: input.columnMap,
+    defaultKind: input.defaultKind,
+    defaultSuitePath: input.defaultSuitePath,
+    defaultPriority: input.defaultPriority,
+    rowMode: input.rowMode,
+    defaultChecklistTitle: input.defaultChecklistTitle,
+    mergeToDescription: input.mergeToDescription,
+    splitMultilineSteps: input.splitMultilineSteps,
   });
 
   if (parsed.errors.length > 0) {

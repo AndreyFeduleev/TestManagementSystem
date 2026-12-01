@@ -18,6 +18,7 @@ import type {
   RunStats,
   SubItemResult,
   Suite,
+  TabularImportOptions,
   TestItemDetail,
   TestItemKind,
   TestItemSummary,
@@ -369,21 +370,36 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mode, bundle }),
     }),
-  importXlsx: (projectId: string, dataBase64: string, mode: 'create' | 'upsert') =>
+  previewXlsx: (projectId: string, dataBase64: string, options?: TabularImportOptions) =>
+    apiFetch<CsvPreviewResponse>(`/api/v1/projects/${projectId}/import/xlsx/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ dataBase64, ...options }),
+    }),
+  importXlsx: (
+    projectId: string,
+    dataBase64: string,
+    mode: 'create' | 'upsert',
+    options?: TabularImportOptions,
+  ) =>
     apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/xlsx`, {
       method: 'POST',
-      body: JSON.stringify({ mode, dataBase64 }),
+      body: JSON.stringify({ mode, dataBase64, ...options }),
     }),
   runReportHtmlUrl: (runId: string) => `/api/v1/runs/${runId}/report/html`,
-  previewCsv: (projectId: string, csvText: string) =>
+  previewCsv: (projectId: string, csvText: string, options?: TabularImportOptions) =>
     apiFetch<CsvPreviewResponse>(`/api/v1/projects/${projectId}/import/csv/preview`, {
       method: 'POST',
-      body: JSON.stringify({ csvText }),
+      body: JSON.stringify({ csvText, ...options }),
     }),
-  importCsv: (projectId: string, csvText: string, mode: 'create' | 'upsert') =>
+  importCsv: (
+    projectId: string,
+    csvText: string,
+    mode: 'create' | 'upsert',
+    options?: TabularImportOptions,
+  ) =>
     apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/csv`, {
       method: 'POST',
-      body: JSON.stringify({ csvText, mode }),
+      body: JSON.stringify({ csvText, mode, ...options }),
     }),
 
   listRuns: (projectId: string) =>

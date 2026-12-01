@@ -139,24 +139,49 @@ export interface TestItemDetail extends Omit<TestItemSummary, 'stepCount' | 'che
   attachments?: Attachment[];
 }
 
+export type ImportRowMode = 'items' | 'single_checklist';
+
+export interface TabularImportOptions {
+  delimiter?: ',' | ';';
+  sheetName?: string;
+  columnMap?: Record<string, string>;
+  defaultKind?: TestItemKind;
+  defaultSuitePath?: string | null;
+  defaultPriority?: Priority;
+  rowMode?: ImportRowMode;
+  defaultChecklistTitle?: string;
+  mergeToDescription?: string[];
+  splitMultilineSteps?: boolean;
+  maxPreviewItems?: number;
+}
+
+export interface EditableImportItem {
+  code: string | null;
+  kind: TestItemKind;
+  suitePath: string | null;
+  title: string;
+  description: string | null;
+  preconditions: string | null;
+  priority: Priority;
+  status: TestItemStatus;
+  automationStatus: AutomationStatus;
+  tags: string[];
+  steps: { action: string; expectedResult: string }[];
+  checklistItems: { section: string | null; title: string; expectedHint: string | null }[];
+}
+
 export interface CsvPreviewResponse {
-  detectedDelimiter: ',' | ';';
+  detectedDelimiter?: ',' | ';';
+  sheetNames?: string[];
+  selectedSheet?: string;
   headers: string[];
+  sampleRows: string[][];
   suggestedMapping: Record<string, string>;
   totalRows: number;
   parsedItemsCount: number;
   caseCount: number;
   checklistCount: number;
-  previewItems: {
-    code: string | null;
-    kind: TestItemKind;
-    suitePath: string | null;
-    title: string;
-    priority: Priority;
-    tags: string[];
-    steps: unknown[];
-    checklistItems: unknown[];
-  }[];
+  previewItems: EditableImportItem[];
   warnings: string[];
   errors: string[];
 }

@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Добавлено (Added)
+- **Умный 3-шаговый мастер импорта произвольных CSV и Excel (`.xlsx`) таблиц:**
+  - В [`CsvImportModal.tsx`](apps/web/src/components/CsvImportModal.tsx) добавлены шаги **1. Файл → 2. Колонки → 3. Проверка и правка** (компоненты [`ImportMappingStep.tsx`](apps/web/src/components/ImportMappingStep.tsx) и [`ImportReviewStep.tsx`](apps/web/src/components/ImportReviewStep.tsx)).
+  - Расширенный парсер [`csvEngine.ts`](apps/server/src/services/csvEngine.ts) автоматически распознаёт русские и английские синонимы колонок и приоритетов (`Высокий`, `Критический`, `P0–P4`), поддерживает выбор листа Excel (`POST /api/v1/projects/:projectId/import/xlsx/preview`), режим **«собрать все строки в один чек-лист»**, доклейку лишних колонок файла в описание и разбиение многострочных шагов.
+  - На шаге 3 пользователь может редактировать названия, типы (`кейс`/`чек-лист`), папки, приоритеты и шаги прямо перед сохранением в БД.
 - **Email-приглашения, активация аккаунта, сброс и смена пароля (`multi-user`):**
   - Миграция [`004_auth_tokens.ts`](apps/server/src/db/migrations/004_auth_tokens.ts) для хранения одноразовых SHA-256 токенов (`invite`, `password_reset`) и встроенный SMTP-клиент [`mailService.ts`](apps/server/src/services/mailService.ts) (SMTPS / STARTTLS / AUTH PLAIN & LOGIN без внешних зависимостей) с автоматическим fallback на копируемые одноразовые ссылки в закрытых сетях без SMTP.
   - Админские маршруты приглашения и управления доступом (`POST /api/v1/users/invite`, `POST /api/v1/users/:id/resend-invite`, `POST /api/v1/users/:id/reset-link`) и публичные/пользовательские маршруты (`/api/v1/auth/token-info`, `/api/v1/auth/activate`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password`, `/api/v1/auth/change-password`) с отзывом старых сессий и защитой от перебора email.

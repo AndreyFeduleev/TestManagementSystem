@@ -68,20 +68,29 @@ export async function registerCsvRoutes(
       const parsed = parseTestItemsFromCsv(input.csvText, {
         delimiter: input.delimiter,
         columnMap: input.columnMap,
+        defaultKind: input.defaultKind,
+        defaultSuitePath: input.defaultSuitePath,
+        defaultPriority: input.defaultPriority,
+        rowMode: input.rowMode,
+        defaultChecklistTitle: input.defaultChecklistTitle,
+        mergeToDescription: input.mergeToDescription,
+        splitMultilineSteps: input.splitMultilineSteps,
       });
 
       const caseCount = parsed.items.filter((i) => i.kind === 'case').length;
       const checklistCount = parsed.items.filter((i) => i.kind === 'checklist').length;
+      const maxPreview = input.maxPreviewItems ?? 100;
 
       return reply.send({
         detectedDelimiter: parsed.detectedDelimiter,
         headers: parsed.headers,
+        sampleRows: parsed.sampleRows,
         suggestedMapping: parsed.suggestedMapping,
         totalRows: parsed.totalRows,
         parsedItemsCount: parsed.items.length,
         caseCount,
         checklistCount,
-        previewItems: parsed.items.slice(0, 5),
+        previewItems: parsed.items.slice(0, maxPreview),
         warnings: parsed.warnings,
         errors: parsed.errors,
       });

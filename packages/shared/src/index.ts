@@ -293,10 +293,25 @@ export type CsvImportMode = z.infer<typeof CsvImportModeSchema>;
 export const CsvDelimiterSchema = z.enum([',', ';']);
 export type CsvDelimiter = z.infer<typeof CsvDelimiterSchema>;
 
+export const ImportRowModeSchema = z.enum(['items', 'single_checklist']);
+export type ImportRowMode = z.infer<typeof ImportRowModeSchema>;
+
+const TabularImportOptionsFields = {
+  columnMap: z.record(CsvFieldNameSchema, z.string()).optional(),
+  defaultKind: TestItemKindSchema.optional(),
+  defaultSuitePath: z.string().trim().max(400).nullable().optional(),
+  defaultPriority: PrioritySchema.optional(),
+  rowMode: ImportRowModeSchema.optional(),
+  defaultChecklistTitle: z.string().trim().max(240).optional(),
+  mergeToDescription: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  splitMultilineSteps: z.boolean().optional(),
+};
+
 export const CsvPreviewInputSchema = z.object({
   csvText: z.string().min(1),
   delimiter: CsvDelimiterSchema.optional(),
-  columnMap: z.record(CsvFieldNameSchema, z.string()).optional(),
+  maxPreviewItems: z.coerce.number().int().min(1).max(500).optional(),
+  ...TabularImportOptionsFields,
 });
 export type CsvPreviewInput = z.infer<typeof CsvPreviewInputSchema>;
 
@@ -304,7 +319,7 @@ export const CsvImportInputSchema = z.object({
   csvText: z.string().min(1),
   mode: CsvImportModeSchema.default('create'),
   delimiter: CsvDelimiterSchema.optional(),
-  columnMap: z.record(CsvFieldNameSchema, z.string()).optional(),
+  ...TabularImportOptionsFields,
 });
 export type CsvImportInput = z.infer<typeof CsvImportInputSchema>;
 
@@ -400,9 +415,19 @@ export const JsonImportInputSchema = z.object({
 });
 export type JsonImportInput = z.infer<typeof JsonImportInputSchema>;
 
+export const XlsxPreviewInputSchema = z.object({
+  dataBase64: z.string().min(1),
+  sheetName: z.string().trim().min(1).max(120).optional(),
+  maxPreviewItems: z.coerce.number().int().min(1).max(500).optional(),
+  ...TabularImportOptionsFields,
+});
+export type XlsxPreviewInput = z.infer<typeof XlsxPreviewInputSchema>;
+
 export const XlsxImportInputSchema = z.object({
   mode: CsvImportModeSchema.default('create'),
   dataBase64: z.string().min(1),
+  sheetName: z.string().trim().min(1).max(120).optional(),
+  ...TabularImportOptionsFields,
 });
 export type XlsxImportInput = z.infer<typeof XlsxImportInputSchema>;
 

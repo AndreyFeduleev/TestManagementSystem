@@ -3,7 +3,17 @@ import { FileSpreadsheet, Upload, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { SAMPLE_CSV } from '../sampleCsv';
-import type { CsvImportSummary, CsvPreviewResponse } from '../types';
+import type {
+  CsvImportSummary,
+  CsvPreviewResponse,
+  EditableImportItem,
+  ImportRowMode,
+  Priority,
+  TabularImportOptions,
+  TestItemKind,
+} from '../types';
+import { ImportMappingStep } from './ImportMappingStep';
+import { ImportReviewStep } from './ImportReviewStep';
 
 interface CsvImportModalProps {
   projectId: string;
@@ -12,29 +22,109 @@ interface CsvImportModalProps {
 }
 
 export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModalProps) {
-  const { t } = useI18n();
+  const { t, formatError } = useI18n();
   const [formatTab, setFormatTab] = useState<'csv' | 'json' | 'xlsx'>('csv');
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+
   const [csvText, setCsvText] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [xlsxBase64, setXlsxBase64] = useState('');
   const [xlsxFileName, setXlsxFileName] = useState('');
   const [xlsxSizeBytes, setXlsxSizeBytes] = useState(0);
   const [mode, setMode] = useState<'create' | 'upsert'>('create');
+
+  // Step 2 mapping & defaults
+  const [delimiter, setDelimiter] = useState<',' | ';'>(',');
+  const [selectedSheet, setSelectedSheet] = useState<string | undefined>(undefined);
+  const [columnMap, setColumnMap] = useState<Record<string, string>>({});
+  const [rowMode, setRowMode] = useState<ImportRowMode>('items');
+  const [defaultChecklistTitle, setDefaultChecklistTitle] = useState('Imported Checklist');
+  const [defaultKind, setDefaultKind] = useState<TestItemKind>('case');
+  const [defaultPriority, setDefaultPriority] = useState<Priority>('medium');
+  const [defaultSuitePath, setDefaultSuitePath] = useState('');
+  const [splitMultilineSteps, setSplitMultilineSteps] = useState(true);
+  const [mergeToDescription, setMergeToDescription] = useState<string[]>([]);
+
+  // Preview & Step 3 editable state
   const [preview, setPreview] = useState<CsvPreviewResponse | null>(null);
+  const [editableItems, setEditableItems] = useState<EditableImportItem[]>([]);
+  const [itemsEdited, setItemsEdited] = useState(false);
+
   const [summary, setSummary] = useState<CsvImportSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resetWizardState = () => {
+    setWizardStep(1);
+    setPreview(null);
+    setEditableItems([]);
+    setItemsEdited(false);
+    setColumnMap({});
+    setMergeToDescription([]);
+    setSelectedSheet(undefined);
+  };
+
+  const buildTabularOptions = (overrides?: Partial<TabularImportOptions>): TabularImportOptions => ({
+    delimiter: formatTab === 'csv' ? (overrides?.delimiter ?? delimiter) : undefined,
+    sheetName: formatTab === 'xlsx' ? (overrides?.sheetName ?? selectedSheet) : undefined,
+    columnMap: overrides?.columnMap ?? (Object.keys(columnMap).length > 0 ? columnMap : undefined),
+    defaultKind: overrides?.defaultKind ?? defaultKind,
+    defaultSuitePath: defaultSuitePath.trim() ? defaultSuitePath.trim() : null,
+    defaultPriority: overrides?.defaultPriority ?? defaultPriority,
+    rowMode: overrides?.rowMode ?? rowMode,
+    defaultChecklistTitle:
+      rowMode === 'single_checklist'
+        ? defaultChecklistTitle.trim() || 'Imported Checklist'
+        : undefined,
+    mergeToDescription:
+      rowMode === 'items' && mergeToDescription.length > 0 ? mergeToDescription : undefined,
+    splitMultilineSteps,
+    maxPreviewItems: 200,
+    ...overrides,
+  });
+
+  const runPreview = async (
+    opts?: Partial<TabularImportOptions>,
+    resetMappingFromSuggested = false,
+  ): Promise<CsvPreviewResponse | null> => {
+    setError(null);
+    setLoading(true);
+    try {
+      const mergedOpts = buildTabularOptions(opts);
+      const res =
+        formatTab === 'xlsx'
+          ? await api.previewXlsx(projectId, xlsxBase64, mergedOpts)
+          : await api.previewCsv(projectId, csvText, mergedOpts);
+
+      setPreview(res);
+      if (res.detectedDelimiter) setDelimiter(res.detectedDelimiter);
+      if (res.selectedSheet) setSelectedSheet(res.selectedSheet);
+      if (resetMappingFromSuggested) {
+        setColumnMap(res.suggestedMapping);
+        setMergeToDescription([]);
+      }
+      setEditableItems(res.previewItems);
+      setItemsEdited(false);
+      return res;
+    } catch (err) {
+      setError(formatError(err));
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSummary(null);
+    setError(null);
     if (formatTab === 'xlsx') {
       const b64 = await fileToBase64(file);
       setXlsxBase64(b64);
       setXlsxFileName(file.name);
       setXlsxSizeBytes(file.size);
-      setSummary(null);
-      setError(null);
+      resetWizardState();
       return;
     }
     const text = await file.text();
@@ -42,29 +132,40 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
       setJsonText(text);
     } else {
       setCsvText(text);
-      setPreview(null);
+      resetWizardState();
     }
-    setSummary(null);
   };
 
   const handleInsertSample = () => {
     setCsvText(SAMPLE_CSV);
-    setPreview(null);
+    resetWizardState();
     setSummary(null);
     setError(null);
   };
 
-  const handlePreview = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await api.previewCsv(projectId, csvText);
-      setPreview(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Preview error');
-    } finally {
-      setLoading(false);
+  const handleGoToMapping = async () => {
+    const res = await runPreview(
+      {
+        columnMap: undefined,
+        delimiter: undefined,
+        sheetName: undefined,
+        mergeToDescription: undefined,
+      },
+      true,
+    );
+    if (res) {
+      setWizardStep(2);
     }
+  };
+
+  const handleGoToReview = async () => {
+    const res = await runPreview(undefined, false);
+    if (!res) return;
+    if (res.errors.length > 0) {
+      setError(res.errors.join('; '));
+      return;
+    }
+    setWizardStep(3);
   };
 
   const handleImport = async () => {
@@ -75,26 +176,100 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
         const parsed = JSON.parse(jsonText);
         const res = await api.importJson(projectId, parsed, mode);
         setSummary(res);
+        onImported();
+        return;
+      }
+
+      const useEditedItems =
+        wizardStep === 3 &&
+        (itemsEdited || (preview !== null && preview.parsedItemsCount <= editableItems.length));
+
+      if (useEditedItems) {
+        const sanitized = editableItems.map((item) => ({
+          code: item.code?.trim() ? item.code.trim() : undefined,
+          kind: item.kind,
+          title: item.title.trim(),
+          suitePath: item.suitePath?.trim() ? item.suitePath.trim() : null,
+          description: item.description,
+          preconditions: item.preconditions,
+          priority: item.priority,
+          status: item.status,
+          automationStatus: item.automationStatus,
+          tags: item.tags,
+          steps:
+            item.kind === 'case'
+              ? item.steps
+                  .filter((s) => s.action.trim().length > 0)
+                  .map((s) => ({ action: s.action.trim(), expectedResult: s.expectedResult }))
+              : [],
+          checklistItems:
+            item.kind === 'checklist'
+              ? item.checklistItems
+                  .filter((c) => c.title.trim().length > 0)
+                  .map((c) => ({
+                    section: c.section?.trim() ? c.section.trim() : null,
+                    title: c.title.trim(),
+                    expectedHint: c.expectedHint?.trim() ? c.expectedHint.trim() : null,
+                  }))
+              : [],
+        }));
+        const res = await api.importJson(projectId, { items: sanitized }, mode);
+        setSummary(res);
       } else if (formatTab === 'xlsx') {
-        const res = await api.importXlsx(projectId, xlsxBase64, mode);
+        const res = await api.importXlsx(projectId, xlsxBase64, mode, buildTabularOptions());
         setSummary(res);
       } else {
-        const res = await api.importCsv(projectId, csvText, mode);
+        const res = await api.importCsv(projectId, csvText, mode, buildTabularOptions());
         setSummary(res);
       }
       onImported();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import error');
+      setError(formatError(err));
     } finally {
       setLoading(false);
     }
   };
 
+  const isTabular = formatTab === 'csv' || formatTab === 'xlsx';
+  const hasEmptyEditableTitle =
+    wizardStep === 3 && editableItems.some((i) => i.title.trim().length === 0);
+  const canStep1Proceed = formatTab === 'csv' ? Boolean(csvText.trim()) : Boolean(xlsxBase64);
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div
+        className={`bg-white rounded-xl shadow-xl border border-slate-200 w-full max-h-[92vh] flex flex-col ${
+          isTabular && wizardStep >= 2 ? 'max-w-5xl' : 'max-w-2xl'
+        }`}
+      >
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">{t('csvImportTitle')}</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-base font-semibold text-slate-900">{t('csvImportTitle')}</h2>
+            {!summary && isTabular && (
+              <div className="hidden sm:flex items-center gap-1.5 text-xs">
+                {([1, 2, 3] as const).map((s) => (
+                  <span
+                    key={s}
+                    className={`px-2 py-0.5 rounded-full font-medium ${
+                      wizardStep === s
+                        ? 'bg-indigo-600 text-white'
+                        : wizardStep > s
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {t(
+                      s === 1
+                        ? 'importStep1Title'
+                        : s === 2
+                          ? 'importStep2Title'
+                          : 'importStep3Title',
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -144,194 +319,237 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
             </div>
           ) : (
             <>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormatTab('csv');
-                    setError(null);
-                  }}
-                  className={`px-3 py-1 rounded-md cursor-pointer ${
-                    formatTab === 'csv'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {t('importTabCsv')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormatTab('json');
-                    setError(null);
-                  }}
-                  className={`px-3 py-1 rounded-md cursor-pointer ${
-                    formatTab === 'json'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {t('importTabJson')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormatTab('xlsx');
-                    setError(null);
-                  }}
-                  className={`px-3 py-1 rounded-md cursor-pointer ${
-                    formatTab === 'xlsx'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {t('importTabXlsx')}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {t('csvChooseFile')}
-                  </label>
-                  <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm text-slate-700 cursor-pointer">
-                    <Upload className="w-4 h-4 text-slate-500" />
-                    <span>
-                      {formatTab === 'json'
-                        ? '.json'
-                        : formatTab === 'xlsx'
-                          ? '.xlsx'
-                          : '.csv'}
-                    </span>
-                    <input
-                      type="file"
-                      accept={
-                        formatTab === 'json'
-                          ? '.json,application/json'
-                          : formatTab === 'xlsx'
-                            ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                            : '.csv,text/csv'
-                      }
-                      onChange={handleFile}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {t('csvMode')}
-                  </label>
-                  <select
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as 'create' | 'upsert')}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                  >
-                    <option value="create">{t('csvModeCreate')}</option>
-                    <option value="upsert">{t('csvModeUpsert')}</option>
-                  </select>
-                </div>
-              </div>
-
-              {formatTab === 'csv' ? (
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-medium text-slate-700">
-                      {t('csvOrPaste')}
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleInsertSample}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span>{t('csvInsertSample')}</span>
-                    </button>
+              {(wizardStep === 1 || !isTabular) && (
+                <>
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+                    {(['csv', 'xlsx', 'json'] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => {
+                          setFormatTab(tab);
+                          resetWizardState();
+                          setError(null);
+                        }}
+                        className={`px-3 py-1 rounded-md cursor-pointer ${
+                          formatTab === tab
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {t(
+                          tab === 'csv'
+                            ? 'importTabCsv'
+                            : tab === 'xlsx'
+                              ? 'importTabXlsx'
+                              : 'importTabJson',
+                        )}
+                      </button>
+                    ))}
                   </div>
-                  <textarea
-                    rows={6}
-                    value={csvText}
-                    onChange={(e) => {
-                      setCsvText(e.target.value);
-                      setPreview(null);
-                    }}
-                    placeholder="code,kind,suite_path,title,priority,step_action,step_expected"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
-                  />
-                </div>
-              ) : formatTab === 'json' ? (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {t('jsonOrPaste')}
-                  </label>
-                  <textarea
-                    rows={6}
-                    value={jsonText}
-                    onChange={(e) => setJsonText(e.target.value)}
-                    placeholder='{"format":"testfed-json","version":1,"items":[{"kind":"case","title":"Login works"}]}'
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
-                  />
-                </div>
-              ) : (
-                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
-                  <div>{t('xlsxFileHint')}</div>
-                  {xlsxFileName && (
-                    <div className="font-medium text-slate-800">
-                      {t('xlsxSelectedFile')}: {xlsxFileName} ({Math.max(1, Math.round(xlsxSizeBytes / 1024))} KB)
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t('csvChooseFile')}
+                      </label>
+                      <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm text-slate-700 cursor-pointer">
+                        <Upload className="w-4 h-4 text-slate-500" />
+                        <span>
+                          {formatTab === 'json'
+                            ? '.json'
+                            : formatTab === 'xlsx'
+                              ? '.xlsx'
+                              : '.csv'}
+                        </span>
+                        <input
+                          type="file"
+                          accept={
+                            formatTab === 'json'
+                              ? '.json,application/json'
+                              : formatTab === 'xlsx'
+                                ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                                : '.csv,text/csv'
+                          }
+                          onChange={handleFile}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t('csvMode')}
+                      </label>
+                      <select
+                        value={mode}
+                        onChange={(e) => setMode(e.target.value as 'create' | 'upsert')}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                      >
+                        <option value="create">{t('csvModeCreate')}</option>
+                        <option value="upsert">{t('csvModeUpsert')}</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {formatTab === 'csv' ? (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-medium text-slate-700">
+                          {t('csvOrPaste')}
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleInsertSample}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>{t('csvInsertSample')}</span>
+                        </button>
+                      </div>
+                      <textarea
+                        rows={6}
+                        value={csvText}
+                        onChange={(e) => {
+                          setCsvText(e.target.value);
+                          setPreview(null);
+                        }}
+                        placeholder="code,kind,suite_path,title,priority,step_action,step_expected"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
+                      />
+                    </div>
+                  ) : formatTab === 'json' ? (
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        {t('jsonOrPaste')}
+                      </label>
+                      <textarea
+                        rows={6}
+                        value={jsonText}
+                        onChange={(e) => setJsonText(e.target.value)}
+                        placeholder='{"format":"testfed-json","version":1,"items":[{"kind":"case","title":"Login works"}]}'
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+                      <div>{t('xlsxFileHint')}</div>
+                      {xlsxFileName && (
+                        <div className="font-medium text-slate-800">
+                          {t('xlsxSelectedFile')}: {xlsxFileName} (
+                          {Math.max(1, Math.round(xlsxSizeBytes / 1024))} KB)
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
+                </>
               )}
 
-              {formatTab === 'csv' && preview && (
-                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                  <div className="font-semibold text-slate-800">
-                    {t('csvPreviewSummary')}: {preview.parsedItemsCount} ({t('casesCount')}:{' '}
-                    {preview.caseCount}, {t('checklistsCount')}: {preview.checklistCount}) ·{' '}
-                    {t('csvDelimiterLabel')}: <code>{preview.detectedDelimiter}</code>
-                  </div>
-                  {preview.errors.length > 0 && (
-                    <div className="text-rose-600">{preview.errors.join('; ')}</div>
+              {isTabular && wizardStep === 2 && preview && (
+                <ImportMappingStep
+                  format={formatTab}
+                  headers={preview.headers}
+                  sampleRows={preview.sampleRows}
+                  sheetNames={preview.sheetNames}
+                  selectedSheet={selectedSheet}
+                  delimiter={delimiter}
+                  columnMap={columnMap}
+                  rowMode={rowMode}
+                  defaultChecklistTitle={defaultChecklistTitle}
+                  defaultKind={defaultKind}
+                  defaultPriority={defaultPriority}
+                  defaultSuitePath={defaultSuitePath}
+                  splitMultilineSteps={splitMultilineSteps}
+                  mergeToDescription={mergeToDescription}
+                  onChangeSheet={(sheet) => {
+                    setSelectedSheet(sheet);
+                    void runPreview({ sheetName: sheet, columnMap: undefined }, true);
+                  }}
+                  onChangeDelimiter={(delim) => {
+                    setDelimiter(delim);
+                    void runPreview({ delimiter: delim, columnMap: undefined }, true);
+                  }}
+                  onChangeColumnMap={setColumnMap}
+                  onChangeRowMode={setRowMode}
+                  onChangeChecklistTitle={setDefaultChecklistTitle}
+                  onChangeDefaultKind={setDefaultKind}
+                  onChangeDefaultPriority={setDefaultPriority}
+                  onChangeDefaultSuitePath={setDefaultSuitePath}
+                  onChangeSplitMultilineSteps={setSplitMultilineSteps}
+                  onChangeMergeToDescription={setMergeToDescription}
+                />
+              )}
+
+              {isTabular && wizardStep === 3 && preview && (
+                <ImportReviewStep
+                  items={editableItems}
+                  totalParsedCount={preview.parsedItemsCount}
+                  warnings={preview.warnings}
+                  onChangeItems={(next) => {
+                    setEditableItems(next);
+                    setItemsEdited(true);
+                  }}
+                />
+              )}
+
+              <div className="pt-2 flex flex-wrap justify-between gap-2 border-t border-slate-100">
+                <div>
+                  {isTabular && wizardStep > 1 && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setError(null);
+                        setWizardStep(wizardStep === 3 ? 2 : 1);
+                      }}
+                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {t('importBack')}
+                    </button>
                   )}
-                  <ul className="space-y-1 text-slate-700">
-                    {preview.previewItems.map((item, i) => (
-                      <li key={i} className="truncate">
-                        <span className="font-semibold">
-                          [{item.kind === 'checklist' ? t('kindChecklist') : t('kindCase')}]
-                        </span>{' '}
-                        {item.title} {item.suitePath ? `(${item.suitePath})` : ''}
-                      </li>
-                    ))}
-                  </ul>
                 </div>
-              )}
 
-              <div className="pt-2 flex justify-end gap-2">
-                {formatTab === 'csv' && (
-                  <button
-                    type="button"
-                    onClick={handlePreview}
-                    disabled={loading || !csvText.trim()}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-                  >
-                    {t('csvPreviewBtn')}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleImport}
-                  disabled={
-                    loading ||
-                    (formatTab === 'csv'
-                      ? !csvText.trim() || (preview?.errors.length ?? 0) > 0
-                      : formatTab === 'json'
-                        ? !jsonText.trim()
-                        : !xlsxBase64)
-                  }
-                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {t('csvImportBtn')}
-                </button>
+                <div className="flex gap-2">
+                  {formatTab === 'json' ? (
+                    <button
+                      type="button"
+                      onClick={handleImport}
+                      disabled={loading || !jsonText.trim()}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loading ? '...' : t('csvImportBtn')}
+                    </button>
+                  ) : wizardStep === 1 ? (
+                    <button
+                      type="button"
+                      onClick={handleGoToMapping}
+                      disabled={loading || !canStep1Proceed}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loading ? '...' : t('importNextMapping')}
+                    </button>
+                  ) : wizardStep === 2 ? (
+                    <button
+                      type="button"
+                      onClick={handleGoToReview}
+                      disabled={loading}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loading ? '...' : t('importNextReview')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleImport}
+                      disabled={loading || editableItems.length === 0 || hasEmptyEditableTitle}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {loading
+                        ? '...'
+                        : `${t('csvImportBtn')} (${preview?.parsedItemsCount ?? editableItems.length})`}
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           )}

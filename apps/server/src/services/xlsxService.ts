@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import type { XlsxImportInput } from '@testfed/shared';
+import type { XlsxImportInput, XlsxPreviewInput } from '@testfed/shared';
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/types.js';
 import {
@@ -72,16 +72,12 @@ export async function exportProjectXlsx(
   };
 }
 
-export async function importProjectXlsx(
-  db: Kysely<Database>,
-  projectId: string,
-  actorUserId: string | null,
-  input: XlsxImportInput,
+async function readXlsxWorkbookRows(
+  dataBase64: string,
   maxBytes: number,
-) {
-  const cleanBase64 = input.dataBase64.includes(',')
-    ? input.dataBase64.split(',')[1]!
-    : input.dataBase64;
+  requestedSheetName?: string,
+): Promise<{ sheetNames: string[]; selectedSheet: string; rows: string[][] }> {
+  const cleanBase64 = dataBase64.includes(',') ? dataBase64.split(',')[1]! : dataBase64;
   const buffer = Buffer.from(cleanBase64, 'base64');
 
   if (buffer.length === 0) {
@@ -107,15 +103,26 @@ export async function importProjectXlsx(
     throw new ServiceHttpError(400, 'Invalid or corrupted XLSX workbook');
   }
 
-  const sheet = workbook.worksheets[0];
-  if (!sheet || sheet.rowCount === 0) {
+  const sheetNames = workbook.worksheets.map((ws) => ws.name);
+  if (sheetNames.length === 0) {
+    throw new ServiceHttpError(400, 'XLSX workbook has no worksheets');
+  }
+
+  const sheet = requestedSheetName
+    ? workbook.worksheets.find((ws) => ws.name === requestedSheetName)
+    : workbook.worksheets[0];
+
+  if (!sheet) {
+    throw new ServiceHttpError(400, `Worksheet "${requestedSheetName}" not found`);
+  }
+  if (sheet.rowCount === 0) {
     throw new ServiceHttpError(400, 'XLSX workbook has no rows');
   }
   if (sheet.rowCount > MAX_XLSX_ROWS) {
     throw new ServiceHttpError(400, `XLSX workbook exceeds maximum of ${MAX_XLSX_ROWS} rows`);
   }
 
-  const colCount = Math.max(sheet.columnCount, CANONICAL_CSV_HEADERS.length);
+  const colCount = Math.max(sheet.columnCount, 1);
   const rows: string[][] = [];
   for (let r = 1; r <= sheet.rowCount; r++) {
     const row = sheet.getRow(r);
@@ -128,7 +135,70 @@ export async function importProjectXlsx(
     }
   }
 
-  const parsed = parseTestItemsFromRows(rows);
+  return {
+    sheetNames,
+    selectedSheet: sheet.name,
+    rows,
+  };
+}
+
+export async function previewProjectXlsx(input: XlsxPreviewInput, maxBytes: number) {
+  const { sheetNames, selectedSheet, rows } = await readXlsxWorkbookRows(
+    input.dataBase64,
+    maxBytes,
+    input.sheetName,
+  );
+
+  const parsed = parseTestItemsFromRows(rows, {
+    columnMap: input.columnMap,
+    defaultKind: input.defaultKind,
+    defaultSuitePath: input.defaultSuitePath,
+    defaultPriority: input.defaultPriority,
+    rowMode: input.rowMode,
+    defaultChecklistTitle: input.defaultChecklistTitle,
+    mergeToDescription: input.mergeToDescription,
+    splitMultilineSteps: input.splitMultilineSteps,
+  });
+
+  const caseCount = parsed.items.filter((i) => i.kind === 'case').length;
+  const checklistCount = parsed.items.filter((i) => i.kind === 'checklist').length;
+  const maxPreview = input.maxPreviewItems ?? 100;
+
+  return {
+    sheetNames,
+    selectedSheet,
+    headers: parsed.headers,
+    sampleRows: parsed.sampleRows,
+    suggestedMapping: parsed.suggestedMapping,
+    totalRows: parsed.totalRows,
+    parsedItemsCount: parsed.items.length,
+    caseCount,
+    checklistCount,
+    previewItems: parsed.items.slice(0, maxPreview),
+    warnings: parsed.warnings,
+    errors: parsed.errors,
+  };
+}
+
+export async function importProjectXlsx(
+  db: Kysely<Database>,
+  projectId: string,
+  actorUserId: string | null,
+  input: XlsxImportInput,
+  maxBytes: number,
+) {
+  const { rows } = await readXlsxWorkbookRows(input.dataBase64, maxBytes, input.sheetName);
+
+  const parsed = parseTestItemsFromRows(rows, {
+    columnMap: input.columnMap,
+    defaultKind: input.defaultKind,
+    defaultSuitePath: input.defaultSuitePath,
+    defaultPriority: input.defaultPriority,
+    rowMode: input.rowMode,
+    defaultChecklistTitle: input.defaultChecklistTitle,
+    mergeToDescription: input.mergeToDescription,
+    splitMultilineSteps: input.splitMultilineSteps,
+  });
   if (parsed.errors.length > 0) {
     throw new ServiceHttpError(400, parsed.errors.join('; '));
   }

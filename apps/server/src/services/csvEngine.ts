@@ -2,6 +2,7 @@ import type {
   AutomationStatus,
   CsvDelimiter,
   CsvFieldName,
+  ImportRowMode,
   Priority,
   TestItemKind,
   TestItemStatus,
@@ -188,34 +189,107 @@ export function stringifyCsv(
 }
 
 const HEADER_ALIASES: Record<string, CsvFieldName> = {
-  // Canonical Testfed headers
+  // Canonical Testfed headers & English QA synonyms
   code: 'code',
   id: 'code',
   key: 'code',
+  'case id': 'code',
+  'test id': 'code',
   kind: 'kind',
   type: 'kind',
   suite_path: 'suite_path',
   suite: 'suite_path',
   section: 'suite_path',
   'section hierarchy': 'suite_path',
+  folder: 'suite_path',
+  module: 'suite_path',
+  feature: 'suite_path',
+  category: 'suite_path',
   title: 'title',
   name: 'title',
+  summary: 'title',
+  scenario: 'title',
+  'test case': 'title',
+  'case name': 'title',
   description: 'description',
+  desc: 'description',
+  notes: 'description',
+  comment: 'description',
   preconditions: 'preconditions',
+  precondition: 'preconditions',
+  prerequisites: 'preconditions',
   priority: 'priority',
+  severity: 'priority',
+  importance: 'priority',
   status: 'status',
+  state: 'status',
   automation_status: 'automation_status',
   automation: 'automation_status',
+  automated: 'automation_status',
   tags: 'tags',
+  tag: 'tags',
+  labels: 'tags',
   step_section: 'step_section',
+  block: 'step_section',
+  group: 'step_section',
   step_action: 'step_action',
   steps: 'step_action',
+  step: 'step_action',
+  action: 'step_action',
   steps_actions: 'step_action',
   'step description': 'step_action',
   step_expected: 'step_expected',
   'expected result': 'step_expected',
   steps_result: 'step_expected',
   expected: 'step_expected',
+  // Russian QA synonyms
+  код: 'code',
+  номер: 'code',
+  'id теста': 'code',
+  тип: 'kind',
+  вид: 'kind',
+  раздел: 'suite_path',
+  папка: 'suite_path',
+  модуль: 'suite_path',
+  фича: 'suite_path',
+  экран: 'suite_path',
+  компонент: 'suite_path',
+  название: 'title',
+  наименование: 'title',
+  заголовок: 'title',
+  тест: 'title',
+  кейс: 'title',
+  проверка: 'title',
+  сценарий: 'title',
+  'название теста': 'title',
+  'тест-кейс': 'title',
+  описание: 'description',
+  примечание: 'description',
+  комментарий: 'description',
+  предусловия: 'preconditions',
+  предусловие: 'preconditions',
+  приоритет: 'priority',
+  важность: 'priority',
+  критичность: 'priority',
+  статус: 'status',
+  состояние: 'status',
+  автоматизация: 'automation_status',
+  автотест: 'automation_status',
+  теги: 'tags',
+  метки: 'tags',
+  блок: 'step_section',
+  группа: 'step_section',
+  шаги: 'step_action',
+  шаг: 'step_action',
+  действие: 'step_action',
+  действия: 'step_action',
+  пункт: 'step_action',
+  'что проверить': 'step_action',
+  'что сделать': 'step_action',
+  'шаги воспроизведения': 'step_action',
+  'ожидаемый результат': 'step_expected',
+  ор: 'step_expected',
+  ожидание: 'step_expected',
 };
 
 export function suggestColumnMapping(
@@ -232,31 +306,60 @@ export function suggestColumnMapping(
   return mapping;
 }
 
-function normalizeKind(raw: string): TestItemKind {
+function normalizeKind(raw: string, defaultKind: TestItemKind = 'case'): TestItemKind {
   const v = raw.trim().toLowerCase();
-  if (v === 'checklist' || v === 'чек-лист' || v === 'чеклист') return 'checklist';
-  return 'case';
+  if (!v) return defaultKind;
+  if (v === 'checklist' || v === 'чек-лист' || v === 'чеклист' || v === 'список') {
+    return 'checklist';
+  }
+  if (v === 'case' || v === 'кейс' || v === 'тест-кейс' || v === 'тест кейс') {
+    return 'case';
+  }
+  return defaultKind;
 }
 
-function normalizePriority(raw: string): Priority {
+function normalizePriority(
+  raw: string,
+  defaultPriority: Priority = 'medium',
+): { value: Priority; unknown?: string } {
   const v = raw.trim().toLowerCase();
-  if (v === 'critical' || v === 'high' || v === 'medium' || v === 'low') {
-    return v;
+  if (!v) return { value: defaultPriority };
+  if (v === 'critical' || v === 'критический' || v === 'критичный' || v === 'крит' || v === 'blocker' || v === 'p0' || v === 'p1') {
+    return { value: 'critical' };
   }
-  return 'medium';
+  if (v === 'high' || v === 'высокий' || v === 'p2') {
+    return { value: 'high' };
+  }
+  if (v === 'medium' || v === 'средний' || v === 'normal' || v === 'p3') {
+    return { value: 'medium' };
+  }
+  if (v === 'low' || v === 'низкий' || v === 'minor' || v === 'p4') {
+    return { value: 'low' };
+  }
+  return { value: defaultPriority, unknown: raw.trim() };
 }
 
 function normalizeStatus(raw: string): TestItemStatus {
   const v = raw.trim().toLowerCase();
-  if (v === 'draft' || v === 'active' || v === 'deprecated') {
-    return v;
-  }
+  if (v === 'draft' || v === 'черновик') return 'draft';
+  if (v === 'deprecated' || v === 'устарел' || v === 'архив') return 'deprecated';
+  if (v === 'active' || v === 'активен' || v === 'ready') return 'active';
   return 'active';
 }
 
 function normalizeAutomation(raw: string): AutomationStatus {
   const v = raw.trim().toLowerCase();
-  if (v === 'automated' || v === 'auto') return 'automated';
+  if (
+    v === 'automated' ||
+    v === 'auto' ||
+    v === 'авто' ||
+    v === 'автотест' ||
+    v === 'да' ||
+    v === 'yes' ||
+    v === 'true'
+  ) {
+    return 'automated';
+  }
   return 'manual';
 }
 
@@ -272,13 +375,75 @@ function parseTags(raw: string): string[] {
   );
 }
 
+export interface TabularParseOptions {
+  columnMap?: Partial<Record<CsvFieldName, string>>;
+  defaultKind?: TestItemKind;
+  defaultSuitePath?: string | null;
+  defaultPriority?: Priority;
+  rowMode?: ImportRowMode;
+  defaultChecklistTitle?: string;
+  mergeToDescription?: string[];
+  splitMultilineSteps?: boolean;
+}
+
+function buildExtraDescription(
+  row: string[],
+  headers: string[],
+  headerIndexByName: Map<string, number>,
+  mergeColumns: string[] | undefined,
+): string | null {
+  if (!mergeColumns || mergeColumns.length === 0) return null;
+  const parts: string[] = [];
+  for (const col of mergeColumns) {
+    const idx = headerIndexByName.get(col.trim());
+    if (idx === undefined) continue;
+    const val = (row[idx] ?? '').trim();
+    if (val) {
+      parts.push(`${headers[idx] ?? col}: ${val}`);
+    }
+  }
+  return parts.length > 0 ? parts.join('\n') : null;
+}
+
+function splitStepLines(
+  actionRaw: string,
+  expectedRaw: string,
+  splitMultiline: boolean,
+): { action: string; expectedResult: string }[] {
+  if (!splitMultiline) {
+    return [{ action: actionRaw || expectedRaw, expectedResult: expectedRaw }];
+  }
+  const actions = actionRaw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const expecteds = expectedRaw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (actions.length <= 1 && expecteds.length <= 1) {
+    return [{ action: actionRaw || expectedRaw, expectedResult: expectedRaw }];
+  }
+
+  const count = Math.max(actions.length, expecteds.length);
+  const out: { action: string; expectedResult: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    const act = actions[i] ?? '';
+    const exp = expecteds[i] ?? (i === count - 1 && expecteds.length === 1 ? expecteds[0]! : '');
+    if (act || exp) {
+      out.push({ action: act || exp, expectedResult: exp });
+    }
+  }
+  return out;
+}
+
 export function parseTestItemsFromRows(
   rows: string[][],
-  options?: {
-    columnMap?: Partial<Record<CsvFieldName, string>>;
-  },
+  options?: TabularParseOptions,
 ): {
   headers: string[];
+  sampleRows: string[][];
   suggestedMapping: Partial<Record<CsvFieldName, string>>;
   totalRows: number;
   items: ParsedCsvTestItem[];
@@ -288,6 +453,7 @@ export function parseTestItemsFromRows(
   if (rows.length === 0) {
     return {
       headers: [],
+      sampleRows: [],
       suggestedMapping: {},
       totalRows: 0,
       items: [],
@@ -297,6 +463,9 @@ export function parseTestItemsFromRows(
   }
 
   const headers = rows[0]!.map((h) => h.trim());
+  const sampleRows = rows
+    .slice(1, 6)
+    .map((r) => headers.map((_, idx) => (r[idx] ?? '').trim()));
   const suggestedMapping = suggestColumnMapping(headers);
   const activeMapping = options?.columnMap
     ? { ...suggestedMapping, ...options.columnMap }
@@ -318,11 +487,29 @@ export function parseTestItemsFromRows(
   const errors: string[] = [];
   const warnings: string[] = [];
   const items: ParsedCsvTestItem[] = [];
+  const rowMode = options?.rowMode ?? 'items';
+  const defaultKind = options?.defaultKind ?? 'case';
+  const defaultPriority = options?.defaultPriority ?? 'medium';
+  const defaultSuitePath = options?.defaultSuitePath?.trim() || null;
 
-  if (indexFor('title') === undefined) {
+  if (rowMode === 'single_checklist') {
+    if (indexFor('title') === undefined && indexFor('step_action') === undefined) {
+      errors.push('Map at least "title" or "step_action" column for checklist items');
+      return {
+        headers,
+        sampleRows,
+        suggestedMapping,
+        totalRows: rows.length - 1,
+        items: [],
+        warnings,
+        errors,
+      };
+    }
+  } else if (indexFor('title') === undefined) {
     errors.push('Missing required "title" column mapping');
     return {
       headers,
+      sampleRows,
       suggestedMapping,
       totalRows: rows.length - 1,
       items: [],
@@ -337,7 +524,49 @@ export function parseTestItemsFromRows(
     return (row[idx] ?? '').trim();
   };
 
+  if (rowMode === 'single_checklist') {
+    const checklistItems: ParsedCsvTestItem['checklistItems'] = [];
+    for (let rowIdx = 1; rowIdx < rows.length; rowIdx++) {
+      const row = rows[rowIdx]!;
+      const itemTitle = getCell(row, 'title') || getCell(row, 'step_action');
+      if (!itemTitle) continue;
+      const section = getCell(row, 'step_section') || getCell(row, 'suite_path') || null;
+      const expectedHint = getCell(row, 'step_expected') || getCell(row, 'description') || null;
+      checklistItems.push({ section, title: itemTitle, expectedHint });
+    }
+
+    if (checklistItems.length === 0) {
+      errors.push('No checklist rows found');
+    } else {
+      items.push({
+        code: null,
+        kind: 'checklist',
+        suitePath: defaultSuitePath,
+        title: options?.defaultChecklistTitle?.trim() || 'Imported Checklist',
+        description: null,
+        preconditions: null,
+        priority: defaultPriority,
+        status: 'active',
+        automationStatus: 'manual',
+        tags: [],
+        steps: [],
+        checklistItems,
+      });
+    }
+
+    return {
+      headers,
+      sampleRows,
+      suggestedMapping,
+      totalRows: rows.length - 1,
+      items,
+      warnings,
+      errors,
+    };
+  }
+
   let current: ParsedCsvTestItem | null = null;
+  let unknownPriorityWarned = false;
 
   for (let rowIdx = 1; rowIdx < rows.length; rowIdx++) {
     const row = rows[rowIdx]!;
@@ -360,28 +589,47 @@ export function parseTestItemsFromRows(
         continue;
       }
       if (stepAction.length > 0 || stepExpected.length > 0) {
-        if (current.kind === 'checklist') {
-          current.checklistItems.push({
-            section: stepSection || null,
-            title: stepAction || stepExpected,
-            expectedHint: stepAction && stepExpected ? stepExpected : null,
-          });
-        } else {
-          current.steps.push({
-            action: stepAction || stepExpected,
-            expectedResult: stepExpected,
-          });
+        const splitSteps = splitStepLines(
+          stepAction,
+          stepExpected,
+          Boolean(options?.splitMultilineSteps),
+        );
+        for (const s of splitSteps) {
+          if (current.kind === 'checklist') {
+            current.checklistItems.push({
+              section: stepSection || null,
+              title: s.action,
+              expectedHint: s.expectedResult || null,
+            });
+          } else {
+            current.steps.push(s);
+          }
         }
       }
       continue;
     }
 
     const rawKind = getCell(row, 'kind');
-    const kind = normalizeKind(rawKind);
-    const suitePath = getCell(row, 'suite_path') || null;
-    const description = getCell(row, 'description') || null;
+    const kind = normalizeKind(rawKind, defaultKind);
+    const suitePath = getCell(row, 'suite_path') || defaultSuitePath;
+    const baseDesc = getCell(row, 'description');
+    const mergedExtra = buildExtraDescription(
+      row,
+      headers,
+      headerIndexByName,
+      options?.mergeToDescription,
+    );
+    const description =
+      [baseDesc, mergedExtra].filter((p) => Boolean(p && p.trim().length > 0)).join('\n\n') ||
+      null;
     const preconditions = getCell(row, 'preconditions') || null;
-    const priority = normalizePriority(getCell(row, 'priority'));
+    const priorityNorm = normalizePriority(getCell(row, 'priority'), defaultPriority);
+    if (priorityNorm.unknown && !unknownPriorityWarned) {
+      unknownPriorityWarned = true;
+      warnings.push(
+        `Unrecognized priority "${priorityNorm.unknown}" fell back to "${defaultPriority}"`,
+      );
+    }
     const status = normalizeStatus(getCell(row, 'status'));
     const automationStatus = normalizeAutomation(getCell(row, 'automation_status'));
     const tags = parseTags(getCell(row, 'tags'));
@@ -393,7 +641,7 @@ export function parseTestItemsFromRows(
       title,
       description,
       preconditions,
-      priority,
+      priority: priorityNorm.value,
       status,
       automationStatus,
       tags,
@@ -402,17 +650,21 @@ export function parseTestItemsFromRows(
     };
 
     if (stepAction.length > 0 || stepExpected.length > 0) {
-      if (kind === 'checklist') {
-        current.checklistItems.push({
-          section: stepSection || null,
-          title: stepAction || stepExpected,
-          expectedHint: stepAction && stepExpected ? stepExpected : null,
-        });
-      } else {
-        current.steps.push({
-          action: stepAction || stepExpected,
-          expectedResult: stepExpected,
-        });
+      const splitSteps = splitStepLines(
+        stepAction,
+        stepExpected,
+        Boolean(options?.splitMultilineSteps),
+      );
+      for (const s of splitSteps) {
+        if (kind === 'checklist') {
+          current.checklistItems.push({
+            section: stepSection || null,
+            title: s.action,
+            expectedHint: s.expectedResult || null,
+          });
+        } else {
+          current.steps.push(s);
+        }
       }
     }
 
@@ -421,6 +673,7 @@ export function parseTestItemsFromRows(
 
   return {
     headers,
+    sampleRows,
     suggestedMapping,
     totalRows: rows.length - 1,
     items,
@@ -431,13 +684,13 @@ export function parseTestItemsFromRows(
 
 export function parseTestItemsFromCsv(
   csvText: string,
-  options?: {
+  options?: TabularParseOptions & {
     delimiter?: CsvDelimiter;
-    columnMap?: Partial<Record<CsvFieldName, string>>;
   },
 ): {
   detectedDelimiter: CsvDelimiter;
   headers: string[];
+  sampleRows: string[][];
   suggestedMapping: Partial<Record<CsvFieldName, string>>;
   totalRows: number;
   items: ParsedCsvTestItem[];
@@ -445,7 +698,7 @@ export function parseTestItemsFromCsv(
   errors: string[];
 } {
   const { delimiter, rows } = parseCsvRows(csvText, options?.delimiter);
-  const parsed = parseTestItemsFromRows(rows, { columnMap: options?.columnMap });
+  const parsed = parseTestItemsFromRows(rows, options);
   return {
     detectedDelimiter: delimiter,
     ...parsed,
