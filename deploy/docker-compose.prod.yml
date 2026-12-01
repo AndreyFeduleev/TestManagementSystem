@@ -53,6 +53,16 @@ services:
       LDAP_BIND_DN: ${LDAP_BIND_DN:-}
       LDAP_BIND_PASSWORD: ${LDAP_BIND_PASSWORD:-}
       LDAP_BASE_DN: ${LDAP_BASE_DN:-}
+      APP_BASE_URL: ${APP_BASE_URL:-https://${TESTFED_DOMAIN}}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-Testfed <no-reply@testfed.local>}
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-true}
+      INVITE_TTL_HOURS: ${INVITE_TTL_HOURS:-72}
+      RESET_TTL_MINUTES: ${RESET_TTL_MINUTES:-60}
     volumes:
       - testfed_data:/data
     networks:

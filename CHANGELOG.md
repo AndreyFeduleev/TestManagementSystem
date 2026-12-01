@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Добавлено (Added)
+- **Email-приглашения, активация аккаунта, сброс и смена пароля (`multi-user`):**
+  - Миграция [`004_auth_tokens.ts`](apps/server/src/db/migrations/004_auth_tokens.ts) для хранения одноразовых SHA-256 токенов (`invite`, `password_reset`) и встроенный SMTP-клиент [`mailService.ts`](apps/server/src/services/mailService.ts) (SMTPS / STARTTLS / AUTH PLAIN & LOGIN без внешних зависимостей) с автоматическим fallback на копируемые одноразовые ссылки в закрытых сетях без SMTP.
+  - Админские маршруты приглашения и управления доступом (`POST /api/v1/users/invite`, `POST /api/v1/users/:id/resend-invite`, `POST /api/v1/users/:id/reset-link`) и публичные/пользовательские маршруты (`/api/v1/auth/token-info`, `/api/v1/auth/activate`, `/api/v1/auth/forgot-password`, `/api/v1/auth/reset-password`, `/api/v1/auth/change-password`) с отзывом старых сессий и защитой от перебора email.
+  - В [`AuthPage.tsx`](apps/web/src/pages/AuthPage.tsx) добавлены экраны `/activate`, `/reset-password` и «Забыли пароль?»; в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлена форма самостоятельной смены пароля и панель приглашений/ссылок с индикатором статуса SMTP.
 - **Защита продакшн-контура и комплект корпоративного развёртывания (`deploy/`):**
   - Добавлен [`LoginLockoutGuard`](apps/server/src/auth/loginGuard.ts) для защиты `/api/v1/auth/login` и `/api/v1/auth/ldap/login` от перебора паролей (`LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCKOUT_MINUTES`, ответ `429` с `Retry-After`) и записи событий `auth.login_failed` / `auth.login_ldap_failed` в аудит с IP и `User-Agent`.
   - Включён глобальный rate-limit API (`RATE_LIMIT_MAX=300/мин`, с исключением `/api/v1/health`), поддержка `TRUST_PROXY`, усилены заголовки Helmet (`HSTS` при `COOKIE_SECURE=true`, `Referrer-Policy: same-origin`, CSP `frame-ancestors 'none'`).

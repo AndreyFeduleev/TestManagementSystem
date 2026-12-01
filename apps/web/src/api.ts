@@ -130,8 +130,57 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   logout: () => apiFetch<{ ok: boolean }>('/api/v1/auth/logout', { method: 'POST' }),
+  inspectAuthToken: (token: string, purpose: 'invite' | 'password_reset') =>
+    apiFetch<{ valid: boolean; email?: string; displayName?: string }>(
+      `/api/v1/auth/token-info?token=${encodeURIComponent(token)}&purpose=${encodeURIComponent(purpose)}`,
+    ),
+  activateAccount: (payload: { token: string; password: string }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/auth/activate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  forgotPassword: (payload: { email: string }) =>
+    apiFetch<{ ok: boolean; smtpConfigured: boolean }>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resetPassword: (payload: { token: string; password: string }) =>
+    apiFetch<{ user: PublicUser }>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    apiFetch<{ ok: boolean }>('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
-  listUsers: () => apiFetch<{ users: PublicUser[] }>('/api/v1/users'),
+  listUsers: () => apiFetch<{ users: PublicUser[]; smtpConfigured?: boolean }>('/api/v1/users'),
+  inviteUser: (payload: { email: string; displayName: string; role: UserRole }) =>
+    apiFetch<{
+      user: PublicUser;
+      inviteUrl: string;
+      expiresAt: string;
+      emailSent: boolean;
+      emailError?: string;
+    }>('/api/v1/users/invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resendUserInvite: (id: string) =>
+    apiFetch<{
+      inviteUrl: string;
+      expiresAt: string;
+      emailSent: boolean;
+      emailError?: string;
+    }>(`/api/v1/users/${id}/resend-invite`, { method: 'POST' }),
+  createUserResetLink: (id: string) =>
+    apiFetch<{
+      resetUrl: string;
+      expiresAt: string;
+      emailSent: boolean;
+      emailError?: string;
+    }>(`/api/v1/users/${id}/reset-link`, { method: 'POST' }),
   createUser: (payload: {
     email: string;
     password: string;

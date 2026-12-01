@@ -1,8 +1,13 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
+  ActivateAccountInputSchema,
+  AuthTokenPurposeSchema,
+  ChangePasswordInputSchema,
+  ForgotPasswordInputSchema,
   LdapLoginInputSchema,
   LoginInputSchema,
+  ResetPasswordInputSchema,
   SetupAdminInputSchema,
   type AuthMeResponse,
   type AuthProvidersResponse,
@@ -12,7 +17,18 @@ import type { DbHandle } from '../db/connection.js';
 import { recordAuditEvent } from '../auth/audit.js';
 import { LoginLockoutGuard } from '../auth/loginGuard.js';
 import { hashPassword, generateSessionToken, hashSessionToken, verifyPassword } from '../auth/password.js';
-import { SESSION_COOKIE_NAME, toPublicUser } from '../auth/plugin.js';
+import { requireAuth, SESSION_COOKIE_NAME, toPublicUser } from '../auth/plugin.js';
+import {
+  consumeAuthTokenAndSetPassword,
+  createAuthToken,
+  inspectAuthToken,
+  resolvePublicBaseUrl,
+} from '../services/authTokenService.js';
+import {
+  buildPasswordResetEmail,
+  createMailSender,
+  type MailSender,
+} from '../services/mailService.js';
 import { ServiceHttpError } from '../services/repositoryService.js';
 import {
   createPkcePair,
@@ -65,6 +81,7 @@ export interface AuthRouteDeps {
   ssoFetch?: typeof fetch;
   ldapAuthenticator?: LdapAuthenticator;
   loginGuard?: LoginLockoutGuard;
+  mailSender?: MailSender;
 }
 
 export async function registerAuthRoutes(
@@ -75,6 +92,7 @@ export async function registerAuthRoutes(
 ): Promise<void> {
   const ssoFetch = deps.ssoFetch ?? fetch;
   const ldapAuthenticator = deps.ldapAuthenticator ?? defaultLdapAuthenticate;
+  const mailSender = deps.mailSender ?? createMailSender(config);
   const loginGuard =
     deps.loginGuard ??
     new LoginLockoutGuard({
@@ -428,6 +446,199 @@ export async function registerAuthRoutes(
       });
 
       return reply.code(200).send({ user: toPublicUser(userRow) });
+    },
+  );
+
+  app.get<{ Querystring: { token?: string; purpose?: string } }>(
+    '/api/v1/auth/token-info',
+    {
+      config: {
+        rateLimit: { max: 20, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      const parsedPurpose = AuthTokenPurposeSchema.safeParse(request.query.purpose);
+      if (!parsedPurpose.success || !request.query.token) {
+        return reply.send({ valid: false });
+      }
+      const info = await inspectAuthToken(dbHandle.db, request.query.token, parsedPurpose.data);
+      return reply.send(info);
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/activate',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'Activation is only available in multi-user mode' });
+      }
+
+      const input = ActivateAccountInputSchema.parse(request.body);
+      const userRow = await consumeAuthTokenAndSetPassword(dbHandle.db, {
+        rawToken: input.token,
+        purpose: 'invite',
+        newPassword: input.password,
+      });
+
+      loginGuard.reset(userRow.email, request.ip);
+      await createSessionForUser(dbHandle, config, userRow.id, reply);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: userRow.id,
+        action: 'auth.account_activated',
+        entityType: 'user',
+        entityId: userRow.id,
+        metadata: { email: userRow.email, ip: request.ip },
+      });
+
+      return reply.code(200).send({ user: toPublicUser(userRow) });
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/forgot-password',
+    {
+      config: {
+        rateLimit: { max: 5, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'Password reset is only available in multi-user mode' });
+      }
+
+      const input = ForgotPasswordInputSchema.parse(request.body);
+      const email = input.email.toLowerCase();
+
+      if (mailSender.isConfigured) {
+        const userRow = await dbHandle.db
+          .selectFrom('users')
+          .selectAll()
+          .where('email', '=', email)
+          .where('is_active', '=', 1)
+          .executeTakeFirst();
+
+        if (userRow) {
+          const { rawToken } = await createAuthToken(dbHandle.db, {
+            userId: userRow.id,
+            purpose: 'password_reset',
+            ttlMs: config.RESET_TTL_MINUTES * 60 * 1000,
+            createdBy: null,
+          });
+          const baseUrl = resolvePublicBaseUrl(config, request);
+          const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+          const mail = buildPasswordResetEmail({
+            displayName: userRow.display_name,
+            resetUrl,
+            ttlMinutes: config.RESET_TTL_MINUTES,
+          });
+          await mailSender.sendMail({ to: userRow.email, ...mail });
+          await recordAuditEvent(dbHandle.db, {
+            actorUserId: userRow.id,
+            action: 'auth.password_reset_requested',
+            entityType: 'user',
+            entityId: userRow.id,
+            metadata: { ip: request.ip },
+          });
+        }
+      }
+
+      return reply.code(200).send({
+        ok: true,
+        smtpConfigured: mailSender.isConfigured,
+      });
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/reset-password',
+    {
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'Password reset is only available in multi-user mode' });
+      }
+
+      const input = ResetPasswordInputSchema.parse(request.body);
+      const userRow = await consumeAuthTokenAndSetPassword(dbHandle.db, {
+        rawToken: input.token,
+        purpose: 'password_reset',
+        newPassword: input.password,
+      });
+
+      loginGuard.reset(userRow.email, request.ip);
+      await createSessionForUser(dbHandle, config, userRow.id, reply);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: userRow.id,
+        action: 'auth.password_reset_completed',
+        entityType: 'user',
+        entityId: userRow.id,
+        metadata: { email: userRow.email, ip: request.ip },
+      });
+
+      return reply.code(200).send({ user: toPublicUser(userRow) });
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/change-password',
+    {
+      preHandler: requireAuth,
+      config: {
+        rateLimit: { max: 10, timeWindow: '1 minute' },
+      },
+    },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'Password change is only available in multi-user mode' });
+      }
+
+      const input = ChangePasswordInputSchema.parse(request.body);
+      const userId = request.currentUser!.id;
+      const userRow = await dbHandle.db
+        .selectFrom('users')
+        .selectAll()
+        .where('id', '=', userId)
+        .executeTakeFirst();
+
+      if (!userRow || !userRow.password_hash) {
+        return reply.code(400).send({ error: 'Local password is not configured for this account' });
+      }
+
+      const validCurrent = await verifyPassword(input.currentPassword, userRow.password_hash);
+      if (!validCurrent) {
+        return reply.code(400).send({ error: 'Current password is incorrect' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const newHash = await hashPassword(input.newPassword);
+
+      await dbHandle.db.transaction().execute(async (trx) => {
+        await trx
+          .updateTable('users')
+          .set({ password_hash: newHash, updated_at: nowIso })
+          .where('id', '=', userId)
+          .execute();
+        await trx.deleteFrom('sessions').where('user_id', '=', userId).execute();
+      });
+
+      await createSessionForUser(dbHandle, config, userId, reply);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: userId,
+        action: 'auth.password_changed',
+        entityType: 'user',
+        entityId: userId,
+        metadata: { ip: request.ip },
+      });
+
+      return reply.code(200).send({ ok: true });
     },
   );
 }

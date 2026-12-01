@@ -1,4 +1,5 @@
 import type {
+  AuthTokenPurpose,
   AutomationStatus,
   IssueProvider,
   Priority,
@@ -194,9 +195,21 @@ export interface TestItemRevisionsTable {
   created_at: string;
 }
 
+export interface AuthTokensTable {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  purpose: AuthTokenPurpose;
+  expires_at: string;
+  used_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
+  auth_tokens: AuthTokensTable;
   audit_events: AuditEventsTable;
   projects: ProjectsTable;
   project_members: ProjectMembersTable;

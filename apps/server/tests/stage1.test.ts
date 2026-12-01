@@ -13,6 +13,7 @@ import { LocalDiskStorage } from '../src/storage/storageAdapter.js';
 const EXPECTED_TABLES = [
   'attachments',
   'audit_events',
+  'auth_tokens',
   'checklist_items',
   'integrations',
   'issue_links',

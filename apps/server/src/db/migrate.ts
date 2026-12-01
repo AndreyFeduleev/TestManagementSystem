@@ -3,12 +3,14 @@ import type { Kysely } from 'kysely';
 import * as m001 from './migrations/001_initial_schema.js';
 import * as m002 from './migrations/002_attachments.js';
 import * as m003 from './migrations/003_item_revisions.js';
+import * as m004 from './migrations/004_auth_tokens.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
   '001_initial_schema': m001,
   '002_attachments': m002,
   '003_item_revisions': m003,
+  '004_auth_tokens': m004,
 };
 
 const staticProvider: MigrationProvider = {

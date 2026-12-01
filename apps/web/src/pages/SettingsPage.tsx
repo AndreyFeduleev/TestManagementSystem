@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FolderKanban, Link2, PlugZap, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Copy, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -19,19 +19,33 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
-  const { t, tRole } = useI18n();
+  const { t, tRole, formatError } = useI18n();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [users, setUsers] = useState<PublicUser[]>([]);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [integrations, setIntegrations] = useState<ProjectIntegration[]>([]);
 
+  const [createUserMode, setCreateUserMode] = useState<'invite' | 'manual'>('invite');
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('tester');
   const [error, setError] = useState<string | null>(null);
+  const [generatedLink, setGeneratedLink] = useState<{
+    url: string;
+    emailSent: boolean;
+    emailError?: string;
+    label: string;
+  } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const [curPassword, setCurPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [pwFeedback, setPwFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [provider, setProvider] = useState<'youtrack' | 'jira'>('youtrack');
   const [intName, setIntName] = useState('');
@@ -71,6 +85,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
     if (isAdmin) {
       const [uRes, aRes] = await Promise.all([api.listUsers(), api.listAudit(50)]);
       setUsers(uRes.users);
+      setSmtpConfigured(Boolean(uRes.smtpConfigured));
       setAudit(aRes.events);
     }
   }, [isAdmin]);
@@ -90,14 +105,80 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setGeneratedLink(null);
+    setCopiedLink(false);
     try {
-      await api.createUser({ email, displayName, password, role });
+      if (createUserMode === 'invite') {
+        const res = await api.inviteUser({ email, displayName, role });
+        setGeneratedLink({
+          url: res.inviteUrl,
+          emailSent: res.emailSent,
+          emailError: res.emailError,
+          label: t('inviteLinkCreated'),
+        });
+      } else {
+        await api.createUser({ email, displayName, password, role });
+      }
       setEmail('');
       setDisplayName('');
       setPassword('');
       await loadBase();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(formatError(err));
+    }
+  };
+
+  const handleResendInvite = async (target: PublicUser) => {
+    setError(null);
+    setGeneratedLink(null);
+    setCopiedLink(false);
+    try {
+      const res = await api.resendUserInvite(target.id);
+      setGeneratedLink({
+        url: res.inviteUrl,
+        emailSent: res.emailSent,
+        emailError: res.emailError,
+        label: t('inviteLinkCreated'),
+      });
+      await loadBase();
+    } catch (err) {
+      setError(formatError(err));
+    }
+  };
+
+  const handleCreateResetLink = async (target: PublicUser) => {
+    setError(null);
+    setGeneratedLink(null);
+    setCopiedLink(false);
+    try {
+      const res = await api.createUserResetLink(target.id);
+      setGeneratedLink({
+        url: res.resetUrl,
+        emailSent: res.emailSent,
+        emailError: res.emailError,
+        label: t('resetLinkCreated'),
+      });
+      await loadBase();
+    } catch (err) {
+      setError(formatError(err));
+    }
+  };
+
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwFeedback(null);
+    if (newPassword !== confirmNewPassword) {
+      setPwFeedback({ ok: false, text: t('passwordsMismatch') });
+      return;
+    }
+    try {
+      await api.changePassword({ currentPassword: curPassword, newPassword });
+      setCurPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPwFeedback({ ok: true, text: t('passwordChangedSuccess') });
+    } catch (err) {
+      setPwFeedback({ ok: false, text: formatError(err) });
     }
   };
 
@@ -188,6 +269,73 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           </div>
         )}
       </div>
+
+      {/* Self-service password change (multi-user) */}
+      {health?.authMode === 'multi-user' && (
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+          <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
+            <KeyRound className="w-4 h-4 text-indigo-600" />
+            <span>{t('changePasswordTitle')}</span>
+          </div>
+          {pwFeedback && (
+            <div
+              className={`p-2.5 rounded-lg border text-xs ${
+                pwFeedback.ok
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              {pwFeedback.text}
+            </div>
+          )}
+          <form onSubmit={handleChangeOwnPassword} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('currentPassword')} *
+              </label>
+              <input
+                type="password"
+                required
+                value={curPassword}
+                onChange={(e) => setCurPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('newPassword')} *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('confirmPassword')} *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+            >
+              {t('changePasswordBtn')}
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* Live YouTrack & Jira Integrations */}
       {canManageIntegrations && (
@@ -401,9 +549,49 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       {/* Users & Roles */}
       {isAdmin && (
         <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
-          <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-            <UserPlus className="w-4 h-4 text-indigo-600" />
-            <span>{t('usersManagement')}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
+              <UserPlus className="w-4 h-4 text-indigo-600" />
+              <span>{t('usersManagement')}</span>
+            </div>
+            {health?.authMode === 'multi-user' && (
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-2 py-0.5 rounded text-xs font-medium ${
+                    smtpConfigured
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}
+                >
+                  <Mail className="w-3 h-3 inline mr-1" />
+                  {smtpConfigured ? t('smtpActiveBadge') : t('smtpManualLinkBadge')}
+                </span>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCreateUserMode('invite')}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                      createUserMode === 'invite'
+                        ? 'bg-white text-slate-900 shadow-xs font-medium'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {t('inviteModeTab')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateUserMode('manual')}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                      createUserMode === 'manual'
+                        ? 'bg-white text-slate-900 shadow-xs font-medium'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {t('manualModeTab')}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {health?.authMode === 'single-user' && (
@@ -416,7 +604,49 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{error}</div>
           )}
 
-          <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
+          {generatedLink && (
+            <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-indigo-900">{generatedLink.label}</span>
+                <span className={generatedLink.emailSent ? 'text-emerald-700' : 'text-amber-800'}>
+                  {generatedLink.emailSent
+                    ? t('emailDeliveredNote')
+                    : generatedLink.emailError
+                      ? `${t('emailFailedNote')}: ${generatedLink.emailError}`
+                      : t('emailCopyManuallyNote')}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={generatedLink.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 px-2.5 py-1.5 rounded border border-indigo-200 bg-white font-mono text-xs text-slate-800"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(generatedLink.url);
+                    setCopiedLink(true);
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700 cursor-pointer shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copiedLink ? t('copied') : t('copyLink')}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleCreateUser}
+            className={`grid grid-cols-1 gap-2 items-end ${
+              createUserMode === 'invite' && health?.authMode === 'multi-user'
+                ? 'sm:grid-cols-4'
+                : 'sm:grid-cols-5'
+            }`}
+          >
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">{t('email')} *</label>
               <input
@@ -439,19 +669,21 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                {t('password')} *
-              </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
-            </div>
+            {(createUserMode === 'manual' || health?.authMode !== 'multi-user') && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('password')} *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">{t('role')}</label>
               <select
@@ -469,7 +701,9 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               type="submit"
               className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
             >
-              {t('addUser')}
+              {createUserMode === 'invite' && health?.authMode === 'multi-user'
+                ? t('sendInviteBtn')
+                : t('addUser')}
             </button>
           </form>
 
@@ -503,7 +737,28 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                         {u.isActive ? t('active') : t('inactive')}
                       </span>
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-right space-x-3">
+                      {health?.authMode === 'multi-user' && u.id !== user.id && (
+                        <>
+                          {!u.isActive ? (
+                            <button
+                              type="button"
+                              onClick={() => handleResendInvite(u)}
+                              className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                            >
+                              {t('resendInviteBtn')}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleCreateResetLink(u)}
+                              className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                            >
+                              {t('resetLinkBtn')}
+                            </button>
+                          )}
+                        </>
+                      )}
                       {u.id !== user.id && (
                         <button
                           type="button"

@@ -62,6 +62,24 @@ const EnvSchema = z.object({
     .optional()
     .default('false')
     .transform((v) => v === 'true'),
+  APP_BASE_URL: z.string().optional().default(''),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().optional().default('Testfed <no-reply@testfed.local>'),
+  SMTP_TLS_REJECT_UNAUTHORIZED: z
+    .string()
+    .optional()
+    .default('true')
+    .transform((v) => v !== 'false'),
+  INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+  RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
@@ -103,6 +121,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     LOGIN_MAX_ATTEMPTS: env.LOGIN_MAX_ATTEMPTS,
     LOGIN_LOCKOUT_MINUTES: env.LOGIN_LOCKOUT_MINUTES,
     ALLOW_INSECURE_SINGLE_USER: env.ALLOW_INSECURE_SINGLE_USER,
+    APP_BASE_URL: env.APP_BASE_URL,
+    SMTP_HOST: env.SMTP_HOST,
+    SMTP_PORT: env.SMTP_PORT,
+    SMTP_SECURE: env.SMTP_SECURE,
+    SMTP_USER: env.SMTP_USER,
+    SMTP_PASS: env.SMTP_PASS,
+    SMTP_FROM: env.SMTP_FROM,
+    SMTP_TLS_REJECT_UNAUTHORIZED: env.SMTP_TLS_REJECT_UNAUTHORIZED,
+    INVITE_TTL_HOURS: env.INVITE_TTL_HOURS,
+    RESET_TTL_MINUTES: env.RESET_TTL_MINUTES,
   });
 }
 

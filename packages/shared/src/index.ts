@@ -123,6 +123,39 @@ export const UpdateUserInputSchema = z.object({
 });
 export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
 
+export const AuthTokenPurposeSchema = z.enum(['invite', 'password_reset']);
+export type AuthTokenPurpose = z.infer<typeof AuthTokenPurposeSchema>;
+
+export const InviteUserInputSchema = z.object({
+  email: z.string().trim().email(),
+  displayName: z.string().trim().min(1).max(100),
+  role: UserRoleSchema,
+});
+export type InviteUserInput = z.infer<typeof InviteUserInputSchema>;
+
+export const ActivateAccountInputSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  password: z.string().min(8).max(128),
+});
+export type ActivateAccountInput = z.infer<typeof ActivateAccountInputSchema>;
+
+export const ForgotPasswordInputSchema = z.object({
+  email: z.string().trim().email(),
+});
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInputSchema>;
+
+export const ResetPasswordInputSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  password: z.string().min(8).max(128),
+});
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInputSchema>;
+
+export const ChangePasswordInputSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+});
+export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
+
 export const AuditEventSchema = z.object({
   id: z.string(),
   actorUserId: z.string().nullable(),

@@ -210,6 +210,11 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 | `LOGIN_MAX_ATTEMPTS` | `5` | Число неудачных попыток входа до временной блокировки (`0` отключает блокировку) |
 | `LOGIN_LOCKOUT_MINUTES` | `15` | Длительность блокировки входа после превышения `LOGIN_MAX_ATTEMPTS` (в минутах) |
 | `ALLOW_INSECURE_SINGLE_USER` | `false` | Аварийный флаг, разрешающий `single-user` на `0.0.0.0` при `NODE_ENV=production` |
+| `APP_BASE_URL` | *(пусто)* | Публичный URL сервиса (например, `https://tms.company.com`) для ссылок активации и сброса пароля |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | *(пусто)* / `587` / `false` | Настройки корпоративного SMTP-сервера для отправки писем активации и сброса пароля. Если `SMTP_HOST` пуст, ссылки создаются для ручного копирования в UI |
+| `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | *(пусто)* | Логин, пароль и адрес отправителя (`Testfed <no-reply@testfed.local>`) |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | Проверка TLS-сертификата SMTP (`false` только для внутренних самоподписанных сертификатов) |
+| `INVITE_TTL_HOURS`, `RESET_TTL_MINUTES` | `72` / `60` | Срок действия одноразовой ссылки приглашения (часы) и сброса пароля (минуты) |
 
 ---
 

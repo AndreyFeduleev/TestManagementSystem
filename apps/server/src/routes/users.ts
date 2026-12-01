@@ -2,17 +2,28 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   CreateUserInputSchema,
+  InviteUserInputSchema,
   UpdateUserInputSchema,
   type AuditEvent,
 } from '@testfed/shared';
+import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { recordAuditEvent } from '../auth/audit.js';
 import { hashPassword } from '../auth/password.js';
 import { requirePermission, toPublicUser } from '../auth/plugin.js';
+import { createAuthToken, resolvePublicBaseUrl } from '../services/authTokenService.js';
+import {
+  buildInviteEmail,
+  buildPasswordResetEmail,
+  createMailSender,
+  type MailSender,
+} from '../services/mailService.js';
 
 export async function registerUserRoutes(
   app: FastifyInstance,
   dbHandle: DbHandle,
+  config: AppConfig,
+  mailSender: MailSender = createMailSender(config),
 ): Promise<void> {
   app.get(
     '/api/v1/users',
@@ -24,7 +35,10 @@ export async function registerUserRoutes(
         .orderBy('created_at', 'asc')
         .execute();
 
-      return reply.send({ users: rows.map(toPublicUser) });
+      return reply.send({
+        users: rows.map(toPublicUser),
+        smtpConfigured: mailSender.isConfigured,
+      });
     },
   );
 
@@ -70,6 +84,197 @@ export async function registerUserRoutes(
       });
 
       return reply.code(201).send({ user: toPublicUser(userRow) });
+    },
+  );
+
+  app.post(
+    '/api/v1/users/invite',
+    { preHandler: requirePermission('users.manage') },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'User invites are only available in multi-user mode' });
+      }
+
+      const input = InviteUserInputSchema.parse(request.body);
+      const email = input.email.toLowerCase();
+
+      const existing = await dbHandle.db
+        .selectFrom('users')
+        .select('id')
+        .where('email', '=', email)
+        .executeTakeFirst();
+
+      if (existing) {
+        return reply.code(409).send({ error: 'User with this email already exists' });
+      }
+
+      const now = new Date().toISOString();
+      const userId = crypto.randomUUID();
+      const userRow = {
+        id: userId,
+        email,
+        password_hash: null,
+        display_name: input.displayName,
+        role: input.role,
+        auth_provider: 'local',
+        external_subject: null,
+        is_active: 0,
+        created_at: now,
+        updated_at: now,
+      };
+
+      await dbHandle.db.insertInto('users').values(userRow).execute();
+
+      const { rawToken, expiresAt } = await createAuthToken(dbHandle.db, {
+        userId,
+        purpose: 'invite',
+        ttlMs: config.INVITE_TTL_HOURS * 3600 * 1000,
+        createdBy: request.currentUser?.id ?? null,
+      });
+
+      const baseUrl = resolvePublicBaseUrl(config, request);
+      const inviteUrl = `${baseUrl}/activate?token=${encodeURIComponent(rawToken)}`;
+
+      let emailSent = false;
+      let emailError: string | undefined;
+      if (mailSender.isConfigured) {
+        const mail = buildInviteEmail({
+          displayName: input.displayName,
+          inviteUrl,
+          ttlHours: config.INVITE_TTL_HOURS,
+        });
+        const delivery = await mailSender.sendMail({ to: email, ...mail });
+        emailSent = delivery.sent;
+        emailError = delivery.error;
+      }
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'user.invited',
+        entityType: 'user',
+        entityId: userId,
+        metadata: { email, role: input.role, emailSent },
+      });
+
+      return reply.code(201).send({
+        user: toPublicUser(userRow),
+        inviteUrl,
+        expiresAt,
+        emailSent,
+        emailError,
+      });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/v1/users/:id/resend-invite',
+    { preHandler: requirePermission('users.manage') },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'User invites are only available in multi-user mode' });
+      }
+
+      const target = await dbHandle.db
+        .selectFrom('users')
+        .selectAll()
+        .where('id', '=', request.params.id)
+        .executeTakeFirst();
+
+      if (!target) {
+        return reply.code(404).send({ error: 'User not found' });
+      }
+      if (target.is_active === 1 || target.password_hash !== null) {
+        return reply.code(400).send({ error: 'User account is already activated' });
+      }
+
+      const { rawToken, expiresAt } = await createAuthToken(dbHandle.db, {
+        userId: target.id,
+        purpose: 'invite',
+        ttlMs: config.INVITE_TTL_HOURS * 3600 * 1000,
+        createdBy: request.currentUser?.id ?? null,
+      });
+
+      const baseUrl = resolvePublicBaseUrl(config, request);
+      const inviteUrl = `${baseUrl}/activate?token=${encodeURIComponent(rawToken)}`;
+
+      let emailSent = false;
+      let emailError: string | undefined;
+      if (mailSender.isConfigured) {
+        const mail = buildInviteEmail({
+          displayName: target.display_name,
+          inviteUrl,
+          ttlHours: config.INVITE_TTL_HOURS,
+        });
+        const delivery = await mailSender.sendMail({ to: target.email, ...mail });
+        emailSent = delivery.sent;
+        emailError = delivery.error;
+      }
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'user.invite_resent',
+        entityType: 'user',
+        entityId: target.id,
+        metadata: { email: target.email, emailSent },
+      });
+
+      return reply.send({ inviteUrl, expiresAt, emailSent, emailError });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/v1/users/:id/reset-link',
+    { preHandler: requirePermission('users.manage') },
+    async (request, reply) => {
+      if (config.AUTH_MODE !== 'multi-user') {
+        return reply.code(400).send({ error: 'Password reset is only available in multi-user mode' });
+      }
+
+      const target = await dbHandle.db
+        .selectFrom('users')
+        .selectAll()
+        .where('id', '=', request.params.id)
+        .executeTakeFirst();
+
+      if (!target) {
+        return reply.code(404).send({ error: 'User not found' });
+      }
+      if (target.is_active !== 1) {
+        return reply.code(400).send({ error: 'User account is disabled' });
+      }
+
+      const { rawToken, expiresAt } = await createAuthToken(dbHandle.db, {
+        userId: target.id,
+        purpose: 'password_reset',
+        ttlMs: config.RESET_TTL_MINUTES * 60 * 1000,
+        createdBy: request.currentUser?.id ?? null,
+      });
+
+      const baseUrl = resolvePublicBaseUrl(config, request);
+      const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+
+      let emailSent = false;
+      let emailError: string | undefined;
+      if (mailSender.isConfigured) {
+        const mail = buildPasswordResetEmail({
+          displayName: target.display_name,
+          resetUrl,
+          ttlMinutes: config.RESET_TTL_MINUTES,
+        });
+        const delivery = await mailSender.sendMail({ to: target.email, ...mail });
+        emailSent = delivery.sent;
+        emailError = delivery.error;
+      }
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'user.reset_link_created',
+        entityType: 'user',
+        entityId: target.id,
+        metadata: { email: target.email, emailSent },
+      });
+
+      return reply.send({ resetUrl, expiresAt, emailSent, emailError });
     },
   );
 

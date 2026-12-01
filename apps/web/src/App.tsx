@@ -59,12 +59,19 @@ function AppInner() {
     }
 
     if (!user) {
+      const initialView =
+        path === '/activate' ? 'activate' : path === '/reset-password' ? 'reset' : 'login';
       return (
         <AuthPage
           needsSetup={needsSetup}
+          initialView={initialView}
+          onBackToLogin={() => navigate('/projects')}
           onAuthenticated={(u) => {
             setUser(u);
             setNeedsSetup(false);
+            if (path === '/activate' || path === '/reset-password') {
+              navigate('/projects');
+            }
           }}
         />
       );

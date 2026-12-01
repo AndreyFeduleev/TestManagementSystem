@@ -28,6 +28,7 @@ import {
   defaultLdapAuthenticate,
   type LdapAuthenticator,
 } from './services/ssoService.js';
+import { createMailSender, type MailSender } from './services/mailService.js';
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -39,6 +40,7 @@ export interface BuildAppOptions {
   ssoFetch?: typeof fetch;
   ldapAuthenticator?: LdapAuthenticator;
   loginGuard?: LoginLockoutGuard;
+  mailSender?: MailSender;
 }
 
 export async function buildApp({
@@ -51,6 +53,7 @@ export async function buildApp({
   ssoFetch = fetch,
   ldapAuthenticator = defaultLdapAuthenticate,
   loginGuard,
+  mailSender,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
@@ -106,12 +109,15 @@ export async function buildApp({
     });
   });
 
+  const resolvedMailSender = mailSender ?? createMailSender(config);
+
   await registerAuthRoutes(app, config, dbHandle, {
     ssoFetch,
     ldapAuthenticator,
     loginGuard,
+    mailSender: resolvedMailSender,
   });
-  await registerUserRoutes(app, dbHandle);
+  await registerUserRoutes(app, dbHandle, config, resolvedMailSender);
   await registerProjectRoutes(app, dbHandle);
   await registerSuiteRoutes(app, dbHandle);
   await registerTestItemRoutes(app, dbHandle);
