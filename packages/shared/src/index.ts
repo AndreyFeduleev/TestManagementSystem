@@ -583,6 +583,6 @@ export interface IssueTrackerAdapter {
 // Extensibility contract for import/export formats (CSV in v0.1; JSON/MD/XLSX in v0.3)
 export interface ImportExportDriver<TOptions = Record<string, unknown>, TResult = unknown> {
   readonly format: string;
-  exportData(payload: unknown, options?: TOptions): Promise<Buffer | string>;
-  importData(input: Buffer | string, options?: TOptions): Promise<TResult>;
+  exportData(payload: unknown, options?: TOptions): Promise<Uint8Array | string>;
+  importData(input: Uint8Array | string, options?: TOptions): Promise<TResult>;
 }
