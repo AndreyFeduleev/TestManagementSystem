@@ -8,6 +8,11 @@
 ## [Unreleased]
 
 ### Добавлено (Added)
+- **Защита продакшн-контура и комплект корпоративного развёртывания (`deploy/`):**
+  - Добавлен [`LoginLockoutGuard`](apps/server/src/auth/loginGuard.ts) для защиты `/api/v1/auth/login` и `/api/v1/auth/ldap/login` от перебора паролей (`LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCKOUT_MINUTES`, ответ `429` с `Retry-After`) и записи событий `auth.login_failed` / `auth.login_ldap_failed` в аудит с IP и `User-Agent`.
+  - Включён глобальный rate-limit API (`RATE_LIMIT_MAX=300/мин`, с исключением `/api/v1/health`), поддержка `TRUST_PROXY`, усилены заголовки Helmet (`HSTS` при `COOKIE_SECURE=true`, `Referrer-Policy: same-origin`, CSP `frame-ancestors 'none'`).
+  - Добавлена проверка `assertSafeProductionConfig` при старте сервера, блокирующая случайный запуск `single-user` на `0.0.0.0` в `NODE_ENV=production`.
+  - Добавлены готовые шаблоны корпоративного развёртывания: [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml), [`deploy/Caddyfile`](deploy/Caddyfile), [`deploy/nginx.conf.example`](deploy/nginx.conf.example) и [`deploy/.env.prod.example`](deploy/.env.prod.example); обновлён [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 - **Гранулярный RBAC по ролям (`admin`, `lead`, `tester`, `viewer`):**
   - `lead`: создание, редактирование, глубокое клонирование проектов (`POST /api/v1/projects/:id/copy`), удаление проектов и управление доступом `viewer` к проектам (`GET/PUT /api/v1/projects/:id/members`).
   - `tester`: видит все проекты и может редактировать их содержимое и метаданные (`projects.edit`), но без права создания/клонирования/удаления проектов и окончательной очистки корзины.

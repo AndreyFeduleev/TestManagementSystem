@@ -43,6 +43,25 @@ const EnvSchema = z.object({
     .optional()
     .default('true')
     .transform((v) => v !== 'false'),
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v): boolean | string => {
+      const trimmed = v.trim();
+      const lower = trimmed.toLowerCase();
+      if (lower === 'true') return true;
+      if (lower === 'false' || lower === '') return false;
+      return trimmed;
+    }),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(0).max(100000).default(300),
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(0).max(100).default(5),
+  LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  ALLOW_INSECURE_SINGLE_USER: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
@@ -79,5 +98,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     LDAP_NAME_ATTR: env.LDAP_NAME_ATTR,
     LDAP_BUTTON_LABEL: env.LDAP_BUTTON_LABEL,
     LDAP_TLS_REJECT_UNAUTHORIZED: env.LDAP_TLS_REJECT_UNAUTHORIZED,
+    TRUST_PROXY: env.TRUST_PROXY,
+    RATE_LIMIT_MAX: env.RATE_LIMIT_MAX,
+    LOGIN_MAX_ATTEMPTS: env.LOGIN_MAX_ATTEMPTS,
+    LOGIN_LOCKOUT_MINUTES: env.LOGIN_LOCKOUT_MINUTES,
+    ALLOW_INSECURE_SINGLE_USER: env.ALLOW_INSECURE_SINGLE_USER,
   });
+}
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+/**
+ * Refuses to start `single-user` mode on a non-loopback interface in production
+ * unless explicitly overridden with `ALLOW_INSECURE_SINGLE_USER=true`.
+ */
+export function assertSafeProductionConfig(
+  config: AppConfig,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+): void {
+  if (
+    nodeEnv === 'production' &&
+    config.AUTH_MODE === 'single-user' &&
+    !LOOPBACK_HOSTS.has(config.HOST.trim().toLowerCase()) &&
+    !config.ALLOW_INSECURE_SINGLE_USER
+  ) {
+    throw new Error(
+      `Refusing to start in NODE_ENV=production with AUTH_MODE=single-user bound to HOST=${config.HOST}. ` +
+        'Set AUTH_MODE=multi-user for team/server deployments, bind HOST=127.0.0.1, or explicitly set ALLOW_INSECURE_SINGLE_USER=true.',
+    );
+  }
 }

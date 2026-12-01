@@ -275,6 +275,7 @@ export const DICT = {
     errNotFound: 'Запрошенный объект не найден.',
     errConflict: 'Запись с такими данными уже существует.',
     errTooLarge: 'Размер передаваемых данных превышает допустимый лимит.',
+    errTooManyRequests: 'Слишком много попыток. Повторите позже',
     errTrackerGateway: 'Ошибка при обращении к трекеру',
     retestFromTracker: 'Взять на ре-тест из трекера',
     retestModalTitle: 'Импорт задач на ре-тест (YouTrack / Jira)',
@@ -568,6 +569,7 @@ export const DICT = {
     errNotFound: 'Requested resource was not found.',
     errConflict: 'A record with these values already exists.',
     errTooLarge: 'Uploaded payload exceeds the maximum allowed size.',
+    errTooManyRequests: 'Too many attempts. Please try again later',
     errTrackerGateway: 'Tracker communication error',
     retestFromTracker: 'Re-test from Tracker',
     retestModalTitle: 'Import Issues for Re-test (YouTrack / Jira)',
@@ -717,6 +719,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       }
       if (err.status === 413) {
         return t('errTooLarge');
+      }
+      if (err.status === 429) {
+        return `${t('errTooManyRequests')} (${err.message})`;
       }
       if (err.status === 502) {
         return `${t('errTrackerGateway')}: ${err.message}`;

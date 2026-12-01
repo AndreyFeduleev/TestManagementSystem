@@ -56,7 +56,16 @@ export async function registerAuthPlugin(
   dbHandle: DbHandle,
 ): Promise<void> {
   await app.register(cookie);
-  await app.register(rateLimit, { global: false });
+  if (config.RATE_LIMIT_MAX > 0) {
+    await app.register(rateLimit, {
+      global: true,
+      max: config.RATE_LIMIT_MAX,
+      timeWindow: '1 minute',
+      allowList: (req) => req.url === '/api/v1/health' || !req.url.startsWith('/api/'),
+    });
+  } else {
+    await app.register(rateLimit, { global: false });
+  }
 
   app.decorateRequest('currentUser', null);
   app.decorateRequest('sessionId', null);

@@ -103,6 +103,35 @@ POSTGRES_USER=tms_user POSTGRES_PASSWORD=StrongSecretPassword POSTGRES_DB=tms do
 
 ---
 
+## 4.1. Рекомендуемый корпоративный запуск по HTTPS (`deploy/`)
+
+Для развёртывания на сервере компании с выходом в корпоративную сеть или интернет используйте готовый комплект в каталоге [`deploy/`](../deploy/docker-compose.prod.yml):
+- **PostgreSQL 16** и **Testfed** работают во внутренней Docker-сети и **не публикуют порты `3000`/`5432` наружу**.
+- Наружу открыты только порты `80` и `443` через **Caddy** (автоматический TLS-сертификат Let's Encrypt или внутренний CA).
+- Включены `AUTH_MODE=multi-user`, `COOKIE_SECURE=true` (HSTS + Secure cookies), `TRUST_PROXY=true`, глобальный rate-limit и защита от подбора пароля.
+
+```bash
+# 1. Скопируйте шаблон переменных и заполните доменом и секретами
+cp deploy/.env.prod.example deploy/.env
+# Сгенерируйте стойкие ключи:
+#   openssl rand -hex 24   -> POSTGRES_PASSWORD
+#   openssl rand -hex 32   -> ENCRYPTION_KEY
+
+# 2. Запустите стек (PostgreSQL + Testfed + Caddy HTTPS)
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+```
+
+Если в компании уже используется **Nginx**, возьмите готовый шаблон [`deploy/nginx.conf.example`](../deploy/nginx.conf.example).
+
+### Чек-лист безопасности для корпоративного сервера
+1. **Обязательно `AUTH_MODE=multi-user`:** при `NODE_ENV=production` и публичном `HOST=0.0.0.0` сервер автоматически откажется запускаться в режиме `single-user`, чтобы не оставить базу открытой без пароля.
+2. **HTTPS и `COOKIE_SECURE=true` + `TRUST_PROXY=true`:** при `COOKIE_SECURE=true` сервер включает HSTS (`max-age=31536000`) и флаг `Secure` для cookie-сессий, а `TRUST_PROXY=true` позволяет точно логировать реальный IP клиента в `audit_events`.
+3. **Защита от перебора паролей и DDoS:** по умолчанию включены `LOGIN_MAX_ATTEMPTS=5` (блокировка на `LOGIN_LOCKOUT_MINUTES=15` минут по паре `логин + IP`, код `429` и заголовок `Retry-After`) и `RATE_LIMIT_MAX=300` запросов/мин на IP. Неудачные попытки входа (`auth.login_failed`, `auth.login_ldap_failed`) пишутся в аудит с IP и `User-Agent`.
+4. **Ограничение SSRF для трекеров:** задайте `INTEGRATION_ALLOWED_HOSTS=youtrack.company.com,jira.company.com`, чтобы запретить запросы к другим хостам из настроек интеграции.
+5. **Сетевой доступ (VPN / Firewall):** ограничьте доступ к портам `80/443` корпоративным VPN или подсетью офиса, а порт БД (`5432`) никогда не публикуйте в сеть.
+
+---
+
 ## 5. Сценарий 3: Linux-сервер без Docker (`systemd` + Nginx)
 
 1. Соберите проект:
@@ -176,6 +205,11 @@ POSTGRES_USER=tms_user POSTGRES_PASSWORD=StrongSecretPassword POSTGRES_DB=tms do
 | `SSO_DEFAULT_ROLE` | `tester` | Роль при автосоздании (JIT) пользователей через OIDC / LDAP |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` | *(пусто)* | Настройки провайдера OpenID Connect (PKCE) для `multi-user` |
 | `LDAP_URL`, `LDAP_BASE_DN`, `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD`, `LDAP_USER_FILTER` | *(пусто)* | Настройки корпоративного LDAP / Active Directory для `multi-user` |
+| `TRUST_PROXY` | `false` | Установите `true` при работе за Caddy / Nginx для корректного чтения `X-Forwarded-For` |
+| `RATE_LIMIT_MAX` | `300` | Глобальный лимит API-запросов в минуту на IP (`0` отключает ограничение; `/api/v1/health` не ограничивается) |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Число неудачных попыток входа до временной блокировки (`0` отключает блокировку) |
+| `LOGIN_LOCKOUT_MINUTES` | `15` | Длительность блокировки входа после превышения `LOGIN_MAX_ATTEMPTS` (в минутах) |
+| `ALLOW_INSECURE_SINGLE_USER` | `false` | Аварийный флаг, разрешающий `single-user` на `0.0.0.0` при `NODE_ENV=production` |
 
 ---
 

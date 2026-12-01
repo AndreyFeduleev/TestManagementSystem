@@ -10,6 +10,7 @@ import {
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { recordAuditEvent } from '../auth/audit.js';
+import { LoginLockoutGuard } from '../auth/loginGuard.js';
 import { hashPassword, generateSessionToken, hashSessionToken, verifyPassword } from '../auth/password.js';
 import { SESSION_COOKIE_NAME, toPublicUser } from '../auth/plugin.js';
 import { ServiceHttpError } from '../services/repositoryService.js';
@@ -63,6 +64,7 @@ async function createSessionForUser(
 export interface AuthRouteDeps {
   ssoFetch?: typeof fetch;
   ldapAuthenticator?: LdapAuthenticator;
+  loginGuard?: LoginLockoutGuard;
 }
 
 export async function registerAuthRoutes(
@@ -73,6 +75,12 @@ export async function registerAuthRoutes(
 ): Promise<void> {
   const ssoFetch = deps.ssoFetch ?? fetch;
   const ldapAuthenticator = deps.ldapAuthenticator ?? defaultLdapAuthenticate;
+  const loginGuard =
+    deps.loginGuard ??
+    new LoginLockoutGuard({
+      maxAttempts: config.LOGIN_MAX_ATTEMPTS,
+      lockoutMinutes: config.LOGIN_LOCKOUT_MINUTES,
+    });
 
   app.get('/api/v1/auth/providers', async (_request, reply): Promise<AuthProvidersResponse> => {
     const enabled = config.AUTH_MODE === 'multi-user';
@@ -170,6 +178,20 @@ export async function registerAuthRoutes(
 
       const input = LoginInputSchema.parse(request.body);
       const email = input.email.toLowerCase();
+      const clientIp = request.ip;
+      const userAgent =
+        typeof request.headers['user-agent'] === 'string'
+          ? request.headers['user-agent']
+          : null;
+
+      const lockCheck = loginGuard.check(email, clientIp);
+      if (lockCheck.locked) {
+        reply.header('Retry-After', String(lockCheck.retryAfterSeconds));
+        return reply.code(429).send({
+          error: 'Too many failed login attempts. Try again later.',
+          retryAfterSeconds: lockCheck.retryAfterSeconds,
+        });
+      }
 
       const userRow = await dbHandle.db
         .selectFrom('users')
@@ -183,15 +205,38 @@ export async function registerAuthRoutes(
         !userRow.password_hash ||
         !(await verifyPassword(input.password, userRow.password_hash))
       ) {
+        const failure = loginGuard.recordFailure(email, clientIp);
+        await recordAuditEvent(dbHandle.db, {
+          actorUserId: userRow?.id ?? null,
+          action: 'auth.login_failed',
+          entityType: 'user',
+          entityId: userRow?.id ?? null,
+          metadata: {
+            email,
+            ip: clientIp,
+            userAgent,
+            attempts: failure.failures,
+            locked: failure.locked,
+          },
+        });
+        if (failure.locked) {
+          reply.header('Retry-After', String(failure.retryAfterSeconds));
+          return reply.code(429).send({
+            error: 'Too many failed login attempts. Try again later.',
+            retryAfterSeconds: failure.retryAfterSeconds,
+          });
+        }
         return reply.code(401).send({ error: 'Invalid email or password' });
       }
 
+      loginGuard.reset(email, clientIp);
       await createSessionForUser(dbHandle, config, userRow.id, reply);
       await recordAuditEvent(dbHandle.db, {
         actorUserId: userRow.id,
         action: 'auth.login',
         entityType: 'user',
         entityId: userRow.id,
+        metadata: { ip: clientIp, userAgent },
       });
 
       return reply.code(200).send({ user: toPublicUser(userRow) });
@@ -323,11 +368,49 @@ export async function registerAuthRoutes(
       }
 
       const input = LdapLoginInputSchema.parse(request.body);
+      const username = input.username.toLowerCase();
+      const clientIp = request.ip;
+      const userAgent =
+        typeof request.headers['user-agent'] === 'string'
+          ? request.headers['user-agent']
+          : null;
+
+      const lockCheck = loginGuard.check(`ldap:${username}`, clientIp);
+      if (lockCheck.locked) {
+        reply.header('Retry-After', String(lockCheck.retryAfterSeconds));
+        return reply.code(429).send({
+          error: 'Too many failed login attempts. Try again later.',
+          retryAfterSeconds: lockCheck.retryAfterSeconds,
+        });
+      }
+
       const ldapProfile = await ldapAuthenticator(config, input.username, input.password);
       if (!ldapProfile) {
+        const failure = loginGuard.recordFailure(`ldap:${username}`, clientIp);
+        await recordAuditEvent(dbHandle.db, {
+          actorUserId: null,
+          action: 'auth.login_ldap_failed',
+          entityType: 'user',
+          entityId: null,
+          metadata: {
+            username,
+            ip: clientIp,
+            userAgent,
+            attempts: failure.failures,
+            locked: failure.locked,
+          },
+        });
+        if (failure.locked) {
+          reply.header('Retry-After', String(failure.retryAfterSeconds));
+          return reply.code(429).send({
+            error: 'Too many failed login attempts. Try again later.',
+            retryAfterSeconds: failure.retryAfterSeconds,
+          });
+        }
         return reply.code(401).send({ error: 'Invalid LDAP credentials' });
       }
 
+      loginGuard.reset(`ldap:${username}`, clientIp);
       const userRow = await provisionOrFindSsoUser(dbHandle.db, config, {
         provider: 'ldap',
         subject: ldapProfile.dn,
@@ -341,7 +424,7 @@ export async function registerAuthRoutes(
         action: 'auth.login_ldap',
         entityType: 'user',
         entityId: userRow.id,
-        metadata: { email: userRow.email },
+        metadata: { email: userRow.email, ip: clientIp, userAgent },
       });
 
       return reply.code(200).send({ user: toPublicUser(userRow) });

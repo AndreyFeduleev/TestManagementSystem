@@ -8,6 +8,7 @@ import { sql } from 'kysely';
 import { ZodError } from 'zod';
 import { APP_VERSION, type HealthResponse } from '@testfed/shared';
 import { ensureBootstrapUser } from './auth/bootstrap.js';
+import type { LoginLockoutGuard } from './auth/loginGuard.js';
 import { registerAuthPlugin } from './auth/plugin.js';
 import type { AppConfig } from './config.js';
 import type { DbHandle } from './db/connection.js';
@@ -37,6 +38,7 @@ export interface BuildAppOptions {
   storage?: StorageAdapter;
   ssoFetch?: typeof fetch;
   ldapAuthenticator?: LdapAuthenticator;
+  loginGuard?: LoginLockoutGuard;
 }
 
 export async function buildApp({
@@ -48,9 +50,11 @@ export async function buildApp({
   storage,
   ssoFetch = fetch,
   ldapAuthenticator = defaultLdapAuthenticate,
+  loginGuard,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
+    trustProxy: config.TRUST_PROXY,
     bodyLimit: Math.ceil(
       (Math.max(config.CSV_MAX_MB, config.ATTACHMENT_MAX_MB * 1.5) + 2) * 1024 * 1024,
     ),
@@ -66,8 +70,13 @@ export async function buildApp({
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
       },
     },
+    referrerPolicy: { policy: 'same-origin' },
+    hsts: config.COOKIE_SECURE ? { maxAge: 31536000, includeSubDomains: true } : false,
   });
 
   app.setErrorHandler((error, _request, reply) => {
@@ -100,6 +109,7 @@ export async function buildApp({
   await registerAuthRoutes(app, config, dbHandle, {
     ssoFetch,
     ldapAuthenticator,
+    loginGuard,
   });
   await registerUserRoutes(app, dbHandle);
   await registerProjectRoutes(app, dbHandle);
