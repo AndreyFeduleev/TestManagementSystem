@@ -7,6 +7,7 @@ import {
   SearchRemoteIssuesInputSchema,
   UpdateIntegrationInputSchema,
   UpdateRemoteIssueStatusInputSchema,
+  type IssueTrackerAdapter,
   type TrackerConfig,
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
@@ -260,6 +261,28 @@ export async function registerIntegrationRoutes(
     },
   );
 
+  app.get<{ Params: { integrationId: string } }>(
+    '/api/v1/integrations/:integrationId/fields',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const row = await dbHandle.db
+        .selectFrom('integrations')
+        .selectAll()
+        .where('id', '=', request.params.integrationId)
+        .executeTakeFirst();
+
+      if (!row) {
+        return reply.code(404).send({ error: 'Integration not found' });
+      }
+
+      const adapter: IssueTrackerAdapter = getTrackerAdapter(row.provider, fetchFn);
+      const fields = adapter.getRequiredFields
+        ? await adapter.getRequiredFields(buildTrackerConfig(row, masterKey))
+        : [];
+      return reply.send({ fields });
+    },
+  );
+
   app.post<{ Params: { issueLinkId: string } }>(
     '/api/v1/issues/:issueLinkId/sync',
     { preHandler: requirePermission('runs.write') },
@@ -364,6 +387,7 @@ export async function registerIntegrationRoutes(
         projectKey: input.projectKey ?? integration.default_project_key ?? undefined,
         title: input.title,
         description: input.description,
+        customFields: input.customFields,
         ...(integration.provider === 'jira' ? { issueType: input.issueType } : {}),
       });
 

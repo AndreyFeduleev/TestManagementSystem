@@ -2,7 +2,10 @@ import type {
   CreateIssueInput,
   ExternalIssueSummary,
   IssueTrackerAdapter,
+  RemoteTrackerFieldMeta,
   TrackerConfig,
+  TrackerCustomFieldInput,
+  TrackerCustomFieldType,
 } from '@testfed/shared';
 import { ServiceHttpError } from '../repositoryService.js';
 
@@ -45,6 +48,49 @@ async function readErrorSnippet(res: Response): Promise<string> {
   } catch {
     return '';
   }
+}
+
+function mapYouTrackCustomFields(fields?: TrackerCustomFieldInput[]) {
+  if (!fields || fields.length === 0) return undefined;
+  return fields.map((f) => {
+    switch (f.type) {
+      case 'multi_enum':
+        return {
+          $type: 'MultiEnumIssueCustomField',
+          name: f.name,
+          value: f.value
+            .split(',')
+            .map((v) => v.trim())
+            .filter((v) => v.length > 0)
+            .map((name) => ({ name })),
+        };
+      case 'owned':
+        return {
+          $type: 'SingleOwnedIssueCustomField',
+          name: f.name,
+          value: { name: f.value },
+        };
+      case 'state':
+        return {
+          $type: 'StateIssueCustomField',
+          name: f.name,
+          value: { name: f.value },
+        };
+      case 'text':
+        return {
+          $type: 'SimpleIssueCustomField',
+          name: f.name,
+          value: f.value,
+        };
+      case 'enum':
+      default:
+        return {
+          $type: 'SingleEnumIssueCustomField',
+          name: f.name,
+          value: { name: f.value },
+        };
+    }
+  });
 }
 
 export class YouTrackAdapter implements IssueTrackerAdapter {
@@ -183,6 +229,7 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
     }
 
     const projectId = await this.resolveProjectId(base, config, projectKey);
+    const customFieldsPayload = mapYouTrackCustomFields(draft.customFields);
 
     const createRes = await this.fetchFn(
       `${base}/api/issues?fields=idReadable,summary,description,customFields(name,value(name))`,
@@ -193,12 +240,32 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
           project: { id: projectId },
           summary: draft.title,
           description: draft.description,
+          ...(customFieldsPayload ? { customFields: customFieldsPayload } : {}),
         }),
         signal: AbortSignal.timeout(8000),
       },
     );
     if (!createRes.ok) {
-      const snippet = await readErrorSnippet(createRes);
+      const rawText = (await createRes.text()).trim();
+      if (createRes.status === 400 && rawText) {
+        try {
+          const parsed = JSON.parse(rawText) as {
+            error?: string;
+            error_description?: string;
+            error_field?: string;
+          };
+          if (parsed.error_field) {
+            throw new ServiceHttpError(
+              400,
+              `YouTrack requires field "${parsed.error_field}": ${parsed.error_description || parsed.error || 'Field required'}`,
+              { missingField: parsed.error_field },
+            );
+          }
+        } catch (err) {
+          if (err instanceof ServiceHttpError) throw err;
+        }
+      }
+      const snippet = rawText ? `: ${rawText.replace(/\s+/g, ' ').slice(0, 220)}` : '';
       throw new ServiceHttpError(
         502,
         `YouTrack createIssue failed with HTTP ${createRes.status}${snippet}`,
@@ -292,5 +359,57 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
     }
 
     return this.getIssue(config, key);
+  }
+
+  async getRequiredFields(
+    config: TrackerConfig,
+    projectKey?: string,
+  ): Promise<RemoteTrackerFieldMeta[]> {
+    const base = normalizeYouTrackBaseUrl(config.baseUrl);
+    const key = (projectKey || config.defaultProjectKey || '').trim();
+    if (!key) return [];
+
+    try {
+      const projectId = await this.resolveProjectId(base, config, key);
+      const res = await this.fetchFn(
+        `${base}/api/admin/projects/${encodeURIComponent(projectId)}/customFields?fields=canBeEmpty,field(name,fieldType(id,valueType)),bundle(values(name))&$top=100`,
+        { method: 'GET', headers: this.authHeaders(config), signal: AbortSignal.timeout(8000) },
+      );
+      if (!res.ok) return [];
+
+      const rows = (await res.json()) as {
+        canBeEmpty?: boolean;
+        field?: { name?: string; fieldType?: { id?: string; valueType?: string } };
+        bundle?: { values?: { name?: string }[] };
+      }[];
+
+      return rows
+        .filter((r) => Boolean(r.field?.name))
+        .map((r) => {
+          const valType = r.field?.fieldType?.valueType ?? '';
+          const typeId = r.field?.fieldType?.id ?? '';
+          let mappedType: TrackerCustomFieldType = 'enum';
+          if (valType === 'ownedField') mappedType = 'owned';
+          else if (valType === 'state') mappedType = 'state';
+          else if (valType === 'enum' && /multi/i.test(typeId)) mappedType = 'multi_enum';
+          else if (valType === 'string' || valType === 'text' || valType === 'integer' || valType === 'float') {
+            mappedType = 'text';
+          }
+
+          const options = (r.bundle?.values ?? [])
+            .map((v) => v.name ?? '')
+            .filter((n) => n.length > 0);
+
+          return {
+            name: r.field!.name!,
+            required: r.canBeEmpty === false,
+            type: mappedType,
+            options,
+          };
+        })
+        .sort((a, b) => Number(b.required) - Number(a.required));
+    } catch {
+      return [];
+    }
   }
 }

@@ -13,6 +13,7 @@ import type {
   ProjectMemberOption,
   PublicUser,
   RemoteIssueSummary,
+  RemoteTrackerFieldMeta,
   RunItem,
   RunItemStatus,
   RunStats,
@@ -23,6 +24,7 @@ import type {
   TestItemKind,
   TestItemSummary,
   TestRun,
+  TrackerCustomFieldInput,
   UserRole,
 } from './types';
 
@@ -44,6 +46,7 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly fieldErrors?: Record<string, string[]>,
+    public readonly rawDetails?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -71,14 +74,23 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     let parsedFieldErrors: Record<string, string[]> | undefined;
+    let rawDetails: Record<string, unknown> | undefined;
     try {
       const data = (await res.json()) as {
         error?: string;
-        details?: {
+        details?: Record<string, unknown> & {
           fieldErrors?: Record<string, string[] | undefined>;
           formErrors?: string[];
         };
       };
+      if (data.details && typeof data.details === 'object') {
+        const extraKeys = Object.keys(data.details).filter(
+          (k) => k !== 'fieldErrors' && k !== 'formErrors',
+        );
+        if (extraKeys.length > 0) {
+          rawDetails = data.details;
+        }
+      }
       if (data.error) {
         msg = data.error;
         const fieldErrors = data.details?.fieldErrors;
@@ -105,7 +117,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore non-json error body
     }
-    throw new ApiError(res.status, msg, parsedFieldErrors);
+    throw new ApiError(res.status, msg, parsedFieldErrors, rawDetails);
   }
 
   return (await res.json()) as T;
@@ -476,6 +488,10 @@ export const api = {
     apiFetch<{ issueLink: IssueLink }>(`/api/v1/issues/${issueLinkId}/sync`, {
       method: 'POST',
     }),
+  getIntegrationFields: (integrationId: string) =>
+    apiFetch<{ fields: RemoteTrackerFieldMeta[] }>(
+      `/api/v1/integrations/${integrationId}/fields`,
+    ),
   createRemoteBug: (
     runItemId: string,
     payload: {
@@ -484,6 +500,7 @@ export const api = {
       title: string;
       description: string;
       issueType?: string;
+      customFields?: TrackerCustomFieldInput[];
     },
   ) =>
     apiFetch<{ issueLink: IssueLink }>(`/api/v1/run-items/${runItemId}/issues/create`, {

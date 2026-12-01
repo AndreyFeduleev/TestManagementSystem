@@ -10,6 +10,7 @@ import {
   type PublicUser,
   type RemoteIssueSummary,
   type Suite,
+  type TestItemSummary,
   type TestRun,
 } from '../types';
 
@@ -24,13 +25,17 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   const [project, setProject] = useState<Project | null>(null);
   const [runs, setRuns] = useState<TestRun[]>([]);
   const [suites, setSuites] = useState<Suite[]>([]);
+  const [projectItems, setProjectItems] = useState<TestItemSummary[]>([]);
   const [integrations, setIntegrations] = useState<ProjectIntegration[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState('');
   const [environment, setEnvironment] = useState('');
+  const [scopeMode, setScopeMode] = useState<'all' | 'suites' | 'manual'>('all');
   const [selectedSuites, setSelectedSuites] = useState<string[]>([]);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [manualSearch, setManualSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [confirmRun, setConfirmRun] = useState<TestRun | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -51,15 +56,17 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, rRes, sRes, iRes] = await Promise.all([
+      const [pRes, rRes, sRes, iRes, itemsRes] = await Promise.all([
         api.getProject(projectId),
         api.listRuns(projectId),
         api.listSuites(projectId),
         api.listIntegrations(projectId),
+        api.listItems(projectId, { deleted: false }),
       ]);
       setProject(pRes.project);
       setRuns(rRes.runs);
       setSuites(sRes.suites);
+      setProjectItems(itemsRes.items);
       const enabledInts = iRes.integrations.filter((i) => i.isEnabled);
       setIntegrations(enabledInts);
       if (enabledInts[0] && !retestIntId) {
@@ -77,13 +84,19 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (scopeMode === 'manual' && selectedItemIds.length === 0) {
+      setError(t('runManualRequiredError'));
+      return;
+    }
     try {
       const res = await api.createRun(projectId, {
         title: title.trim(),
         environment: environment.trim() || null,
-        ...(selectedSuites.length > 0
-          ? { suiteIds: selectedSuites }
-          : { includeAllActive: true }),
+        ...(scopeMode === 'manual'
+          ? { itemIds: selectedItemIds }
+          : scopeMode === 'suites' && selectedSuites.length > 0
+            ? { suiteIds: selectedSuites }
+            : { includeAllActive: true }),
       });
       onNavigate(`/runs/${res.run.id}`);
     } catch (err) {
@@ -279,29 +292,154 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
             </div>
           </div>
 
-          {suites.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-slate-600">
-                {selectedSuites.length === 0 ? t('runScopeAll') : t('runScopeSuites')}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {suites.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => toggleSuite(s.id)}
-                    className={`px-2.5 py-1 rounded-full text-xs border cursor-pointer ${
-                      selectedSuites.includes(s.id)
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    {s.title}
-                  </button>
-                ))}
-              </div>
+          <div className="space-y-2.5">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+              {(['all', 'suites', 'manual'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setScopeMode(m)}
+                  className={`px-3 py-1 rounded-md cursor-pointer ${
+                    scopeMode === m
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {t(
+                    m === 'all'
+                      ? 'runScopeModeAll'
+                      : m === 'suites'
+                        ? 'runScopeModeSuites'
+                        : 'runScopeModeManual',
+                  )}
+                </button>
+              ))}
             </div>
-          )}
+
+            {scopeMode === 'suites' && suites.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-slate-600">
+                  {selectedSuites.length === 0 ? t('runScopeAll') : t('runScopeSuites')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {suites.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => toggleSuite(s.id)}
+                      className={`px-2.5 py-1 rounded-full text-xs border cursor-pointer ${
+                        selectedSuites.includes(s.id)
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {s.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {scopeMode === 'manual' && (
+              <div className="border border-slate-200 rounded-lg p-3 space-y-2.5 bg-slate-50/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <input
+                    type="text"
+                    value={manualSearch}
+                    onChange={(e) => setManualSearch(e.target.value)}
+                    placeholder={t('runManualSearchPlaceholder')}
+                    className="flex-1 min-w-48 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  />
+                  <span className="text-xs font-semibold text-indigo-700">
+                    {t('runManualSelectedCount')}: {selectedItemIds.length}
+                  </span>
+                </div>
+                <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                  {(() => {
+                    const q = manualSearch.trim().toLowerCase();
+                    const filtered = q
+                      ? projectItems.filter(
+                          (it) =>
+                            it.title.toLowerCase().includes(q) ||
+                            it.code.toLowerCase().includes(q),
+                        )
+                      : projectItems;
+                    const suiteTitleById = new Map(suites.map((s) => [s.id, s.title]));
+                    const groups = new Map<string, TestItemSummary[]>();
+                    for (const it of filtered) {
+                      const label = it.suiteId
+                        ? (suiteTitleById.get(it.suiteId) ?? t('rootItems'))
+                        : t('rootItems');
+                      const list = groups.get(label) ?? [];
+                      list.push(it);
+                      groups.set(label, list);
+                    }
+                    return Array.from(groups.entries()).map(([groupName, groupItems]) => {
+                      const allChecked = groupItems.every((gi) =>
+                        selectedItemIds.includes(gi.id),
+                      );
+                      return (
+                        <div
+                          key={groupName}
+                          className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+                        >
+                          <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-700">
+                              {groupName} ({groupItems.length})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ids = groupItems.map((gi) => gi.id);
+                                setSelectedItemIds((prev) =>
+                                  allChecked
+                                    ? prev.filter((id) => !ids.includes(id))
+                                    : Array.from(new Set([...prev, ...ids])),
+                                );
+                              }}
+                              className="text-indigo-600 hover:underline font-medium cursor-pointer"
+                            >
+                              {t('runManualSelectSuiteAll')}
+                            </button>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {groupItems.map((it) => {
+                              const checked = selectedItemIds.includes(it.id);
+                              return (
+                                <label
+                                  key={it.id}
+                                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs hover:bg-slate-50 cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      setSelectedItemIds((prev) =>
+                                        checked
+                                          ? prev.filter((id) => id !== it.id)
+                                          : [...prev, it.id],
+                                      )
+                                    }
+                                  />
+                                  <span className="font-mono text-[11px] text-indigo-700 font-semibold shrink-0">
+                                    {it.code}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] shrink-0">
+                                    {it.kind === 'checklist' ? t('kindChecklist') : t('kindCase')}
+                                  </span>
+                                  <span className="truncate text-slate-800">{it.title}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="flex justify-end gap-2">
             <button

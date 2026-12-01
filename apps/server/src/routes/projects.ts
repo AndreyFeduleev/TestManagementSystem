@@ -472,9 +472,8 @@ export async function registerProjectRoutes(
           .execute(),
         dbHandle.db
           .selectFrom('users')
-          .select(['id', 'email', 'display_name', 'role'])
+          .select(['id', 'email', 'display_name', 'role', 'is_active'])
           .where('role', '=', 'viewer')
-          .where('is_active', '=', 1)
           .orderBy('display_name', 'asc')
           .execute(),
       ]);
@@ -486,6 +485,7 @@ export async function registerProjectRoutes(
           email: v.email,
           displayName: v.display_name,
           role: v.role,
+          isActive: v.is_active === 1,
         })),
       });
     },

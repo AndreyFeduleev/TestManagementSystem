@@ -348,19 +348,46 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-semibold text-slate-800 mb-1.5">
                         {t('csvChooseFile')}
                       </label>
-                      <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm text-slate-700 cursor-pointer">
-                        <Upload className="w-4 h-4 text-slate-500" />
-                        <span>
-                          {formatTab === 'json'
-                            ? '.json'
-                            : formatTab === 'xlsx'
-                              ? '.xlsx'
-                              : '.csv'}
+                      <label
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const file = e.dataTransfer.files?.[0];
+                          if (!file) return;
+                          void handleFile({
+                            target: { files: [file] },
+                          } as unknown as React.ChangeEvent<HTMLInputElement>);
+                        }}
+                        className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 hover:bg-indigo-100/70 transition cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                            <Upload className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-indigo-950">
+                              {t('importDropzonePrimary')} (
+                              {formatTab === 'json'
+                                ? '.json'
+                                : formatTab === 'xlsx'
+                                  ? '.xlsx'
+                                  : '.csv'}
+                              )
+                            </div>
+                            <div className="text-xs text-indigo-700/80">
+                              {xlsxFileName && formatTab === 'xlsx'
+                                ? `${t('xlsxSelectedFile')}: ${xlsxFileName}`
+                                : t('importDropzoneSub')}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium shadow-xs shrink-0">
+                          {t('importDropzonePrimary')}
                         </span>
                         <input
                           type="file"

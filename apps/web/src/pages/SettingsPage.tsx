@@ -652,6 +652,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               <input
                 type="email"
                 required
+                placeholder={t('placeholderEmail')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
@@ -664,6 +665,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               <input
                 type="text"
                 required
+                placeholder={t('placeholderDisplayName')}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
@@ -678,6 +680,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   type="password"
                   required
                   minLength={8}
+                  placeholder={t('placeholderPasswordMin8')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"

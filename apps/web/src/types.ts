@@ -321,4 +321,20 @@ export interface ProjectMemberOption {
   email: string;
   displayName: string;
   role: UserRole;
+  isActive?: boolean;
+}
+
+export type TrackerCustomFieldType = 'enum' | 'multi_enum' | 'text' | 'owned' | 'state';
+
+export interface TrackerCustomFieldInput {
+  name: string;
+  value: string;
+  type: TrackerCustomFieldType;
+}
+
+export interface RemoteTrackerFieldMeta {
+  name: string;
+  required: boolean;
+  type: TrackerCustomFieldType;
+  options: string[];
 }

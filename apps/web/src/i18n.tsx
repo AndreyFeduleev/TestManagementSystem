@@ -34,8 +34,8 @@ export const DICT = {
     // Projects
     newProject: 'Новый проект',
     projectKey: 'Код проекта (префикс тестов)',
-    projectKeyPlaceholder: 'Например: WEB, IOS, API',
-    projectKeyHint: '2–12 латинских букв/цифр. Будет подставляться в номера тестов: WEB-1, WEB-2…',
+    projectKeyPlaceholder: 'Например: WEB, SHOP_API или TEST-PRJ',
+    projectKeyHint: '2–16 символов: латинские буквы A–Z, цифры 0–9, дефис «-» и подчёркивание «_», без пробелов (начинается с буквы). Пример: WEB, SHOP_API, TEST-PRJ → WEB-1, WEB-2…',
     projectName: 'Название проекта',
     projectNamePlaceholder: 'Например: Веб-приложение магазина',
     projectDesc: 'Описание (необязательно)',
@@ -354,6 +354,40 @@ export const DICT = {
     importField_step_section: 'Секция чек-листа',
     importField_step_action: 'Шаг / Пункт',
     importField_step_expected: 'Ожидаемый результат',
+    bugCustomFieldsTitle: 'Обязательные / доп. поля трекера',
+    bugAddCustomField: '+ Добавить поле трекера',
+    bugCustomFieldName: 'Поле (напр. System)',
+    bugCustomFieldValue: 'Значение (напр. Web)',
+    bugMissingFieldHint: 'Заполните добавленное поле ниже и повторите отправку',
+    importDropzonePrimary: 'Выбрать файл для импорта',
+    importDropzoneSub: 'Нажмите или перетащите файл сюда',
+    importPresetTitle: 'Что вы импортируете?',
+    importPresetCases: 'Тест-кейсы',
+    importPresetCasesDesc: 'Минимум колонок: Название, Раздел, Шаги, Ожидаемый результат, Приоритет',
+    importPresetChecklist: 'Чек-лист',
+    importPresetChecklistDesc: 'Минимум колонок: Пункт проверки, Секция / Блок, Подсказка',
+    importShowAdvancedCols: 'Показать дополнительные поля',
+    importHideAdvancedCols: 'Скрыть дополнительные поля',
+    importSelectAllExtra: 'Выбрать все',
+    importClearAllExtra: 'Снять все',
+    sidebarFiltersHeader: 'Обзор',
+    sidebarFoldersHeader: 'Папки (разделы)',
+    newFolderBtn: '+ Раздел',
+    noFoldersHint: 'Создайте раздел, чтобы сгруппировать тесты по модулям',
+    runScopeModeAll: 'Все активные',
+    runScopeModeSuites: 'По разделам',
+    runScopeModeManual: 'Выбрать тесты вручную',
+    runManualSearchPlaceholder: 'Поиск теста по коду или названию...',
+    runManualSelectedCount: 'Выбрано тестов',
+    runManualSelectSuiteAll: 'Выбрать все',
+    runManualRequiredError: 'Выберите хотя бы один тест для прогона',
+    addViewerInlineBtn: '+ Добавить наблюдателя',
+    viewerPendingBadge: 'ожидает активации',
+    placeholderDisplayName: 'Например: Иван Петров',
+    placeholderEmail: 'name@company.com',
+    placeholderPasswordMin8: 'Минимум 8 символов',
+    hintEmailFormat: 'Формат: name@company.com (с доменом)',
+    hintPasswordFormat: 'Минимум 8 символов (рекомендуются буквы и цифры)',
     errTrackerGateway: 'Ошибка при обращении к трекеру',
     retestFromTracker: 'Взять на ре-тест из трекера',
     retestModalTitle: 'Импорт задач на ре-тест (YouTrack / Jira)',
@@ -411,8 +445,8 @@ export const DICT = {
     createAdmin: 'Create Admin',
     newProject: 'New Project',
     projectKey: 'Project Code (test prefix)',
-    projectKeyPlaceholder: 'e.g. WEB, IOS, API',
-    projectKeyHint: '2–12 Latin letters/digits. Used to number tests: WEB-1, WEB-2…',
+    projectKeyPlaceholder: 'e.g. WEB, SHOP_API or TEST-PRJ',
+    projectKeyHint: '2–16 chars: Latin A–Z, digits 0–9, "-" or "_", no spaces (starts with a letter). Examples: WEB, SHOP_API, TEST-PRJ → WEB-1, WEB-2…',
     projectName: 'Project Name',
     projectNamePlaceholder: 'e.g. Storefront Web App',
     projectDesc: 'Description (optional)',
@@ -726,6 +760,40 @@ export const DICT = {
     importField_step_section: 'Checklist section',
     importField_step_action: 'Step / Item',
     importField_step_expected: 'Expected result',
+    bugCustomFieldsTitle: 'Required / custom tracker fields',
+    bugAddCustomField: '+ Add tracker field',
+    bugCustomFieldName: 'Field (e.g. System)',
+    bugCustomFieldValue: 'Value (e.g. Web)',
+    bugMissingFieldHint: 'Fill in the added field below and submit again',
+    importDropzonePrimary: 'Choose file to import',
+    importDropzoneSub: 'Click or drag and drop a file here',
+    importPresetTitle: 'What are you importing?',
+    importPresetCases: 'Test Cases',
+    importPresetCasesDesc: 'Minimal columns: Title, Suite, Steps, Expected result, Priority',
+    importPresetChecklist: 'Checklist',
+    importPresetChecklistDesc: 'Minimal columns: Check item, Section / Block, Hint',
+    importShowAdvancedCols: 'Show additional fields',
+    importHideAdvancedCols: 'Hide additional fields',
+    importSelectAllExtra: 'Select all',
+    importClearAllExtra: 'Clear all',
+    sidebarFiltersHeader: 'Overview',
+    sidebarFoldersHeader: 'Folders (Suites)',
+    newFolderBtn: '+ Suite',
+    noFoldersHint: 'Create a suite folder to organize tests by module',
+    runScopeModeAll: 'All active',
+    runScopeModeSuites: 'By suites',
+    runScopeModeManual: 'Select items manually',
+    runManualSearchPlaceholder: 'Search test by code or title...',
+    runManualSelectedCount: 'Selected items',
+    runManualSelectSuiteAll: 'Select all',
+    runManualRequiredError: 'Select at least one test item for the run',
+    addViewerInlineBtn: '+ Add Viewer',
+    viewerPendingBadge: 'pending activation',
+    placeholderDisplayName: 'e.g. Alex Johnson',
+    placeholderEmail: 'name@company.com',
+    placeholderPasswordMin8: 'At least 8 characters',
+    hintEmailFormat: 'Format: name@company.com (with domain)',
+    hintPasswordFormat: 'At least 8 characters (letters and digits recommended)',
     errTrackerGateway: 'Tracker communication error',
     retestFromTracker: 'Re-test from Tracker',
     retestModalTitle: 'Import Issues for Re-test (YouTrack / Jira)',
@@ -883,7 +951,19 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         return `${t('errTrackerGateway')}: ${err.message}`;
       }
       if (err.status === 400 && err.message.startsWith('Validation error')) {
-        return `${t('errValidationPrefix')}: ${err.message.replace(/^Validation error\s*/, '')}`;
+        const raw = err.message.replace(/^Validation error\s*/, '');
+        const localized =
+          lang === 'ru'
+            ? raw
+                .replace(/\bemail:/g, 'Email:')
+                .replace(/\bpassword:/g, 'Пароль:')
+                .replace(/\bnewPassword:/g, 'Новый пароль:')
+                .replace(/\bdisplayName:/g, 'Имя:')
+                .replace(/Enter a valid email address \(e\.g\. user@company\.com\)/g, 'Введите корректный email (например, user@company.com)')
+                .replace(/Password must be at least 8 characters/g, 'Пароль должен содержать минимум 8 символов')
+                .replace(/Display name is required/g, 'Укажите имя')
+            : raw;
+        return `${t('errValidationPrefix')}: ${localized}`;
       }
       return err.message;
     }

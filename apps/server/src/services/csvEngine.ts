@@ -205,6 +205,7 @@ const HEADER_ALIASES: Record<string, CsvFieldName> = {
   module: 'suite_path',
   feature: 'suite_path',
   category: 'suite_path',
+  component: 'suite_path',
   title: 'title',
   name: 'title',
   summary: 'title',

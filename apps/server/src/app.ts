@@ -92,6 +92,7 @@ export async function buildApp({
     if (error instanceof ServiceHttpError) {
       return reply.code(error.statusCode).send({
         error: error.message,
+        ...(error.details ? { details: error.details } : {}),
       });
     }
     throw error;

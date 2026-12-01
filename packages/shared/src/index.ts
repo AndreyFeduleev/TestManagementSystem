@@ -94,32 +94,46 @@ export const AuthMeResponseSchema = z.object({
 });
 export type AuthMeResponse = z.infer<typeof AuthMeResponseSchema>;
 
+const EmailField = z
+  .string()
+  .trim()
+  .email('Enter a valid email address (e.g. user@company.com)');
+const NewPasswordField = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128);
+const DisplayNameField = z
+  .string()
+  .trim()
+  .min(1, 'Display name is required')
+  .max(100);
+
 export const SetupAdminInputSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(8).max(128),
-  displayName: z.string().trim().min(1).max(100),
+  email: EmailField,
+  password: NewPasswordField,
+  displayName: DisplayNameField,
 });
 export type SetupAdminInput = z.infer<typeof SetupAdminInputSchema>;
 
 export const LoginInputSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1).max(128),
+  email: EmailField,
+  password: z.string().min(1, 'Password is required').max(128),
 });
 export type LoginInput = z.infer<typeof LoginInputSchema>;
 
 export const CreateUserInputSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(8).max(128),
-  displayName: z.string().trim().min(1).max(100),
+  email: EmailField,
+  password: NewPasswordField,
+  displayName: DisplayNameField,
   role: UserRoleSchema,
 });
 export type CreateUserInput = z.infer<typeof CreateUserInputSchema>;
 
 export const UpdateUserInputSchema = z.object({
-  displayName: z.string().trim().min(1).max(100).optional(),
+  displayName: DisplayNameField.optional(),
   role: UserRoleSchema.optional(),
   isActive: z.boolean().optional(),
-  password: z.string().min(8).max(128).optional(),
+  password: NewPasswordField.optional(),
 });
 export type UpdateUserInput = z.infer<typeof UpdateUserInputSchema>;
 
@@ -127,32 +141,32 @@ export const AuthTokenPurposeSchema = z.enum(['invite', 'password_reset']);
 export type AuthTokenPurpose = z.infer<typeof AuthTokenPurposeSchema>;
 
 export const InviteUserInputSchema = z.object({
-  email: z.string().trim().email(),
-  displayName: z.string().trim().min(1).max(100),
+  email: EmailField,
+  displayName: DisplayNameField,
   role: UserRoleSchema,
 });
 export type InviteUserInput = z.infer<typeof InviteUserInputSchema>;
 
 export const ActivateAccountInputSchema = z.object({
   token: z.string().trim().min(16).max(256),
-  password: z.string().min(8).max(128),
+  password: NewPasswordField,
 });
 export type ActivateAccountInput = z.infer<typeof ActivateAccountInputSchema>;
 
 export const ForgotPasswordInputSchema = z.object({
-  email: z.string().trim().email(),
+  email: EmailField,
 });
 export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInputSchema>;
 
 export const ResetPasswordInputSchema = z.object({
   token: z.string().trim().min(16).max(256),
-  password: z.string().min(8).max(128),
+  password: NewPasswordField,
 });
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInputSchema>;
 
 export const ChangePasswordInputSchema = z.object({
-  currentPassword: z.string().min(1).max(128),
-  newPassword: z.string().min(8).max(128),
+  currentPassword: z.string().min(1, 'Current password is required').max(128),
+  newPassword: NewPasswordField,
 });
 export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
 
@@ -508,12 +522,36 @@ export const UpdateIntegrationInputSchema = z.object({
 });
 export type UpdateIntegrationInput = z.infer<typeof UpdateIntegrationInputSchema>;
 
+export const TrackerCustomFieldTypeSchema = z.enum([
+  'enum',
+  'multi_enum',
+  'text',
+  'owned',
+  'state',
+]);
+export type TrackerCustomFieldType = z.infer<typeof TrackerCustomFieldTypeSchema>;
+
+export const TrackerCustomFieldInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  value: z.string().trim().min(1).max(500),
+  type: TrackerCustomFieldTypeSchema.default('enum'),
+});
+export type TrackerCustomFieldInput = z.infer<typeof TrackerCustomFieldInputSchema>;
+
+export interface RemoteTrackerFieldMeta {
+  name: string;
+  required: boolean;
+  type: TrackerCustomFieldType;
+  options: string[];
+}
+
 export const CreateRemoteBugInputSchema = z.object({
   integrationId: z.string().optional(),
   projectKey: z.string().trim().min(1).max(50).optional(),
   title: z.string().trim().min(1).max(250),
   description: z.string().max(15000).default(''),
   issueType: z.string().trim().min(1).max(60).default('Bug'),
+  customFields: z.array(TrackerCustomFieldInputSchema).max(20).optional(),
 });
 export type CreateRemoteBugInput = z.infer<typeof CreateRemoteBugInputSchema>;
 
@@ -560,6 +598,7 @@ export interface CreateIssueInput {
   title: string;
   description: string;
   priority?: Priority;
+  customFields?: TrackerCustomFieldInput[];
 }
 
 export interface IssueTrackerAdapter {
@@ -567,6 +606,10 @@ export interface IssueTrackerAdapter {
   testConnection(config: TrackerConfig): Promise<{ ok: boolean; message?: string }>;
   getIssue(config: TrackerConfig, key: string): Promise<ExternalIssueSummary>;
   createIssue(config: TrackerConfig, draft: CreateIssueInput): Promise<ExternalIssueSummary>;
+  getRequiredFields?(
+    config: TrackerConfig,
+    projectKey?: string,
+  ): Promise<RemoteTrackerFieldMeta[]>;
   searchIssues?(
     config: TrackerConfig,
     query: string,

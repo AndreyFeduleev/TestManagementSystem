@@ -49,6 +49,14 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
   const [membersSaving, setMembersSaving] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
 
+  const [addViewerOpen, setAddViewerOpen] = useState(false);
+  const [addViewerMode, setAddViewerMode] = useState<'invite' | 'manual'>('invite');
+  const [newViewerEmail, setNewViewerEmail] = useState('');
+  const [newViewerName, setNewViewerName] = useState('');
+  const [newViewerPassword, setNewViewerPassword] = useState('');
+  const [newViewerCreating, setNewViewerCreating] = useState(false);
+  const [newViewerInviteUrl, setNewViewerInviteUrl] = useState<string | null>(null);
+
   const load = async () => {
     setLoading(true);
     setLoadError(null);
@@ -174,6 +182,11 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     setMembersTarget(p);
     setMembersLoading(true);
     setMembersError(null);
+    setAddViewerOpen(false);
+    setNewViewerInviteUrl(null);
+    setNewViewerEmail('');
+    setNewViewerName('');
+    setNewViewerPassword('');
     try {
       const res = await api.getProjectMembers(p.id);
       setViewersList(res.viewers);
@@ -182,6 +195,46 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
       setMembersError(formatError(err));
     } finally {
       setMembersLoading(false);
+    }
+  };
+
+  const handleCreateViewerInline = async () => {
+    if (!membersTarget) return;
+    setNewViewerCreating(true);
+    setMembersError(null);
+    setNewViewerInviteUrl(null);
+    try {
+      let createdUserId: string;
+      if (addViewerMode === 'invite') {
+        const res = await api.inviteUser({
+          email: newViewerEmail.trim(),
+          displayName: newViewerName.trim(),
+          role: 'viewer',
+        });
+        createdUserId = res.user.id;
+        setNewViewerInviteUrl(res.inviteUrl);
+      } else {
+        const res = await api.createUser({
+          email: newViewerEmail.trim(),
+          displayName: newViewerName.trim(),
+          password: newViewerPassword,
+          role: 'viewer',
+        });
+        createdUserId = res.user.id;
+      }
+      const updated = await api.getProjectMembers(membersTarget.id);
+      setViewersList(updated.viewers);
+      setSelectedViewerIds((prev) => Array.from(new Set([...prev, createdUserId])));
+      setNewViewerEmail('');
+      setNewViewerName('');
+      setNewViewerPassword('');
+      if (addViewerMode === 'manual') {
+        setAddViewerOpen(false);
+      }
+    } catch (err) {
+      setMembersError(formatError(err));
+    } finally {
+      setNewViewerCreating(false);
     }
   };
 
@@ -551,9 +604,10 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 <input
                   type="text"
                   required
+                  placeholder={t('projectKeyPlaceholder')}
                   value={cloneKey}
                   onChange={(e) => setCloneKey(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase placeholder:normal-case"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
               </div>
@@ -617,7 +671,108 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               </button>
             </div>
             <form onSubmit={handleMembersSave} className="p-5 space-y-3">
-              <p className="text-xs text-slate-600">{t('projectAccessHint')}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-600 flex-1">{t('projectAccessHint')}</p>
+                {can(user.role, 'users.manage') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddViewerOpen((v) => !v);
+                      setMembersError(null);
+                    }}
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800 shrink-0 cursor-pointer"
+                  >
+                    {t('addViewerInlineBtn')}
+                  </button>
+                )}
+              </div>
+
+              {addViewerOpen && (
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                  <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setAddViewerMode('invite')}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        addViewerMode === 'invite'
+                          ? 'bg-indigo-600 text-white font-medium'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {t('inviteModeTab')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAddViewerMode('manual')}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        addViewerMode === 'manual'
+                          ? 'bg-indigo-600 text-white font-medium'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      {t('manualModeTab')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="email"
+                      value={newViewerEmail}
+                      onChange={(e) => setNewViewerEmail(e.target.value)}
+                      placeholder={t('placeholderEmail')}
+                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={newViewerName}
+                      onChange={(e) => setNewViewerName(e.target.value)}
+                      placeholder={t('placeholderDisplayName')}
+                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    />
+                  </div>
+                  {addViewerMode === 'manual' && (
+                    <input
+                      type="password"
+                      value={newViewerPassword}
+                      onChange={(e) => setNewViewerPassword(e.target.value)}
+                      placeholder={t('placeholderPasswordMin8')}
+                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                    />
+                  )}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={
+                        newViewerCreating ||
+                        !newViewerEmail.trim() ||
+                        !newViewerName.trim() ||
+                        (addViewerMode === 'manual' && newViewerPassword.length < 8)
+                      }
+                      onClick={() => void handleCreateViewerInline()}
+                      className="px-3 py-1.5 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {newViewerCreating
+                        ? '...'
+                        : addViewerMode === 'invite'
+                          ? t('sendInviteBtn')
+                          : t('addUser')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {newViewerInviteUrl && (
+                <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 space-y-1 text-xs">
+                  <div className="font-semibold text-indigo-900">{t('inviteLinkCreated')}</div>
+                  <input
+                    type="text"
+                    readOnly
+                    value={newViewerInviteUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="w-full px-2 py-1 rounded border border-indigo-200 bg-white font-mono text-[11px]"
+                  />
+                </div>
+              )}
+
               {membersError && (
                 <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                   {membersError}
@@ -648,7 +803,14 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                           }
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-slate-900 truncate">{v.displayName}</div>
+                          <div className="font-medium text-slate-900 truncate flex items-center gap-1.5">
+                            <span>{v.displayName}</span>
+                            {v.isActive === false && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
+                                {t('viewerPendingBadge')}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-slate-500 truncate">{v.email}</div>
                         </div>
                       </label>

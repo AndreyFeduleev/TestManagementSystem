@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
-import { api, fileToBase64 } from '../api';
+import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
 import {
@@ -8,10 +8,13 @@ import {
   type IssueProvider,
   type ProjectIntegration,
   type PublicUser,
+  type RemoteTrackerFieldMeta,
   type RunItem,
   type RunItemStatus,
   type SubItemResult,
   type TestRun,
+  type TrackerCustomFieldInput,
+  type TrackerCustomFieldType,
 } from '../types';
 
 interface RunnerPageProps {
@@ -48,6 +51,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [bugIntegrationId, setBugIntegrationId] = useState('');
   const [bugTitle, setBugTitle] = useState('');
   const [bugDesc, setBugDesc] = useState('');
+  const [bugFieldsMeta, setBugFieldsMeta] = useState<RemoteTrackerFieldMeta[]>([]);
+  const [bugCustomFields, setBugCustomFields] = useState<TrackerCustomFieldInput[]>([]);
   const [bugSubmitting, setBugSubmitting] = useState(false);
   const [bugError, setBugError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -313,9 +318,34 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     }
   };
 
+  const loadBugFields = async (intId: string) => {
+    if (!intId) {
+      setBugFieldsMeta([]);
+      setBugCustomFields([]);
+      return;
+    }
+    try {
+      const res = await api.getIntegrationFields(intId);
+      setBugFieldsMeta(res.fields);
+      setBugCustomFields(
+        res.fields
+          .filter((f) => f.required)
+          .map((f) => ({
+            name: f.name,
+            value: f.options[0] ?? '',
+            type: f.type,
+          })),
+      );
+    } catch {
+      setBugFieldsMeta([]);
+      setBugCustomFields([]);
+    }
+  };
+
   const openBugModal = (runItem: RunItem) => {
     const firstInt = integrations[0];
-    setBugIntegrationId(firstInt?.id ?? '');
+    const intId = firstInt?.id ?? '';
+    setBugIntegrationId(intId);
     setBugTitle(`[${runItem.snapshot.code}] ${runItem.snapshot.title}`);
 
     const lines: string[] = [];
@@ -342,6 +372,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     setBugDesc(lines.join('\n'));
     setBugError(null);
     setBugModalOpen(true);
+    void loadBugFields(firstInt?.id ?? '');
   };
 
   const handleCreateBugSubmit = async (e: React.FormEvent, runItem: RunItem) => {
@@ -349,15 +380,33 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     setBugSubmitting(true);
     setBugError(null);
     try {
+      const validCustomFields = bugCustomFields
+        .filter((f) => f.name.trim() && f.value.trim())
+        .map((f) => ({
+          name: f.name.trim(),
+          value: f.value.trim(),
+          type: f.type,
+        }));
       await api.createRemoteBug(runItem.id, {
         integrationId: bugIntegrationId || undefined,
         title: bugTitle.trim(),
         description: bugDesc,
+        ...(validCustomFields.length > 0 ? { customFields: validCustomFields } : {}),
       });
       setBugModalOpen(false);
       await load();
     } catch (err) {
-      setBugError(err instanceof Error ? err.message : 'Failed to create bug');
+      if (err instanceof ApiError && typeof err.rawDetails?.missingField === 'string') {
+        const missing = err.rawDetails.missingField;
+        setBugCustomFields((prev) =>
+          prev.some((f) => f.name.toLowerCase() === missing.toLowerCase())
+            ? prev
+            : [...prev, { name: missing, value: '', type: 'enum' }],
+        );
+        setBugError(`${formatError(err)} — ${t('bugMissingFieldHint')}`);
+      } else {
+        setBugError(formatError(err));
+      }
     } finally {
       setBugSubmitting(false);
     }
@@ -1036,7 +1085,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
       {bugModalOpen && selectedItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900">{t('createBugTitle')}</h3>
               <button
@@ -1048,13 +1097,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               </button>
             </div>
             {bugError && (
-              <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{bugError}</div>
+              <div className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {bugError}
+              </div>
             )}
             <form onSubmit={(e) => handleCreateBugSubmit(e, selectedItem)} className="space-y-3">
               {integrations.length > 1 && (
                 <select
                   value={bugIntegrationId}
-                  onChange={(e) => setBugIntegrationId(e.target.value)}
+                  onChange={(e) => {
+                    setBugIntegrationId(e.target.value);
+                    void loadBugFields(e.target.value);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
                 >
                   {integrations.map((intItem) => (
@@ -1081,12 +1135,117 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   {t('bugDescLabel')}
                 </label>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={bugDesc}
                   onChange={(e) => setBugDesc(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
                 />
               </div>
+
+              <div className="space-y-2 pt-1 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-700">
+                    {t('bugCustomFieldsTitle')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBugCustomFields((prev) => [
+                        ...prev,
+                        { name: '', value: '', type: 'enum' },
+                      ])
+                    }
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  >
+                    {t('bugAddCustomField')}
+                  </button>
+                </div>
+                {bugCustomFields.map((cf, idx) => {
+                  const meta = bugFieldsMeta.find(
+                    (m) => m.name.toLowerCase() === cf.name.toLowerCase(),
+                  );
+                  return (
+                    <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                      <input
+                        type="text"
+                        value={cf.name}
+                        placeholder={t('bugCustomFieldName')}
+                        onChange={(e) =>
+                          setBugCustomFields((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, name: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="col-span-4 px-2 py-1.5 rounded border border-slate-300 text-xs"
+                      />
+                      {meta && meta.options.length > 0 ? (
+                        <select
+                          value={cf.value}
+                          onChange={(e) =>
+                            setBugCustomFields((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, value: e.target.value } : row,
+                              ),
+                            )
+                          }
+                          className="col-span-5 px-2 py-1.5 rounded border border-slate-300 bg-white text-xs"
+                        >
+                          <option value="">—</option>
+                          {meta.options.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={cf.value}
+                          placeholder={t('bugCustomFieldValue')}
+                          onChange={(e) =>
+                            setBugCustomFields((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, value: e.target.value } : row,
+                              ),
+                            )
+                          }
+                          className="col-span-5 px-2 py-1.5 rounded border border-slate-300 text-xs"
+                        />
+                      )}
+                      <select
+                        value={cf.type}
+                        onChange={(e) =>
+                          setBugCustomFields((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, type: e.target.value as TrackerCustomFieldType }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="col-span-2 px-1.5 py-1.5 rounded border border-slate-300 bg-white text-[11px]"
+                      >
+                        <option value="enum">Enum</option>
+                        <option value="state">State</option>
+                        <option value="owned">Owned</option>
+                        <option value="text">Text</option>
+                        <option value="multi_enum">Multi</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBugCustomFields((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="col-span-1 p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"

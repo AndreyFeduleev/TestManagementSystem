@@ -6,7 +6,10 @@ import {
   Download,
   Edit2,
   Folder,
+  FolderOpen,
   FolderPlus,
+  Inbox,
+  Layers,
   Menu,
   Play,
   Plus,
@@ -253,7 +256,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                 ? 'bg-indigo-50 text-indigo-700 font-medium'
                 : 'text-slate-700 hover:bg-slate-100'
             }`}
-            style={{ paddingLeft: `${8 + depth * 14}px` }}
+            style={{ paddingLeft: `${8 + depth * 12}px` }}
             onClick={() => {
               setTrashMode(false);
               setSelectedSuite(s.id);
@@ -279,21 +282,25 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               ) : (
                 <span className="w-4" />
               )}
-              <Folder className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+              {isSelected || isExpanded ? (
+                <FolderOpen className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+              ) : (
+                <Folder className="w-3.5 h-3.5 shrink-0 text-amber-500/80" />
+              )}
               <span className="truncate">{s.title}</span>
               <span className="text-[11px] text-slate-400">({s.itemCount})</span>
             </div>
 
             {canWrite && (
               <div
-                className={`${isSelected ? 'flex' : 'flex lg:hidden lg:group-hover:flex'} items-center gap-0.5 shrink-0`}
+                className={`${isSelected ? 'flex' : 'flex lg:opacity-60 lg:group-hover:opacity-100'} items-center gap-0.5 shrink-0 transition-opacity`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   title={t('newSuite')}
                   onClick={() => openCreateSuitePrompt(s.id)}
-                  className="p-1 text-slate-400 hover:text-indigo-600"
+                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
                 >
                   <FolderPlus className="w-3.5 h-3.5" />
                 </button>
@@ -301,7 +308,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                   type="button"
                   title={t('copySuite')}
                   onClick={() => handleCopySuite(s.id)}
-                  className="p-1 text-slate-400 hover:text-indigo-600"
+                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -309,7 +316,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                   type="button"
                   title={t('renameSuite')}
                   onClick={() => openRenameSuitePrompt(s)}
-                  className="p-1 text-slate-400 hover:text-indigo-600"
+                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                 </button>
@@ -323,14 +330,18 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                       run: () => handleDeleteSuite(s.id),
                     })
                   }
-                  className="p-1 text-slate-400 hover:text-rose-600"
+                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
           </div>
-          {hasChildren && isExpanded && renderSuiteTree(s.id, depth + 1)}
+          {hasChildren && isExpanded && (
+            <div className="ml-3 pl-1 border-l border-slate-200">
+              {renderSuiteTree(s.id, depth + 1)}
+            </div>
+          )}
         </div>
       );
     });
@@ -338,23 +349,10 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
 
   const sidebarContent = (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          {t('suites')}
-        </span>
-        {canWrite && (
-          <button
-            type="button"
-            onClick={() => openCreateSuitePrompt(null)}
-            className="p-1 rounded text-indigo-600 hover:bg-indigo-50 cursor-pointer"
-            title={t('newSuite')}
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
-      <div className="space-y-0.5">
+      <div className="space-y-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-1">
+          {t('sidebarFiltersHeader')}
+        </div>
         <button
           type="button"
           onClick={() => {
@@ -362,13 +360,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             setSelectedSuite('all');
             setMobileDrawerOpen(false);
           }}
-          className={`w-full text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
+          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
             !trashMode && selectedSuite === 'all'
               ? 'bg-indigo-50 text-indigo-700 font-medium'
               : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
-          {t('allItems')}
+          <Layers className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('allItems')}</span>
         </button>
         <button
           type="button"
@@ -377,15 +376,38 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             setSelectedSuite('root');
             setMobileDrawerOpen(false);
           }}
-          className={`w-full text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
+          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
             !trashMode && selectedSuite === 'root'
               ? 'bg-indigo-50 text-indigo-700 font-medium'
               : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
-          {t('rootItems')}
+          <Inbox className="w-3.5 h-3.5 shrink-0" />
+          <span>{t('rootItems')}</span>
         </button>
-        {renderSuiteTree(null, 0)}
+      </div>
+
+      <div className="pt-3 border-t border-slate-200 space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            {t('sidebarFoldersHeader')}
+          </span>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => openCreateSuitePrompt(null)}
+              className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-medium cursor-pointer"
+              title={t('newSuite')}
+            >
+              {t('newFolderBtn')}
+            </button>
+          )}
+        </div>
+        {suites.length === 0 ? (
+          <p className="text-xs text-slate-400 px-1.5 py-1">{t('noFoldersHint')}</p>
+        ) : (
+          <div className="space-y-0.5">{renderSuiteTree(null, 0)}</div>
+        )}
       </div>
 
       <div className="pt-3 border-t border-slate-200">
