@@ -79,14 +79,18 @@ pnpm dev:web      # Vite UI на порту 5173 с прокси /api -> 3000
 
 ## 4. Сценарий 2: Сервер компании (Docker Compose)
 
+> **Важно:** выполняйте команды `docker compose` **из корневого каталога репозитория** (`cd Testfed`), где находится `docker-compose.yml`. Для остановки стека используйте `docker compose down` (данные в томе сохранятся).
+
 ### Вариант А — Профиль SQLite (малая команда, до 25 человек)
 ```bash
+cd Testfed
 docker compose up -d --build
 ```
 Сервис поднимется на порту `3000` в режиме `AUTH_MODE=multi-user`, с ограничением памяти `512m` и постоянным томом `testfed_data` для БД.
 
 ### Вариант Б — Профиль PostgreSQL (компания, высокая нагрузка)
 ```bash
+cd Testfed
 docker compose --profile postgres up -d --build
 ```
 При желании переопределите реквизиты БД через переменные окружения или `.env`:
@@ -127,7 +131,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 1. **Обязательно `AUTH_MODE=multi-user`:** при `NODE_ENV=production` и публичном `HOST=0.0.0.0` сервер автоматически откажется запускаться в режиме `single-user`, чтобы не оставить базу открытой без пароля.
 2. **HTTPS и `COOKIE_SECURE=true` + `TRUST_PROXY=true`:** при `COOKIE_SECURE=true` сервер включает HSTS (`max-age=31536000`) и флаг `Secure` для cookie-сессий, а `TRUST_PROXY=true` позволяет точно логировать реальный IP клиента в `audit_events`.
 3. **Защита от перебора паролей и DDoS:** по умолчанию включены `LOGIN_MAX_ATTEMPTS=5` (блокировка на `LOGIN_LOCKOUT_MINUTES=15` минут по паре `логин + IP`, код `429` и заголовок `Retry-After`) и `RATE_LIMIT_MAX=300` запросов/мин на IP. Неудачные попытки входа (`auth.login_failed`, `auth.login_ldap_failed`) пишутся в аудит с IP и `User-Agent`.
-4. **Ограничение SSRF для трекеров:** задайте `INTEGRATION_ALLOWED_HOSTS=youtrack.company.com,jira.company.com`, чтобы запретить запросы к другим хостам из настроек интеграции.
+4. **Ограничение SSRF для трекеров:** задайте `INTEGRATION_ALLOWED_HOSTS=youtrack.company.com,jira.company.com`, чтобы запретить запросы к другим хостам из настроек интеграции. Для YouTrack используйте постоянный токен (`perm:...`) с правами на чтение проектов/полей и создание задач; обязательные кастомные поля проекта (`System` и др.) Testfed подгружает автоматически при создании бага.
 5. **Сетевой доступ (VPN / Firewall):** ограничьте доступ к портам `80/443` корпоративным VPN или подсетью офиса, а порт БД (`5432`) никогда не публикуйте в сеть.
 
 ---
