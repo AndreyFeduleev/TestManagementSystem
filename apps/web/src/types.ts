@@ -278,3 +278,11 @@ export interface AuthProvidersResponse {
   oidc: { enabled: boolean; label: string };
   ldap: { enabled: boolean; label: string };
 }
+
+export interface RemoteIssueSummary {
+  key: string;
+  url: string;
+  title: string;
+  status: string;
+  description?: string | null;
+}

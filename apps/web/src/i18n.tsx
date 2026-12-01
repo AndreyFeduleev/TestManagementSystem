@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
+import { ApiError } from './api';
 import type { AutomationStatus, Priority, TestItemStatus, UserRole } from './types';
 
 export type Lang = 'ru' | 'en';
@@ -263,6 +264,33 @@ export const DICT = {
     preconditionsPlaceholder: 'Что должно быть готово до начала теста (например: пользователь авторизован)',
     actualResultPlaceholder: 'Что произошло на самом деле (особенно важно при провале теста)',
     commentPlaceholder: 'Заметка тестировщика, ссылка на лог или окружение',
+    retry: 'Повторить',
+    errNetworkOffline:
+      'Нет связи с сервером Testfed. Убедитесь, что сервер запущен (pnpm start) и доступен.',
+    errProjectKeyFormat:
+      'Код проекта должен состоять из одного слова латиницей без пробелов (2–16 символов: буквы A–Z, цифры, "_" или "-"). Например: SHIEKH_WEB или WEB.',
+    errValidationPrefix: 'Проверьте правильность заполнения полей',
+    errUnauthorized: 'Требуется авторизация. Пожалуйста, войдите в систему.',
+    errForbidden: 'Недостаточно прав для выполнения этого действия.',
+    errNotFound: 'Запрошенный объект не найден.',
+    errConflict: 'Запись с такими данными уже существует.',
+    errTooLarge: 'Размер передаваемых данных превышает допустимый лимит.',
+    errTrackerGateway: 'Ошибка при обращении к трекеру',
+    retestFromTracker: 'Взять на ре-тест из трекера',
+    retestModalTitle: 'Импорт задач на ре-тест (YouTrack / Jira)',
+    retestSearchQuery: 'Запрос поиска (YouTrack query или Jira JQL)',
+    retestSearchBtn: 'Найти задачи',
+    retestSelectedCount: 'Выбрано задач',
+    retestCreateRunBtn: 'Создать прогон ре-теста',
+    retestNoResults: 'По этому запросу задачи не найдены.',
+    retestNoIntegrationsHint:
+      'Чтобы брать баги на ре-тест, подключите YouTrack или Jira в Настройках.',
+    pushStatusBtn: 'Статус в трекере',
+    pushStatusTitle: 'Обновить статус в трекере',
+    pushStatusTarget: 'Новый статус (например: Verified, Fixed, Closed)',
+    pushStatusIncludeNotes: 'Добавить фактический результат и комментарий в тикет',
+    pushStatusSubmit: 'Обновить в трекере',
+    pushStatusSuccess: 'Статус обновлён в трекере',
   },
   en: {
     brand: 'Testfed',
@@ -516,6 +544,33 @@ export const DICT = {
     preconditionsPlaceholder: 'What must be ready before the test starts (e.g. user is logged in)',
     actualResultPlaceholder: 'What actually happened (especially important when a test fails)',
     commentPlaceholder: 'Tester note, log link, or environment details',
+    retry: 'Retry',
+    errNetworkOffline:
+      'Cannot reach Testfed server. Make sure the server is running (pnpm start) and accessible.',
+    errProjectKeyFormat:
+      'Project code must be a single Latin word without spaces (2–16 chars: A–Z, digits, "_" or "-"). Example: SHIEKH_WEB or WEB.',
+    errValidationPrefix: 'Please check the form fields',
+    errUnauthorized: 'Authentication required. Please sign in.',
+    errForbidden: 'You do not have permission for this action.',
+    errNotFound: 'Requested resource was not found.',
+    errConflict: 'A record with these values already exists.',
+    errTooLarge: 'Uploaded payload exceeds the maximum allowed size.',
+    errTrackerGateway: 'Tracker communication error',
+    retestFromTracker: 'Re-test from Tracker',
+    retestModalTitle: 'Import Issues for Re-test (YouTrack / Jira)',
+    retestSearchQuery: 'Search query (YouTrack query or Jira JQL)',
+    retestSearchBtn: 'Search Issues',
+    retestSelectedCount: 'Selected issues',
+    retestCreateRunBtn: 'Create Re-test Run',
+    retestNoResults: 'No issues matched this query.',
+    retestNoIntegrationsHint:
+      'Connect YouTrack or Jira in Settings to import bugs for re-test.',
+    pushStatusBtn: 'Tracker Status',
+    pushStatusTitle: 'Update Status in Tracker',
+    pushStatusTarget: 'Target status (e.g. Verified, Fixed, Closed)',
+    pushStatusIncludeNotes: 'Post actual result and comment to the ticket',
+    pushStatusSubmit: 'Update in Tracker',
+    pushStatusSuccess: 'Status updated in tracker',
   },
 } as const;
 
@@ -599,6 +654,7 @@ interface I18nContextValue {
   tItemStatus: (s: TestItemStatus) => string;
   tAutomation: (a: AutomationStatus) => string;
   tRole: (r: UserRole) => string;
+  formatError: (err: unknown) => string;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -619,6 +675,37 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const t = (key: TranslationKey): string => DICT[lang][key];
 
+  const formatError = (err: unknown): string => {
+    if (err instanceof ApiError) {
+      if (err.status === 0 || err.message === 'NETWORK_ERROR') {
+        return t('errNetworkOffline');
+      }
+      if (err.fieldErrors?.key?.length) {
+        return t('errProjectKeyFormat');
+      }
+      if (err.status === 401) {
+        return `${t('errUnauthorized')} (${err.message})`;
+      }
+      if (err.status === 403) {
+        return `${t('errForbidden')} (${err.message})`;
+      }
+      if (err.status === 413) {
+        return t('errTooLarge');
+      }
+      if (err.status === 502) {
+        return `${t('errTrackerGateway')}: ${err.message}`;
+      }
+      if (err.status === 400 && err.message.startsWith('Validation error')) {
+        return `${t('errValidationPrefix')}: ${err.message.replace(/^Validation error\s*/, '')}`;
+      }
+      return err.message;
+    }
+    if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
+      return t('errNetworkOffline');
+    }
+    return err instanceof Error ? err.message : 'Unexpected error';
+  };
+
   return (
     <I18nContext.Provider
       value={{
@@ -629,6 +716,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         tItemStatus: (s) => formatItemStatus(lang, s),
         tAutomation: (a) => formatAutomation(lang, a),
         tRole: (r) => formatRole(lang, r),
+        formatError,
       }}
     >
       {children}

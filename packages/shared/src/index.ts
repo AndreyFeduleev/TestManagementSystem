@@ -134,10 +134,13 @@ export const CreateProjectInputSchema = z.object({
   key: z
     .string()
     .trim()
-    .min(2)
-    .max(16)
-    .regex(/^[A-Za-z][A-Za-z0-9_-]*$/),
-  name: z.string().trim().min(1).max(120),
+    .min(2, 'Project code must be 2–16 characters (no spaces)')
+    .max(16, 'Project code must be at most 16 characters')
+    .regex(
+      /^[A-Za-z][A-Za-z0-9_-]*$/,
+      'Must start with a Latin letter and contain only Latin letters, digits, "-" or "_" (no spaces)',
+    ),
+  name: z.string().trim().min(1, 'Project name is required').max(120),
   description: z.string().max(2000).nullable().optional(),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
@@ -444,6 +447,27 @@ export const CreateRemoteBugInputSchema = z.object({
 });
 export type CreateRemoteBugInput = z.infer<typeof CreateRemoteBugInputSchema>;
 
+export const SearchRemoteIssuesInputSchema = z.object({
+  integrationId: z.string().min(1),
+  query: z.string().trim().max(500).default(''),
+  limit: z.coerce.number().int().min(1).max(50).default(25),
+});
+export type SearchRemoteIssuesInput = z.infer<typeof SearchRemoteIssuesInputSchema>;
+
+export const CreateRetestRunInputSchema = z.object({
+  title: z.string().trim().min(1, 'Run title is required').max(160),
+  environment: z.string().trim().max(120).nullable().optional(),
+  integrationId: z.string().min(1),
+  issueKeys: z.array(z.string().trim().min(1).max(100)).min(1).max(50),
+});
+export type CreateRetestRunInput = z.infer<typeof CreateRetestRunInputSchema>;
+
+export const UpdateRemoteIssueStatusInputSchema = z.object({
+  status: z.string().trim().min(1, 'Target status is required').max(80),
+  comment: z.string().trim().max(4000).optional(),
+});
+export type UpdateRemoteIssueStatusInput = z.infer<typeof UpdateRemoteIssueStatusInputSchema>;
+
 // Extensibility contracts for v0.2+ issue tracker integrations
 export interface TrackerConfig {
   provider: IssueProvider;
@@ -458,6 +482,7 @@ export interface ExternalIssueSummary {
   url: string;
   title: string;
   status: string;
+  description?: string | null;
 }
 
 export interface CreateIssueInput {
@@ -472,6 +497,17 @@ export interface IssueTrackerAdapter {
   testConnection(config: TrackerConfig): Promise<{ ok: boolean; message?: string }>;
   getIssue(config: TrackerConfig, key: string): Promise<ExternalIssueSummary>;
   createIssue(config: TrackerConfig, draft: CreateIssueInput): Promise<ExternalIssueSummary>;
+  searchIssues?(
+    config: TrackerConfig,
+    query: string,
+    limit?: number,
+  ): Promise<ExternalIssueSummary[]>;
+  updateIssueStatus?(
+    config: TrackerConfig,
+    key: string,
+    targetStatus: string,
+    comment?: string,
+  ): Promise<ExternalIssueSummary>;
 }
 
 // Extensibility contract for import/export formats (CSV in v0.1; JSON/MD/XLSX in v0.3)

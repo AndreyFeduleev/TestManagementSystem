@@ -1,9 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Play, Plus, Trash2 } from 'lucide-react';
+import { Bug, Play, Plus, Search, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
-import { can, type Project, type PublicUser, type Suite, type TestRun } from '../types';
+import {
+  can,
+  type Project,
+  type ProjectIntegration,
+  type PublicUser,
+  type RemoteIssueSummary,
+  type Suite,
+  type TestRun,
+} from '../types';
 
 interface RunsPageProps {
   projectId: string;
@@ -12,10 +20,11 @@ interface RunsPageProps {
 }
 
 export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
-  const { t } = useI18n();
+  const { t, formatError } = useI18n();
   const [project, setProject] = useState<Project | null>(null);
   const [runs, setRuns] = useState<TestRun[]>([]);
   const [suites, setSuites] = useState<Suite[]>([]);
+  const [integrations, setIntegrations] = useState<ProjectIntegration[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [showCreate, setShowCreate] = useState(false);
@@ -26,23 +35,40 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   const [confirmRun, setConfirmRun] = useState<TestRun | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [retestOpen, setRetestOpen] = useState(false);
+  const [retestIntId, setRetestIntId] = useState('');
+  const [retestQuery, setRetestQuery] = useState('');
+  const [retestSearching, setRetestSearching] = useState(false);
+  const [retestResults, setRetestResults] = useState<RemoteIssueSummary[] | null>(null);
+  const [retestSelectedKeys, setRetestSelectedKeys] = useState<string[]>([]);
+  const [retestTitle, setRetestTitle] = useState('');
+  const [retestEnv, setRetestEnv] = useState('');
+  const [retestCreating, setRetestCreating] = useState(false);
+  const [retestError, setRetestError] = useState<string | null>(null);
+
   const canWrite = can(user.role, 'runs.write');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, rRes, sRes] = await Promise.all([
+      const [pRes, rRes, sRes, iRes] = await Promise.all([
         api.getProject(projectId),
         api.listRuns(projectId),
         api.listSuites(projectId),
+        api.listIntegrations(projectId),
       ]);
       setProject(pRes.project);
       setRuns(rRes.runs);
       setSuites(sRes.suites);
+      const enabledInts = iRes.integrations.filter((i) => i.isEnabled);
+      setIntegrations(enabledInts);
+      if (enabledInts[0] && !retestIntId) {
+        setRetestIntId(enabledInts[0].id);
+      }
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, retestIntId]);
 
   useEffect(() => {
     void load();
@@ -61,7 +87,71 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
       });
       onNavigate(`/runs/${res.run.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(formatError(err));
+    }
+  };
+
+  const defaultQueryForIntegration = (intItem?: ProjectIntegration) => {
+    if (!intItem) return '';
+    const key = intItem.defaultProjectKey || '';
+    if (intItem.provider === 'youtrack') {
+      return key ? `project: {${key}} State: Fixed` : 'State: Fixed';
+    }
+    return key ? `project = "${key}" ORDER BY updated DESC` : 'ORDER BY updated DESC';
+  };
+
+  const openRetestModal = () => {
+    const first = integrations[0];
+    if (first) {
+      setRetestIntId(first.id);
+      setRetestQuery(defaultQueryForIntegration(first));
+    }
+    setRetestTitle(`Retest ${new Date().toLocaleDateString()}`);
+    setRetestEnv('');
+    setRetestResults(null);
+    setRetestSelectedKeys([]);
+    setRetestError(null);
+    setRetestOpen(true);
+  };
+
+  const handleRetestSearch = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!retestIntId) return;
+    setRetestSearching(true);
+    setRetestError(null);
+    try {
+      const res = await api.searchRemoteIssues(projectId, {
+        integrationId: retestIntId,
+        query: retestQuery,
+        limit: 25,
+      });
+      setRetestResults(res.issues);
+      setRetestSelectedKeys(res.issues.map((i) => i.key));
+    } catch (err) {
+      setRetestError(formatError(err));
+    } finally {
+      setRetestSearching(false);
+    }
+  };
+
+  const handleCreateRetestRun = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!retestIntId || retestSelectedKeys.length === 0) return;
+    setRetestCreating(true);
+    setRetestError(null);
+    try {
+      const res = await api.createRetestRun(projectId, {
+        title: retestTitle.trim(),
+        environment: retestEnv.trim() || null,
+        integrationId: retestIntId,
+        issueKeys: retestSelectedKeys,
+      });
+      setRetestOpen(false);
+      onNavigate(`/runs/${res.run.id}`);
+    } catch (err) {
+      setRetestError(formatError(err));
+    } finally {
+      setRetestCreating(false);
     }
   };
 
@@ -130,6 +220,16 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           >
             {t('testRuns')}
           </button>
+          {canWrite && integrations.length > 0 && (
+            <button
+              type="button"
+              onClick={openRetestModal}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer"
+            >
+              <Bug className="w-3.5 h-3.5" />
+              <span>{t('retestFromTracker')}</span>
+            </button>
+          )}
           {canWrite && !showCreate && (
             <button
               type="button"
@@ -229,6 +329,16 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
             {t('runsEmptyHint')}
           </p>
+          {canWrite && integrations.length > 0 && (
+            <button
+              type="button"
+              onClick={openRetestModal}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer"
+            >
+              <Bug className="w-3.5 h-3.5" />
+              <span>{t('retestFromTracker')}</span>
+            </button>
+          )}
           {canWrite && !showCreate && (
             <button
               type="button"
@@ -357,6 +467,169 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           if (confirmRun) void handleDelete(confirmRun.id);
         }}
       />
+
+      {retestOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">{t('retestModalTitle')}</h2>
+              <button
+                type="button"
+                onClick={() => setRetestOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {retestError && (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {retestError}
+                </div>
+              )}
+
+              <form onSubmit={handleRetestSearch} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {t('integrationProvider')}
+                    </label>
+                    <select
+                      value={retestIntId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setRetestIntId(nextId);
+                        const found = integrations.find((i) => i.id === nextId);
+                        setRetestQuery(defaultQueryForIntegration(found));
+                        setRetestResults(null);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                    >
+                      {integrations.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.name} ({i.provider})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {t('retestSearchQuery')}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={retestQuery}
+                        onChange={(e) => setRetestQuery(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
+                      />
+                      <button
+                        type="submit"
+                        disabled={retestSearching}
+                        className="px-3.5 py-2 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        <span>{retestSearching ? '...' : t('retestSearchBtn')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+
+              {retestResults !== null && (
+                <form onSubmit={handleCreateRetestRun} className="space-y-3 pt-2 border-t border-slate-200">
+                  {retestResults.length === 0 ? (
+                    <div className="text-xs text-slate-500 py-4 text-center">
+                      {t('retestNoResults')}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-xs font-medium text-slate-700">
+                        {t('retestSelectedCount')}: {retestSelectedKeys.length} / {retestResults.length}
+                      </div>
+                      <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                        {retestResults.map((issue) => {
+                          const checked = retestSelectedKeys.includes(issue.key);
+                          return (
+                            <label
+                              key={issue.key}
+                              className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setRetestSelectedKeys((prev) =>
+                                    checked
+                                      ? prev.filter((k) => k !== issue.key)
+                                      : [...prev, issue.key],
+                                  )
+                                }
+                              />
+                              <span className="font-mono font-semibold text-indigo-700 shrink-0">
+                                {issue.key}
+                              </span>
+                              <span className="text-slate-800 truncate flex-1">{issue.title}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                                {issue.status}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            {t('runTitle')} *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={retestTitle}
+                            onChange={(e) => setRetestTitle(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">
+                            {t('environment')}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={t('environmentPlaceholder')}
+                            value={retestEnv}
+                            onChange={(e) => setRetestEnv(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setRetestOpen(false)}
+                          className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          {t('cancel')}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={retestCreating || retestSelectedKeys.length === 0}
+                          className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                        >
+                          {retestCreating ? '...' : t('retestCreateRunBtn')}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

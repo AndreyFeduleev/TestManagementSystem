@@ -11,22 +11,27 @@ interface ProjectsPageProps {
 }
 
 export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
-  const { t } = useI18n();
+  const { t, formatError } = useI18n();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [key, setKey] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await api.listProjects();
       setProjects(res.projects);
+    } catch (err) {
+      setLoadError(formatError(err));
     } finally {
       setLoading(false);
     }
@@ -36,18 +41,33 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     void load();
   }, []);
 
+  const validateProjectKey = (raw: string): string | null => {
+    const trimmed = raw.trim();
+    if (trimmed.length < 2 || trimmed.length > 16 || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(trimmed)) {
+      return t('errProjectKeyFormat');
+    }
+    return null;
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const kErr = validateProjectKey(key);
+    setKeyError(kErr);
+    if (kErr) {
+      setError(kErr);
+      return;
+    }
     try {
-      await api.createProject({ key, name, description: description || null });
+      await api.createProject({ key: key.trim(), name, description: description || null });
       setKey('');
       setName('');
       setDescription('');
+      setKeyError(null);
       setShowCreate(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(formatError(err));
     }
   };
 
@@ -101,10 +121,22 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 required
                 placeholder={t('projectKeyPlaceholder')}
                 value={key}
-                onChange={(e) => setKey(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase placeholder:normal-case focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                onChange={(e) => {
+                  const next = e.target.value.toUpperCase();
+                  setKey(next);
+                  if (keyError) setKeyError(validateProjectKey(next));
+                }}
+                className={`w-full px-3 py-2 rounded-lg border text-sm uppercase placeholder:normal-case focus:outline-none focus:ring-2 ${
+                  keyError
+                    ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40'
+                    : 'border-slate-300 focus:ring-indigo-500'
+                }`}
               />
-              <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
+              {keyError ? (
+                <p className="text-[11px] text-rose-600 font-medium mt-1">{keyError}</p>
+              ) : (
+                <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -152,6 +184,17 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
 
       {loading ? (
         <div className="text-sm text-slate-500">{t('loading')}</div>
+      ) : loadError ? (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-800">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
+          >
+            {t('retry')}
+          </button>
+        </div>
       ) : projects.length === 0 ? (
         <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-2xl mx-auto space-y-4">
           <div className="space-y-1">

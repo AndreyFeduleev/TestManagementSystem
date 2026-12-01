@@ -3,7 +3,10 @@ import type { FastifyInstance } from 'fastify';
 import {
   CreateIntegrationInputSchema,
   CreateRemoteBugInputSchema,
+  CreateRetestRunInputSchema,
+  SearchRemoteIssuesInputSchema,
   UpdateIntegrationInputSchema,
+  UpdateRemoteIssueStatusInputSchema,
   type TrackerConfig,
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
@@ -16,6 +19,7 @@ import {
   encryptSecret,
   resolveMasterKey,
 } from '../services/cryptoService.js';
+import { getRunDetail, type RunItemSnapshot } from '../services/runsService.js';
 import { validateTrackerBaseUrl } from '../services/trackerSecurity.js';
 import { getTrackerAdapter } from '../services/trackers/registry.js';
 
@@ -396,6 +400,242 @@ export async function registerIntegrationRoutes(
           externalUrl: created.url,
           cachedTitle: created.title,
           cachedStatus: created.status,
+        },
+      });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/integrations/search-issues',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const input = SearchRemoteIssuesInputSchema.parse(request.body);
+
+      const integration = await dbHandle.db
+        .selectFrom('integrations')
+        .selectAll()
+        .where('id', '=', input.integrationId)
+        .where('project_id', '=', projectId)
+        .where('is_enabled', '=', 1)
+        .executeTakeFirst();
+
+      if (!integration) {
+        return reply.code(404).send({
+          error: 'Active integration not found for this project',
+        });
+      }
+
+      const adapter = getTrackerAdapter(integration.provider, fetchFn);
+      if (!adapter.searchIssues) {
+        return reply.code(400).send({
+          error: `Issue search is not supported for ${integration.provider}`,
+        });
+      }
+
+      const issues = await adapter.searchIssues(
+        buildTrackerConfig(integration, masterKey),
+        input.query,
+        input.limit,
+      );
+      return reply.send({ issues });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/runs/from-tracker',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const input = CreateRetestRunInputSchema.parse(request.body);
+
+      const integration = await dbHandle.db
+        .selectFrom('integrations')
+        .selectAll()
+        .where('id', '=', input.integrationId)
+        .where('project_id', '=', projectId)
+        .where('is_enabled', '=', 1)
+        .executeTakeFirst();
+
+      if (!integration) {
+        return reply.code(404).send({
+          error: 'Active integration not found for this project',
+        });
+      }
+
+      const adapter = getTrackerAdapter(integration.provider, fetchFn);
+      const trackerCfg = buildTrackerConfig(integration, masterKey);
+      const uniqueKeys = Array.from(new Set(input.issueKeys.map((k) => k.trim()).filter(Boolean)));
+      const issues = await Promise.all(
+        uniqueKeys.map((key) => adapter.getIssue(trackerCfg, key)),
+      );
+
+      const runId = crypto.randomUUID();
+      const now = new Date().toISOString();
+
+      await dbHandle.db.transaction().execute(async (trx) => {
+        await trx
+          .insertInto('test_runs')
+          .values({
+            id: runId,
+            project_id: projectId,
+            title: input.title,
+            description: `Retest from ${integration.provider}: ${uniqueKeys.join(', ')}`,
+            environment: input.environment ?? null,
+            status: 'open',
+            created_by: request.currentUser?.id ?? null,
+            created_at: now,
+            closed_at: null,
+          })
+          .execute();
+
+        for (const issue of issues) {
+          const runItemId = crypto.randomUUID();
+          const snapshot: RunItemSnapshot = {
+            code: issue.key,
+            kind: 'case',
+            title: issue.title,
+            description: issue.description ?? null,
+            preconditions: `${integration.provider.toUpperCase()} (${issue.status}) — ${issue.url}`,
+            priority: 'high',
+            tags: ['retest', integration.provider],
+            steps: [
+              {
+                id: crypto.randomUUID(),
+                position: 0,
+                action: `Re-test issue ${issue.key}: ${issue.title}`,
+                expectedResult: 'Bug no longer reproduces; ready to mark Verified / Closed',
+              },
+            ],
+            checklistItems: [],
+          };
+
+          await trx
+            .insertInto('run_items')
+            .values({
+              id: runItemId,
+              run_id: runId,
+              test_item_id: null,
+              snapshot_json: JSON.stringify(snapshot),
+              status: 'untested',
+              item_results_json: null,
+              actual_result: null,
+              comment: null,
+              executed_by: null,
+              executed_at: null,
+            })
+            .execute();
+
+          await trx
+            .insertInto('issue_links')
+            .values({
+              id: crypto.randomUUID(),
+              project_id: projectId,
+              test_item_id: null,
+              run_item_id: runItemId,
+              provider: integration.provider,
+              external_key: issue.key,
+              external_url: issue.url,
+              cached_title: issue.title,
+              cached_status: issue.status,
+              synced_at: now,
+              created_at: now,
+            })
+            .execute();
+        }
+      });
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.created_from_tracker',
+        entityType: 'test_run',
+        entityId: runId,
+        metadata: {
+          provider: integration.provider,
+          issueKeys: uniqueKeys,
+        },
+      });
+
+      const detail = await getRunDetail(dbHandle.db, runId);
+      return reply.code(201).send(detail);
+    },
+  );
+
+  app.post<{ Params: { issueLinkId: string } }>(
+    '/api/v1/issues/:issueLinkId/status',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const input = UpdateRemoteIssueStatusInputSchema.parse(request.body);
+      const link = await dbHandle.db
+        .selectFrom('issue_links')
+        .selectAll()
+        .where('id', '=', request.params.issueLinkId)
+        .executeTakeFirst();
+
+      if (!link) {
+        return reply.code(404).send({ error: 'Issue link not found' });
+      }
+
+      const integration = await dbHandle.db
+        .selectFrom('integrations')
+        .selectAll()
+        .where('project_id', '=', link.project_id)
+        .where('provider', '=', link.provider)
+        .where('is_enabled', '=', 1)
+        .executeTakeFirst();
+
+      if (!integration) {
+        return reply.code(400).send({
+          error: `No active ${link.provider} integration configured for this project`,
+        });
+      }
+
+      const adapter = getTrackerAdapter(integration.provider, fetchFn);
+      if (!adapter.updateIssueStatus) {
+        return reply.code(400).send({
+          error: `Status updates are not supported for ${integration.provider}`,
+        });
+      }
+
+      const summary = await adapter.updateIssueStatus(
+        buildTrackerConfig(integration, masterKey),
+        link.external_key,
+        input.status,
+        input.comment,
+      );
+
+      const syncedAt = new Date().toISOString();
+      await dbHandle.db
+        .updateTable('issue_links')
+        .set({
+          external_url: summary.url,
+          cached_title: summary.title,
+          cached_status: summary.status,
+          synced_at: syncedAt,
+        })
+        .where('id', '=', link.id)
+        .execute();
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'issue.status_updated_remote',
+        entityType: 'issue_link',
+        entityId: link.id,
+        metadata: {
+          provider: link.provider,
+          externalKey: link.external_key,
+          status: summary.status,
+        },
+      });
+
+      return reply.send({
+        issueLink: {
+          id: link.id,
+          provider: link.provider,
+          externalKey: link.external_key,
+          externalUrl: summary.url,
+          cachedTitle: summary.title,
+          cachedStatus: summary.status,
         },
       });
     },

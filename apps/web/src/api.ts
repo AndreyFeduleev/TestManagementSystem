@@ -11,6 +11,7 @@ import type {
   Project,
   ProjectIntegration,
   PublicUser,
+  RemoteIssueSummary,
   RunItem,
   RunItemStatus,
   RunStats,
@@ -40,6 +41,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly fieldErrors?: Record<string, string[]>,
   ) {
     super(message);
   }
@@ -50,38 +52,58 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(path, {
-    ...init,
-    credentials: 'same-origin',
-    headers: {
-      ...headers,
-      ...(init?.headers as Record<string, string> | undefined),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...init,
+      credentials: 'same-origin',
+      headers: {
+        ...headers,
+        ...(init?.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR');
+  }
 
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let parsedFieldErrors: Record<string, string[]> | undefined;
     try {
       const data = (await res.json()) as {
         error?: string;
-        details?: { fieldErrors?: Record<string, string[] | undefined> };
+        details?: {
+          fieldErrors?: Record<string, string[] | undefined>;
+          formErrors?: string[];
+        };
       };
       if (data.error) {
         msg = data.error;
         const fieldErrors = data.details?.fieldErrors;
         if (fieldErrors) {
-          const parts = Object.entries(fieldErrors)
-            .filter(([, errs]) => Array.isArray(errs) && errs.length > 0)
-            .map(([field, errs]) => `${field}: ${errs!.join(', ')}`);
+          const clean: Record<string, string[]> = {};
+          const parts: string[] = [];
+          for (const [field, errs] of Object.entries(fieldErrors)) {
+            if (Array.isArray(errs) && errs.length > 0) {
+              clean[field] = errs;
+              parts.push(`${field}: ${errs.join(', ')}`);
+            }
+          }
+          if (Object.keys(clean).length > 0) {
+            parsedFieldErrors = clean;
+          }
           if (parts.length > 0) {
             msg = `${msg} (${parts.join('; ')})`;
           }
+        }
+        if (data.details?.formErrors && data.details.formErrors.length > 0) {
+          msg = `${msg} (${data.details.formErrors.join('; ')})`;
         }
       }
     } catch {
       // ignore non-json error body
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, parsedFieldErrors);
   }
 
   return (await res.json()) as T;
@@ -380,6 +402,41 @@ export const api = {
     },
   ) =>
     apiFetch<{ issueLink: IssueLink }>(`/api/v1/run-items/${runItemId}/issues/create`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  searchRemoteIssues: (
+    projectId: string,
+    payload: { integrationId: string; query: string; limit?: number },
+  ) =>
+    apiFetch<{ issues: RemoteIssueSummary[] }>(
+      `/api/v1/projects/${projectId}/integrations/search-issues`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  createRetestRun: (
+    projectId: string,
+    payload: {
+      title: string;
+      environment?: string | null;
+      integrationId: string;
+      issueKeys: string[];
+    },
+  ) =>
+    apiFetch<{ run: TestRun; items: RunItem[] }>(
+      `/api/v1/projects/${projectId}/runs/from-tracker`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  updateRemoteIssueStatus: (
+    issueLinkId: string,
+    payload: { status: string; comment?: string },
+  ) =>
+    apiFetch<{ issueLink: IssueLink }>(`/api/v1/issues/${issueLinkId}/status`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

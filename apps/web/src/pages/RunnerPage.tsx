@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -29,7 +29,7 @@ const STATUS_STYLE: Record<RunItemStatus, string> = {
 };
 
 export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
-  const { t } = useI18n();
+  const { t, formatError } = useI18n();
   const [run, setRun] = useState<TestRun | null>(null);
   const [items, setItems] = useState<RunItem[]>([]);
   const [filter, setFilter] = useState<'all' | RunItemStatus>('all');
@@ -54,6 +54,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [notesSaved, setNotesSaved] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [confirmAttachmentId, setConfirmAttachmentId] = useState<string | null>(null);
+  const [statusLinkId, setStatusLinkId] = useState<string | null>(null);
+  const [targetRemoteStatus, setTargetRemoteStatus] = useState('Verified');
+  const [includeNotesInStatus, setIncludeNotesInStatus] = useState(true);
+  const [pushingStatus, setPushingStatus] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
   const canWrite = can(user.role, 'runs.write');
 
@@ -233,7 +238,35 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       await api.syncIssueLink(issueId);
       await load();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Error');
+      setActionError(formatError(err));
+    }
+  };
+
+  const handlePushIssueStatus = async (e: React.FormEvent, linkId: string) => {
+    e.preventDefault();
+    if (!targetRemoteStatus.trim()) return;
+    setPushingStatus(true);
+    setActionError(null);
+    setStatusFeedback(null);
+    try {
+      const notes: string[] = [];
+      if (includeNotesInStatus) {
+        if (actualDraft.trim()) notes.push(`Actual result: ${actualDraft.trim()}`);
+        if (commentDraft.trim()) notes.push(`Comment: ${commentDraft.trim()}`);
+      }
+      const res = await api.updateRemoteIssueStatus(linkId, {
+        status: targetRemoteStatus.trim(),
+        ...(notes.length > 0 ? { comment: notes.join('\n') } : {}),
+      });
+      setStatusLinkId(null);
+      setStatusFeedback(
+        `${t('pushStatusSuccess')}: ${res.issueLink.externalKey} → ${res.issueLink.cachedStatus ?? targetRemoteStatus.trim()}`,
+      );
+      await load();
+    } catch (err) {
+      setActionError(formatError(err));
+    } finally {
+      setPushingStatus(false);
     }
   };
 
@@ -770,6 +803,21 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           <RefreshCw className="w-3 h-3" />
                         </button>
                       )}
+                      {editable &&
+                        integrations.some((i) => i.provider === link.provider && i.isEnabled) && (
+                          <button
+                            type="button"
+                            title={t('pushStatusBtn')}
+                            onClick={() => {
+                              setStatusFeedback(null);
+                              setStatusLinkId((prev) => (prev === link.id ? null : link.id));
+                            }}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-medium cursor-pointer"
+                          >
+                            <ArrowUpRight className="w-3 h-3" />
+                            <span>{t('pushStatusBtn')}</span>
+                          </button>
+                        )}
                       {editable && (
                         <button
                           type="button"
@@ -782,6 +830,73 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     </div>
                   ))}
                 </div>
+              )}
+
+              {statusFeedback && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                  {statusFeedback}
+                </div>
+              )}
+
+              {statusLinkId && (
+                <form
+                  onSubmit={(e) => handlePushIssueStatus(e, statusLinkId)}
+                  className="p-3 rounded-lg bg-indigo-50/60 border border-indigo-200 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-indigo-900">
+                      {t('pushStatusTitle')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStatusLinkId(null)}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Verified', 'Fixed', 'Closed', 'Reopened', 'In Progress'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setTargetRemoteStatus(preset)}
+                        className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
+                          targetRemoteStatus === preset
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <input
+                      type="text"
+                      required
+                      value={targetRemoteStatus}
+                      onChange={(e) => setTargetRemoteStatus(e.target.value)}
+                      placeholder={t('pushStatusTarget')}
+                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={pushingStatus}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    >
+                      {pushingStatus ? '...' : t('pushStatusSubmit')}
+                    </button>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeNotesInStatus}
+                      onChange={(e) => setIncludeNotesInStatus(e.target.checked)}
+                    />
+                    <span>{t('pushStatusIncludeNotes')}</span>
+                  </label>
+                </form>
               )}
 
               {editable && (

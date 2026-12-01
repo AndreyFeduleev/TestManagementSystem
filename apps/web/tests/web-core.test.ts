@@ -81,7 +81,11 @@ describe('Web Core: i18n parity, RBAC matrix, and API error formatting', () => {
         credentials: 'tok',
         defaultProjectKey: 'APP',
       }),
-    ).rejects.toThrowError(new ApiError(400, 'Validation error (baseUrl: Invalid url)'));
+    ).rejects.toThrowError(
+      new ApiError(400, 'Validation error (baseUrl: Invalid url)', {
+        baseUrl: ['Invalid url'],
+      }),
+    );
   });
 
   it('localizes priorities, statuses, automation, and roles in RU and EN', () => {
