@@ -99,7 +99,29 @@ describe('Stage 3: Projects, Suites, Test Cases, Checklists, Copy, Tags & Trash'
     });
     expect(dupCreate.statusCode).toBe(409);
 
-    // Viewer can read projects but cannot create items
+    // Viewer sees 0 projects before assignment, and 1 project after lead assigns access
+    const projectId = leadCreate.json().project.id as string;
+    const viewerListBefore = await app.inject({
+      method: 'GET',
+      url: '/api/v1/projects',
+      headers: { cookie: viewerCookie },
+    });
+    expect(viewerListBefore.statusCode).toBe(200);
+    expect(viewerListBefore.json().projects).toHaveLength(0);
+
+    const viewerMe = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: { cookie: viewerCookie },
+    });
+    const viewerId = viewerMe.json().user.id as string;
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/members`,
+      headers: { cookie: leadCookie },
+      payload: { userIds: [viewerId] },
+    });
+
     const viewerList = await app.inject({
       method: 'GET',
       url: '/api/v1/projects',
@@ -108,7 +130,6 @@ describe('Stage 3: Projects, Suites, Test Cases, Checklists, Copy, Tags & Trash'
     expect(viewerList.statusCode).toBe(200);
     expect(viewerList.json().projects).toHaveLength(1);
 
-    const projectId = leadCreate.json().project.id as string;
     const viewerWrite = await app.inject({
       method: 'POST',
       url: `/api/v1/projects/${projectId}/items`,

@@ -7,6 +7,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { ServiceHttpError } from '../services/repositoryService.js';
@@ -211,6 +212,7 @@ export async function registerAttachmentRoutes(
       if (!row) {
         return reply.code(404).send({ error: 'Attachment not found' });
       }
+      await assertProjectAccess(dbHandle.db, request.currentUser, row.project_id);
 
       let data: Buffer;
       try {

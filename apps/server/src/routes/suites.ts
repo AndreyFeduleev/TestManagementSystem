@@ -7,6 +7,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { SuitesTable } from '../db/types.js';
 import { copySuiteTree, wouldCreateSuiteCycle } from '../services/repositoryService.js';
@@ -34,6 +35,7 @@ export async function registerSuiteRoutes(
     { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const project = await dbHandle.db
         .selectFrom('projects')
         .select('id')

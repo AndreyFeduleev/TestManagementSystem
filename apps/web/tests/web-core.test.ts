@@ -40,9 +40,14 @@ describe('Web Core: i18n parity, RBAC matrix, and API error formatting', () => {
 
     expect(can('lead', 'users.manage')).toBe(false);
     expect(can('lead', 'projects.manage')).toBe(true);
+    expect(can('lead', 'projects.edit')).toBe(true);
+    expect(can('lead', 'projects.delete')).toBe(true);
     expect(can('lead', 'integrations.manage')).toBe(true);
     expect(can('lead', 'items.purge')).toBe(true);
 
+    expect(can('tester', 'projects.manage')).toBe(false);
+    expect(can('tester', 'projects.edit')).toBe(true);
+    expect(can('tester', 'projects.delete')).toBe(false);
     expect(can('tester', 'integrations.manage')).toBe(false);
     expect(can('tester', 'items.purge')).toBe(false);
     expect(can('tester', 'items.write')).toBe(true);

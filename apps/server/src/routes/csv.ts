@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { CsvImportInputSchema, CsvPreviewInputSchema } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { parseTestItemsFromCsv } from '../services/csvEngine.js';
@@ -28,6 +29,7 @@ export async function registerCsvRoutes(
     '/api/v1/projects/:projectId/export/csv',
     { preHandler: requirePermission('export.csv') },
     async (request, reply) => {
+      await assertProjectAccess(dbHandle.db, request.currentUser, request.params.projectId);
       const { projectKey, csvText } = await exportProjectCsv(
         dbHandle.db,
         request.params.projectId,

@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { FolderKanban, Play, Plus, Trash2 } from 'lucide-react';
+import { Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users, X } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
-import { can, type Project, type PublicUser } from '../types';
+import {
+  can,
+  type Project,
+  type ProjectMemberOption,
+  type PublicUser,
+} from '../types';
 
 interface ProjectsPageProps {
   user: PublicUser;
@@ -23,6 +28,26 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
   const [keyError, setKeyError] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [editTarget, setEditTarget] = useState<Project | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+
+  const [cloneTarget, setCloneTarget] = useState<Project | null>(null);
+  const [cloneKey, setCloneKey] = useState('');
+  const [cloneName, setCloneName] = useState('');
+  const [cloneDesc, setCloneDesc] = useState('');
+  const [cloneError, setCloneError] = useState<string | null>(null);
+  const [cloneSaving, setCloneSaving] = useState(false);
+
+  const [membersTarget, setMembersTarget] = useState<Project | null>(null);
+  const [viewersList, setViewersList] = useState<ProjectMemberOption[]>([]);
+  const [selectedViewerIds, setSelectedViewerIds] = useState<string[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersSaving, setMembersSaving] = useState(false);
+  const [membersError, setMembersError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -83,6 +108,97 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
   };
 
   const canManage = can(user.role, 'projects.manage');
+  const canEdit = can(user.role, 'projects.edit');
+  const canDelete = can(user.role, 'projects.delete');
+
+  const openEditModal = (p: Project) => {
+    setEditTarget(p);
+    setEditName(p.name);
+    setEditDesc(p.description ?? '');
+    setEditError(null);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      await api.updateProject(editTarget.id, {
+        name: editName.trim(),
+        description: editDesc.trim() || null,
+      });
+      setEditTarget(null);
+      await load();
+    } catch (err) {
+      setEditError(formatError(err));
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const openCloneModal = (p: Project) => {
+    setCloneTarget(p);
+    setCloneKey(`${p.key}_COPY`.slice(0, 16));
+    setCloneName(`${p.name} (Copy)`);
+    setCloneDesc(p.description ?? '');
+    setCloneError(null);
+  };
+
+  const handleCloneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cloneTarget) return;
+    const kErr = validateProjectKey(cloneKey);
+    if (kErr) {
+      setCloneError(kErr);
+      return;
+    }
+    setCloneSaving(true);
+    setCloneError(null);
+    try {
+      await api.copyProject(cloneTarget.id, {
+        key: cloneKey.trim(),
+        name: cloneName.trim(),
+        description: cloneDesc.trim() || null,
+      });
+      setCloneTarget(null);
+      await load();
+    } catch (err) {
+      setCloneError(formatError(err));
+    } finally {
+      setCloneSaving(false);
+    }
+  };
+
+  const openMembersModal = async (p: Project) => {
+    setMembersTarget(p);
+    setMembersLoading(true);
+    setMembersError(null);
+    try {
+      const res = await api.getProjectMembers(p.id);
+      setViewersList(res.viewers);
+      setSelectedViewerIds(res.memberIds);
+    } catch (err) {
+      setMembersError(formatError(err));
+    } finally {
+      setMembersLoading(false);
+    }
+  };
+
+  const handleMembersSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!membersTarget) return;
+    setMembersSaving(true);
+    setMembersError(null);
+    try {
+      await api.updateProjectMembers(membersTarget.id, selectedViewerIds);
+      setMembersTarget(null);
+    } catch (err) {
+      setMembersError(formatError(err));
+    } finally {
+      setMembersSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -196,6 +312,12 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
           </button>
         </div>
       ) : projects.length === 0 ? (
+        user.role === 'viewer' ? (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-xl mx-auto space-y-2 text-center">
+            <h2 className="text-lg font-bold text-slate-900">{t('viewerNoProjectsTitle')}</h2>
+            <p className="text-sm text-slate-600">{t('viewerNoProjectsHint')}</p>
+          </div>
+        ) : (
         <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-2xl mx-auto space-y-4">
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-slate-900">{t('onboardingTitle')}</h2>
@@ -217,6 +339,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
             </button>
           )}
         </div>
+        )
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((p) => (
@@ -229,16 +352,48 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                   <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
                     {p.key}
                   </span>
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmTarget(p)}
-                      title={t('delete')}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(p)}
+                        title={t('editProject')}
+                        className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openCloneModal(p)}
+                          title={t('cloneProject')}
+                          className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openMembersModal(p)}
+                          title={t('projectAccess')}
+                          className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                        >
+                          <Users className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmTarget(p)}
+                        title={t('delete')}
+                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <h2 className="text-base font-semibold text-slate-900">{p.name}</h2>
                 {p.description && (
@@ -302,6 +457,225 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
           if (confirmTarget) void handleDelete(confirmTarget.id);
         }}
       />
+
+      {editTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {t('editProject')} ({editTarget.key})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleEditSubmit} className="p-5 space-y-3">
+              {editError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {editError}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('projectName')} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('projectDesc')}
+                </label>
+                <input
+                  type="text"
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {editSaving ? '...' : t('save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {cloneTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {t('cloneProject')} ({cloneTarget.key})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCloneTarget(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCloneSubmit} className="p-5 space-y-3">
+              {cloneError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {cloneError}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('projectKey')} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={cloneKey}
+                  onChange={(e) => setCloneKey(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('projectName')} *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={cloneName}
+                  onChange={(e) => setCloneName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('projectDesc')}
+                </label>
+                <input
+                  type="text"
+                  value={cloneDesc}
+                  onChange={(e) => setCloneDesc(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCloneTarget(null)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={cloneSaving}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {cloneSaving ? '...' : t('copy')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {membersTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {t('projectAccessTitle')} ({membersTarget.key})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMembersTarget(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleMembersSave} className="p-5 space-y-3">
+              <p className="text-xs text-slate-600">{t('projectAccessHint')}</p>
+              {membersError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {membersError}
+                </div>
+              )}
+              {membersLoading ? (
+                <div className="py-4 text-center text-xs text-slate-500">{t('loading')}</div>
+              ) : viewersList.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-500">
+                  {t('projectAccessNoViewers')}
+                </div>
+              ) : (
+                <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                  {viewersList.map((v) => {
+                    const checked = selectedViewerIds.includes(v.id);
+                    return (
+                      <label
+                        key={v.id}
+                        className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedViewerIds((prev) =>
+                              checked ? prev.filter((x) => x !== v.id) : [...prev, v.id],
+                            )
+                          }
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-slate-900 truncate">{v.displayName}</div>
+                          <div className="text-slate-500 truncate">{v.email}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMembersTarget(null)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={membersSaving || membersLoading}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {membersSaving ? '...' : t('save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

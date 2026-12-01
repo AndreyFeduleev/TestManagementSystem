@@ -10,6 +10,7 @@ import type {
   IssueProvider,
   Project,
   ProjectIntegration,
+  ProjectMemberOption,
   PublicUser,
   RemoteIssueSummary,
   RunItem,
@@ -157,6 +158,25 @@ export const api = {
     apiFetch<{ project: Project }>('/api/v1/projects', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  updateProject: (id: string, payload: { name?: string; description?: string | null }) =>
+    apiFetch<{ project: Project }>(`/api/v1/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  copyProject: (id: string, payload: { key: string; name: string; description?: string | null }) =>
+    apiFetch<{ project: Project }>(`/api/v1/projects/${id}/copy`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getProjectMembers: (id: string) =>
+    apiFetch<{ memberIds: string[]; viewers: ProjectMemberOption[] }>(
+      `/api/v1/projects/${id}/members`,
+    ),
+  updateProjectMembers: (id: string, userIds: string[]) =>
+    apiFetch<{ memberIds: string[] }>(`/api/v1/projects/${id}/members`, {
+      method: 'PUT',
+      body: JSON.stringify({ userIds }),
     }),
   deleteProject: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/v1/projects/${id}`, { method: 'DELETE' }),

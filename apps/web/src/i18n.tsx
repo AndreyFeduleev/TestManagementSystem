@@ -291,6 +291,19 @@ export const DICT = {
     pushStatusIncludeNotes: 'Добавить фактический результат и комментарий в тикет',
     pushStatusSubmit: 'Обновить в трекере',
     pushStatusSuccess: 'Статус обновлён в трекере',
+    editProject: 'Редактировать проект',
+    cloneProject: 'Клонировать проект',
+    projectAccess: 'Доступ наблюдателей (Viewer)',
+    projectAccessTitle: 'Доступ наблюдателей к проекту',
+    projectAccessHint:
+      'Выберите пользователей с ролью «Наблюдатель», которым будет открыт этот проект (только чтение и локальная песочница выполнения).',
+    projectAccessNoViewers: 'В системе пока нет активных пользователей с ролью «Наблюдатель».',
+    viewerNoProjectsTitle: 'Нет назначенных проектов',
+    viewerNoProjectsHint:
+      'Попросите администратора или QA-лида выдать вам доступ к нужным проектам.',
+    viewerSandboxBanner:
+      'Режим наблюдателя (только чтение): вы можете отмечать шаги и пункты локально для проверки, но изменения не сохраняются в TMS.',
+    viewerSandboxReset: 'Сбросить отметки',
   },
   en: {
     brand: 'Testfed',
@@ -571,6 +584,19 @@ export const DICT = {
     pushStatusIncludeNotes: 'Post actual result and comment to the ticket',
     pushStatusSubmit: 'Update in Tracker',
     pushStatusSuccess: 'Status updated in tracker',
+    editProject: 'Edit project',
+    cloneProject: 'Clone project',
+    projectAccess: 'Viewer access',
+    projectAccessTitle: 'Viewer Access to Project',
+    projectAccessHint:
+      'Select Viewer users who can open this project (read-only + local execution sandbox).',
+    projectAccessNoViewers: 'No active Viewer users found in the system yet.',
+    viewerNoProjectsTitle: 'No assigned projects',
+    viewerNoProjectsHint:
+      'Ask an Admin or QA Lead to grant you access to the required projects.',
+    viewerSandboxBanner:
+      'Viewer mode (read-only): you can click through test statuses and checklists locally, but changes are never saved to TMS.',
+    viewerSandboxReset: 'Reset local marks',
   },
 } as const;
 

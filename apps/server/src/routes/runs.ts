@@ -8,6 +8,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { RunItemStatus } from '@testfed/shared';
 import type { AppConfig } from '../config.js';
@@ -33,6 +34,7 @@ export async function registerRunRoutes(
     { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const project = await dbHandle.db
         .selectFrom('projects')
         .select('id')
@@ -107,6 +109,7 @@ export async function registerRunRoutes(
       if (!detail) {
         return reply.code(404).send({ error: 'Test run not found' });
       }
+      await assertProjectAccess(dbHandle.db, request.currentUser, detail.run.projectId);
       return reply.send(detail);
     },
   );
@@ -197,6 +200,15 @@ export async function registerRunRoutes(
     '/api/v1/runs/:runId/report/html',
     { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
+      const runRow = await dbHandle.db
+        .selectFrom('test_runs')
+        .select('project_id')
+        .where('id', '=', request.params.runId)
+        .executeTakeFirst();
+      if (!runRow) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+      await assertProjectAccess(dbHandle.db, request.currentUser, runRow.project_id);
       const nonce = crypto.randomBytes(16).toString('base64');
       const { html } = await generateRunHtmlReport(dbHandle.db, request.params.runId, {
         scriptNonce: nonce,

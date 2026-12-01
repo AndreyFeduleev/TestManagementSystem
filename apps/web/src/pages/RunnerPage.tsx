@@ -97,14 +97,41 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     setNotesSaved(false);
   };
 
+  const isViewerSandbox = user.role === 'viewer';
+
+  const computeLocalStats = (list: RunItem[]) => {
+    const next = { total: list.length, untested: 0, passed: 0, failed: 0, blocked: 0, skipped: 0 };
+    for (const it of list) next[it.status]++;
+    return next;
+  };
+
+  const computeLocalChecklistStatus = (totalItems: number, results: SubItemResult[]): RunItemStatus => {
+    if (totalItems === 0 || results.length === 0) return 'untested';
+    const statuses = results.map((r) => r.status);
+    if (statuses.includes('failed')) return 'failed';
+    if (statuses.includes('blocked')) return 'blocked';
+    const answered = statuses.filter((s) => s !== 'untested').length;
+    if (answered < totalItems) return 'untested';
+    if (statuses.every((s) => s === 'skipped')) return 'skipped';
+    return 'passed';
+  };
+
   const updateStatus = async (runItem: RunItem, status: RunItemStatus) => {
     setActionError(null);
+    if (isViewerSandbox) {
+      setItems((prev) => {
+        const nextList = prev.map((it) => (it.id === runItem.id ? { ...it, status } : it));
+        setRun((r) => (r ? { ...r, stats: computeLocalStats(nextList) } : r));
+        return nextList;
+      });
+      return;
+    }
     try {
       const res = await api.updateRunItem(runItem.id, { status });
       setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
       setRun((prev) => (prev ? { ...prev, stats: res.stats } : prev));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Error');
+      setActionError(formatError(err));
     }
   };
 
@@ -114,6 +141,22 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     status: RunItemStatus,
   ) => {
     setActionError(null);
+    if (isViewerSandbox) {
+      setItems((prev) => {
+        const nextList = prev.map((it) => {
+          if (it.id !== runItem.id) return it;
+          const map = new Map<string, SubItemResult>(it.itemResults.map((r) => [r.itemId, r]));
+          map.set(subItemId, { itemId: subItemId, status });
+          const nextResults = Array.from(map.values());
+          const nextStatus = computeLocalChecklistStatus(it.snapshot.checklistItems.length, nextResults);
+          return { ...it, itemResults: nextResults, status: nextStatus };
+        });
+        setRun((r) => (r ? { ...r, stats: computeLocalStats(nextList) } : r));
+        return nextList;
+      });
+      return;
+    }
+
     // Optimistic update so rapid sequential clicks are reflected immediately
     setItems((prev) =>
       prev.map((it) => {
@@ -133,7 +176,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
       setRun((prev) => (prev ? { ...prev, stats: res.stats } : prev));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Error');
+      setActionError(formatError(err));
       await load();
     }
   };
@@ -333,6 +376,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
   const isClosed = run.status === 'closed';
   const editable = canWrite && !isClosed;
+  const canInteractiveMark = editable || (isViewerSandbox && !isClosed);
   const filteredItems =
     filter === 'all' ? items : items.filter((i) => i.status === filter);
   const selectedItem =
@@ -368,6 +412,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       </div>
 
       {/* Header */}
+      {isViewerSandbox && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <span>{t('viewerSandboxBanner')}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="px-2.5 py-1 rounded-md bg-white border border-amber-300 font-medium hover:bg-amber-100 cursor-pointer shrink-0"
+          >
+            {t('viewerSandboxReset')}
+          </button>
+        </div>
+      )}
+
       <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -531,7 +588,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             )}
 
             {/* Touch-friendly status buttons */}
-            {editable && (
+            {canInteractiveMark && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
                   <button
@@ -602,7 +659,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                             <div className="text-xs text-slate-500">{ci.expectedHint}</div>
                           )}
                         </div>
-                        {editable ? (
+                        {canInteractiveMark ? (
                           <div className="flex items-center gap-1 shrink-0">
                             {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
                               <button

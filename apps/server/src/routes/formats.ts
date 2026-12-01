@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import { recordAuditEvent } from '../auth/audit.js';
 import {
   exportProjectJson,
@@ -30,6 +31,7 @@ export async function registerFormatRoutes(
     '/api/v1/projects/:projectId/export/json',
     { preHandler: requirePermission('export.csv') },
     async (request, reply) => {
+      await assertProjectAccess(dbHandle.db, request.currentUser, request.params.projectId);
       const { projectKey, bundle } = await exportProjectJson(
         dbHandle.db,
         request.params.projectId,
@@ -87,6 +89,7 @@ export async function registerFormatRoutes(
     '/api/v1/projects/:projectId/export/markdown',
     { preHandler: requirePermission('export.csv') },
     async (request, reply) => {
+      await assertProjectAccess(dbHandle.db, request.currentUser, request.params.projectId);
       const { projectKey, markdownText } = await exportProjectMarkdown(
         dbHandle.db,
         request.params.projectId,
@@ -114,6 +117,7 @@ export async function registerFormatRoutes(
     '/api/v1/projects/:projectId/export/xlsx',
     { preHandler: requirePermission('export.csv') },
     async (request, reply) => {
+      await assertProjectAccess(dbHandle.db, request.currentUser, request.params.projectId);
       const { projectKey, buffer } = await exportProjectXlsx(
         dbHandle.db,
         request.params.projectId,

@@ -11,6 +11,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import type { IntegrationsTable } from '../db/types.js';
@@ -69,6 +70,7 @@ export async function registerIntegrationRoutes(
     { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const project = await dbHandle.db
         .selectFrom('projects')
         .select('id')

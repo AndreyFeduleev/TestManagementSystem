@@ -11,6 +11,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
+import { assertProjectAccess } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import {
   allocateProjectCodes,
@@ -34,6 +35,7 @@ export async function registerTestItemRoutes(
     { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const rows = await dbHandle.db
         .selectFrom('tags')
         .select(['id', 'name'])
@@ -63,6 +65,7 @@ export async function registerTestItemRoutes(
     { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const project = await dbHandle.db
         .selectFrom('projects')
         .select('id')
@@ -331,6 +334,7 @@ export async function registerTestItemRoutes(
       if (!item) {
         return reply.code(404).send({ error: 'Test item not found' });
       }
+      await assertProjectAccess(dbHandle.db, request.currentUser, item.projectId);
       return reply.send({ item });
     },
   );
@@ -569,6 +573,15 @@ export async function registerTestItemRoutes(
     '/api/v1/items/:itemId/revisions',
     { preHandler: requirePermission('items.read') },
     async (request, reply) => {
+      const itemRow = await dbHandle.db
+        .selectFrom('test_items')
+        .select('project_id')
+        .where('id', '=', request.params.itemId)
+        .executeTakeFirst();
+      if (!itemRow) {
+        return reply.code(404).send({ error: 'Test item not found' });
+      }
+      await assertProjectAccess(dbHandle.db, request.currentUser, itemRow.project_id);
       const revisions = await listTestItemRevisions(dbHandle.db, request.params.itemId);
       return reply.send({ revisions });
     },

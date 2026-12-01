@@ -11,6 +11,8 @@ export type IssueProvider = 'youtrack' | 'jira' | 'redmine' | 'generic';
 export type Permission =
   | 'users.manage'
   | 'projects.manage'
+  | 'projects.edit'
+  | 'projects.delete'
   | 'integrations.manage'
   | 'items.write'
   | 'items.purge'
@@ -22,6 +24,8 @@ export type Permission =
 const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'users.manage': ['admin'],
   'projects.manage': ['admin', 'lead'],
+  'projects.edit': ['admin', 'lead', 'tester'],
+  'projects.delete': ['admin', 'lead'],
   'integrations.manage': ['admin', 'lead'],
   'items.write': ['admin', 'lead', 'tester'],
   'items.purge': ['admin', 'lead'],
@@ -285,4 +289,11 @@ export interface RemoteIssueSummary {
   title: string;
   status: string;
   description?: string | null;
+}
+
+export interface ProjectMemberOption {
+  id: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
 }

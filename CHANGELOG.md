@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Добавлено (Added)
+- **Гранулярный RBAC по ролям (`admin`, `lead`, `tester`, `viewer`):**
+  - `lead`: создание, редактирование, глубокое клонирование проектов (`POST /api/v1/projects/:id/copy`), удаление проектов и управление доступом `viewer` к проектам (`GET/PUT /api/v1/projects/:id/members`).
+  - `tester`: видит все проекты и может редактировать их содержимое и метаданные (`projects.edit`), но без права создания/клонирования/удаления проектов и окончательной очистки корзины.
+  - `viewer`: видит только назначенные ему проекты (`project_members`), защищён на всех read/export маршрутах (`403` на чужие проекты) и может отмечать прохождение тестов в **Runner** в локальной песочнице без сохранения записей в TMS.
 - **Двусторонний цикл ре-теста с YouTrack и Jira:**
   - Поиск задач в YouTrack / Jira (`POST /api/v1/projects/:projectId/integrations/search-issues`) и создание прогона ре-теста из выбранных багов (`POST /api/v1/projects/:projectId/runs/from-tracker`) через кнопку **«Взять на ре-тест из трекера»** на странице прогонов.
   - Обновление статуса тикета обратно в YouTrack (`POST /api/commands`) и Jira (`transitions` + `comment`) прямо из карточки **Runner** кнопкой **«Статус в трекере»** (`POST /api/v1/issues/:issueLinkId/status`).
@@ -63,6 +67,10 @@
 ## [0.2.1] — 2026-11-27
 
 ### Добавлено (Added)
+- **Гранулярный RBAC по ролям (`admin`, `lead`, `tester`, `viewer`):**
+  - `lead`: создание, редактирование, глубокое клонирование проектов (`POST /api/v1/projects/:id/copy`), удаление проектов и управление доступом `viewer` к проектам (`GET/PUT /api/v1/projects/:id/members`).
+  - `tester`: видит все проекты и может редактировать их содержимое и метаданные (`projects.edit`), но без права создания/клонирования/удаления проектов и окончательной очистки корзины.
+  - `viewer`: видит только назначенные ему проекты (`project_members`), защищён на всех read/export маршрутах (`403` на чужие проекты) и может отмечать прохождение тестов в **Runner** в локальной песочнице без сохранения записей в TMS.
 - **Двусторонний цикл ре-теста с YouTrack и Jira:**
   - Поиск задач в YouTrack / Jira (`POST /api/v1/projects/:projectId/integrations/search-issues`) и создание прогона ре-теста из выбранных багов (`POST /api/v1/projects/:projectId/runs/from-tracker`) через кнопку **«Взять на ре-тест из трекера»** на странице прогонов.
   - Обновление статуса тикета обратно в YouTrack (`POST /api/commands`) и Jira (`transitions` + `comment`) прямо из карточки **Runner** кнопкой **«Статус в трекере»** (`POST /api/v1/issues/:issueLinkId/status`).

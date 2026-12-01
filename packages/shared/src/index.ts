@@ -49,6 +49,8 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type Permission =
   | 'users.manage'
   | 'projects.manage'
+  | 'projects.edit'
+  | 'projects.delete'
   | 'integrations.manage'
   | 'items.write'
   | 'items.purge'
@@ -60,6 +62,8 @@ export type Permission =
 export const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'users.manage': ['admin'],
   'projects.manage': ['admin', 'lead'],
+  'projects.edit': ['admin', 'lead', 'tester'],
+  'projects.delete': ['admin', 'lead'],
   'integrations.manage': ['admin', 'lead'],
   'items.write': ['admin', 'lead', 'tester'],
   'items.purge': ['admin', 'lead'],
@@ -151,6 +155,14 @@ export const UpdateProjectInputSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
+
+export const CopyProjectInputSchema = CreateProjectInputSchema;
+export type CopyProjectInput = z.infer<typeof CopyProjectInputSchema>;
+
+export const UpdateProjectMembersInputSchema = z.object({
+  userIds: z.array(z.string().min(1)).max(500),
+});
+export type UpdateProjectMembersInput = z.infer<typeof UpdateProjectMembersInputSchema>;
 
 export const CreateSuiteInputSchema = z.object({
   parentId: z.string().nullable().optional(),
