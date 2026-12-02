@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bug, Check, ChevronLeft, ChevronRight, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -413,6 +413,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   };
 
   const [rerunning, setRerunning] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'test' | 'list'>('test');
 
   const handleRerunFailed = async () => {
     if (!run || rerunning) return;
@@ -588,28 +589,31 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 type="button"
                 disabled={rerunning}
                 onClick={handleRerunFailed}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer disabled:opacity-50"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                <span>{t('rerunFailed')}</span>
+                <span className="sm:hidden">{t('rerunFailedShort')}</span>
+                <span className="hidden sm:inline">{t('rerunFailed')}</span>
               </button>
             )}
             <a
               href={api.runReportHtmlUrl(runId)}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              {t('htmlReport')}
+              <span className="sm:hidden">{t('htmlReportShort')}</span>
+              <span className="hidden sm:inline">{t('htmlReport')}</span>
             </a>
             {canWrite && (
               <button
                 type="button"
                 onClick={toggleRunStatus}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 {isClosed ? <RotateCcw className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                <span>{isClosed ? t('reopenRun') : t('closeRun')}</span>
+                <span className="sm:hidden">{isClosed ? t('reopenRunShort') : t('closeRunShort')}</span>
+                <span className="hidden sm:inline">{isClosed ? t('reopenRun') : t('closeRun')}</span>
               </button>
             )}
           </div>
@@ -634,13 +638,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5">
           {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
                 filter === f
                   ? 'bg-indigo-600 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -658,14 +662,80 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         </div>
       )}
 
+      {/* Mobile (< md) switcher + Prev/Next bar */}
+      {(() => {
+        const curIdx = selectedItem ? filteredItems.findIndex((i) => i.id === selectedItem.id) : -1;
+        const prevItem = curIdx > 0 ? filteredItems[curIdx - 1] : undefined;
+        const nextItem =
+          curIdx >= 0 && curIdx < filteredItems.length - 1 ? filteredItems[curIdx + 1] : undefined;
+        return (
+          <div className="md:hidden flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 p-1.5">
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileTab('test')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                  mobileTab === 'test'
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                {t('runnerTabTest')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileTab('list')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                  mobileTab === 'list'
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600'
+                }`}
+              >
+                {t('runnerTabList')} ({filteredItems.length})
+              </button>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={!prevItem}
+                onClick={() => prevItem && selectItem(prevItem)}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40 cursor-pointer"
+                aria-label={t('prevShort')}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-mono font-medium text-slate-600 px-1.5">
+                {curIdx >= 0 ? `${curIdx + 1}/${filteredItems.length}` : `0/${filteredItems.length}`}
+              </span>
+              <button
+                type="button"
+                disabled={!nextItem}
+                onClick={() => nextItem && selectItem(nextItem)}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40 cursor-pointer"
+                aria-label={t('nextShort')}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Runner body: list + active detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-4 space-y-1.5">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <div
+          className={`${
+            mobileTab === 'list' ? 'block' : 'hidden'
+          } md:block md:col-span-4 space-y-1.5`}
+        >
           {filteredItems.map((it) => (
             <button
               key={it.id}
               type="button"
-              onClick={() => selectItem(it)}
+              onClick={() => {
+                selectItem(it);
+                setMobileTab('test');
+              }}
               className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                 selectedItem?.id === it.id
                   ? 'bg-indigo-50/70 border-indigo-400'
@@ -692,7 +762,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         </div>
 
         {selectedItem && (
-        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div
+          className={`${
+            mobileTab === 'test' ? 'block' : 'hidden'
+          } md:block md:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4`}
+        >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -723,7 +797,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   }}
                   className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-medium hover:bg-indigo-100 cursor-pointer shrink-0"
                 >
-                  {t('nextUntested')}
+                  <span className="sm:hidden">{t('nextShort')}</span>
+                  <span className="hidden sm:inline">{t('nextUntested')}</span>
                 </button>
               )}
             </div>
@@ -737,7 +812,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             {/* Touch-friendly status buttons */}
             {canInteractiveMark && (
               <div className="space-y-1.5">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                   {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st, idx) => (
                     <button
                       key={st}
@@ -750,13 +825,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       }`}
                     >
                       <span>{t(st)}</span>
-                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/5 border border-black/10 text-slate-500">
+                      <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/5 border border-black/10 text-slate-500">
                         {idx + 1}
                       </kbd>
                     </button>
                   ))}
                 </div>
-                <div className="hidden sm:block text-[11px] text-slate-400">
+                <div className="hidden lg:block text-[11px] text-slate-400">
                   {t('runnerHotkeysHint')}
                 </div>
               </div>
@@ -798,42 +873,64 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     const subStatus =
                       selectedItem.itemResults.find((r) => r.itemId === ci.id)?.status ??
                       'untested';
+                    const isPassed = subStatus === 'passed';
                     return (
                       <div
                         key={ci.id}
-                        className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                       >
-                        <div className="min-w-0">
-                          {ci.section && (
-                            <span className="text-[11px] font-semibold text-indigo-600 uppercase mr-1.5">
-                              [{ci.section}]
-                            </span>
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          {canInteractiveMark && (
+                            <button
+                              type="button"
+                              aria-label={t('markPassedAria')}
+                              aria-pressed={isPassed}
+                              onClick={() =>
+                                updateChecklistSubItem(
+                                  selectedItem,
+                                  ci.id,
+                                  isPassed ? 'untested' : 'passed',
+                                )
+                              }
+                              className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                                isPassed
+                                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                                  : 'bg-white border-slate-300 text-slate-300 hover:border-emerald-400 hover:text-emerald-500'
+                              }`}
+                            >
+                              <Check className="w-6 h-6 stroke-[2.5]" />
+                            </button>
                           )}
-                          <span className="text-sm font-medium text-slate-900">{ci.title}</span>
-                          {ci.expectedHint && (
-                            <div className="text-xs text-slate-500">{ci.expectedHint}</div>
-                          )}
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            {ci.section && (
+                              <span className="text-[11px] font-semibold text-indigo-600 uppercase mr-1.5">
+                                [{ci.section}]
+                              </span>
+                            )}
+                            <span className="text-sm font-medium text-slate-900">{ci.title}</span>
+                            {ci.expectedHint && (
+                              <div className="text-xs text-slate-500 mt-0.5">{ci.expectedHint}</div>
+                            )}
+                          </div>
                         </div>
                         {canInteractiveMark ? (
-                          <div className="flex items-center gap-1 shrink-0">
-                            {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
+                          <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-1 shrink-0 w-full sm:w-auto">
+                            {(['failed', 'blocked', 'skipped'] as const).map((st) => (
                               <button
                                 key={st}
                                 type="button"
                                 onClick={() => updateChecklistSubItem(selectedItem, ci.id, st)}
-                                className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
+                                className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 rounded-lg text-xs font-medium border cursor-pointer text-center ${
                                   subStatus === st
                                     ? STATUS_STYLE[st] + ' border-current'
-                                    : 'bg-white text-slate-600 border-slate-200'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                                 }`}
                               >
-                                {st === 'passed'
-                                  ? t('checkPassShort')
-                                  : st === 'failed'
-                                    ? t('checkFailShort')
-                                    : st === 'blocked'
-                                      ? t('checkBlockShort')
-                                      : t('checkSkipShort')}
+                                {st === 'failed'
+                                  ? t('checkFailShort')
+                                  : st === 'blocked'
+                                    ? t('checkBlockShort')
+                                    : t('checkSkipShort')}
                               </button>
                             ))}
                           </div>
@@ -877,7 +974,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   <button
                     type="button"
                     onClick={() => saveNotes(selectedItem)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 cursor-pointer"
+                    className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 cursor-pointer"
                   >
                     {t('saveResult')}
                   </button>
@@ -897,7 +994,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   {t('attachments')}
                 </div>
                 {editable && (
-                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
                     <Paperclip className="w-3.5 h-3.5" />
                     <span>{uploadingFile ? t('uploading') : t('attachFile')}</span>
                     <input
@@ -1114,37 +1211,41 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               {editable && (
                 <form
                   onSubmit={(e) => handleAddIssue(e, selectedItem)}
-                  className="flex flex-wrap gap-2"
+                  className="flex flex-col sm:flex-row sm:flex-wrap gap-2"
                 >
-                  <select
-                    value={issueProvider}
-                    onChange={(e) => setIssueProvider(e.target.value as IssueProvider)}
-                    className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-                  >
-                    <option value="youtrack">YouTrack</option>
-                    <option value="jira">Jira</option>
-                    <option value="generic">URL</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={issueKey}
-                    onChange={(e) => setIssueKey(e.target.value)}
-                    placeholder={t('issueKeyPlaceholder')}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs w-36"
-                  />
-                  <input
-                    type="url"
-                    value={issueUrl}
-                    onChange={(e) => setIssueUrl(e.target.value)}
-                    placeholder={t('issueUrlPlaceholder')}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-[160px]"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50 cursor-pointer"
-                  >
-                    {t('addIssue')}
-                  </button>
+                  <div className="flex gap-2">
+                    <select
+                      value={issueProvider}
+                      onChange={(e) => setIssueProvider(e.target.value as IssueProvider)}
+                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                      <option value="youtrack">YouTrack</option>
+                      <option value="jira">Jira</option>
+                      <option value="generic">URL</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={issueKey}
+                      onChange={(e) => setIssueKey(e.target.value)}
+                      placeholder={t('issueKeyShortPlaceholder')}
+                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-0 sm:w-36 sm:flex-none"
+                    />
+                  </div>
+                  <div className="flex gap-2 flex-1 min-w-0">
+                    <input
+                      type="url"
+                      value={issueUrl}
+                      onChange={(e) => setIssueUrl(e.target.value)}
+                      placeholder={t('issueUrlPlaceholder')}
+                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-0"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50 cursor-pointer shrink-0"
+                    >
+                      {t('addIssue')}
+                    </button>
+                  </div>
                 </form>
               )}
               {editable && integrations.length === 0 && (

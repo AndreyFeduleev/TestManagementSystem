@@ -15,6 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
   Upload,
   X,
@@ -64,6 +65,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   const [tagFilter, setTagFilter] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [expandedSuites, setExpandedSuites] = useState<Set<string>>(new Set());
 
   const [editorState, setEditorState] = useState<{
@@ -434,7 +436,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
 
             {canWrite && (
               <div
-                className={`${isSelected ? 'flex' : 'flex lg:opacity-60 lg:group-hover:opacity-100'} items-center gap-0.5 shrink-0 transition-opacity`}
+                className={`${isSelected ? 'flex' : 'hidden lg:flex lg:opacity-60 lg:group-hover:opacity-100'} items-center gap-0.5 shrink-0 transition-opacity`}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -616,7 +618,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           >
             <Menu className="w-4 h-4" />
           </button>
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
               {project?.key ?? '...'}
             </span>
@@ -626,7 +628,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden md:flex items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/repository`)}
@@ -658,30 +660,32 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               onClick={() =>
                 setEditorState({ open: true, kind: 'case', editing: null })
               }
-              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
             >
-              {t('newCase')}
+              <span className="sm:hidden">{t('newCaseShort')}</span>
+              <span className="hidden sm:inline">{t('newCase')}</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 setEditorState({ open: true, kind: 'checklist', editing: null })
               }
-              className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-700 cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
             >
-              {t('newChecklist')}
+              <span className="sm:hidden">{t('newChecklistShort')}</span>
+              <span className="hidden sm:inline">{t('newChecklist')}</span>
             </button>
             <button
               type="button"
               onClick={() => setCsvOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 cursor-pointer"
+              className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{t('importCsv')}</span>
             </button>
           </>
         )}
-        <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+        <div className="hidden md:inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
           <span className="px-2.5 py-2 text-xs font-medium text-slate-500 bg-slate-50 border-r border-slate-200 inline-flex items-center gap-1">
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{t('exportLabel')}</span>
@@ -719,10 +723,11 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           <button
             type="button"
             onClick={openQuickRunPrompt}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-medium hover:bg-indigo-100 cursor-pointer ml-auto"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-medium hover:bg-indigo-100 cursor-pointer md:ml-auto whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>{t('startRun')}</span>
+            <span className="sm:hidden">{t('startRunShort')}</span>
+            <span className="hidden sm:inline">{t('startRun')}</span>
           </button>
         )}
       </div>
@@ -734,7 +739,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         </aside>
 
         {mobileDrawerOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 lg:hidden flex">
             <div className="w-72 bg-white h-full p-4 shadow-xl overflow-y-auto">
               <div className="flex justify-end mb-2">
                 <button
@@ -772,28 +777,42 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           )}
 
           {/* Filters */}
-          <div className="bg-white rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <input
-              type="text"
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-              placeholder={t('search')}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm sm:col-span-2"
-            />
+          <div className="bg-white rounded-xl border border-slate-200 p-2.5 sm:p-3 space-y-2 sm:space-y-0 sm:grid sm:grid-cols-4 sm:gap-2">
+            <div className="flex items-center gap-2 sm:col-span-2">
+              <input
+                type="text"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder={t('search')}
+                className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium shrink-0 cursor-pointer ${
+                  mobileFiltersOpen || kindFilter || priorityFilter || tagFilter
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-300 bg-white text-slate-700'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>{t('filtersBtn')}</span>
+              </button>
+            </div>
             <select
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+              className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm`}
             >
               <option value="">{t('allKinds')}</option>
               <option value="case">{t('kindCase')}</option>
               <option value="checklist">{t('kindChecklist')}</option>
             </select>
-            <div className="flex gap-2">
+            <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2`}>
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
               >
                 <option value="">{t('allPriorities')}</option>
                 <option value="critical">{tPriority('critical')}</option>
@@ -805,7 +824,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                 <select
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
+                  className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
                 >
                   <option value="">{t('allTags')}</option>
                   {tags.map((tg) => (
@@ -999,7 +1018,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         {canWrite && (
                           <span
                             title="Drag to folder"
-                            className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing"
+                            className="hidden lg:inline-flex text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing"
                           >
                             <GripVertical className="w-4 h-4" />
                           </span>
@@ -1067,10 +1086,11 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(item.id)}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-1"
+                              title={t('edit')}
+                              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-1"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              <span>{t('edit')}</span>
+                              <span className="hidden sm:inline">{t('edit')}</span>
                             </button>
                             <button
                               type="button"
