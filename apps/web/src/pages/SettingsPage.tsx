@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -269,6 +269,32 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           </div>
         )}
       </div>
+
+      {/* Backup & Recovery (Admin only) */}
+      {isAdmin && (
+        <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
+              <Download className="w-4 h-4 text-indigo-600" />
+              <span>{t('backupTitle')}</span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {t('backupHint')}{' '}
+              <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[11px] text-slate-700">
+                pnpm backup
+              </code>
+            </p>
+          </div>
+          <a
+            href={api.backupDownloadUrl()}
+            download
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            <span>{t('backupDownloadBtn')}</span>
+          </a>
+        </div>
+      )}
 
       {/* Self-service password change (multi-user) */}
       {health?.authMode === 'multi-user' && (

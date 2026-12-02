@@ -4,6 +4,7 @@ import {
   computeChecklistStatus,
   type CreateRunInput,
   type Priority,
+  type RerunFailedInput,
   type RunItemStatus,
   type SubItemResult,
   type TestItemKind,
@@ -15,6 +16,7 @@ import type {
   Database,
   IssueLinksTable,
   RunItemsTable,
+  TestItemsTable,
   TestRunsTable,
   TestStepsTable,
 } from '../db/types.js';
@@ -204,6 +206,82 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
   };
 }
 
+async function buildSnapshotsMap(db: Kysely<Database>, items: TestItemsTable[]) {
+  const snapshots = new Map<string, RunItemSnapshot>();
+  if (items.length === 0) return snapshots;
+
+  const selectedIds = items.map((i) => i.id);
+  const [steps, checklistItems, tagLinks] = await Promise.all([
+    db
+      .selectFrom('test_steps')
+      .selectAll()
+      .where('test_item_id', 'in', selectedIds)
+      .orderBy('position', 'asc')
+      .execute(),
+    db
+      .selectFrom('checklist_items')
+      .selectAll()
+      .where('test_item_id', 'in', selectedIds)
+      .orderBy('position', 'asc')
+      .execute(),
+    db
+      .selectFrom('test_item_tags')
+      .innerJoin('tags', 'tags.id', 'test_item_tags.tag_id')
+      .select(['test_item_tags.test_item_id as itemId', 'tags.name as name'])
+      .where('test_item_tags.test_item_id', 'in', selectedIds)
+      .orderBy('tags.name', 'asc')
+      .execute(),
+  ]);
+
+  const stepsByItem = new Map<string, TestStepsTable[]>();
+  for (const s of steps) {
+    const list = stepsByItem.get(s.test_item_id) ?? [];
+    list.push(s);
+    stepsByItem.set(s.test_item_id, list);
+  }
+
+  const checklistByItem = new Map<string, ChecklistItemsTable[]>();
+  for (const c of checklistItems) {
+    const list = checklistByItem.get(c.test_item_id) ?? [];
+    list.push(c);
+    checklistByItem.set(c.test_item_id, list);
+  }
+
+  const tagsByItem = new Map<string, string[]>();
+  for (const tl of tagLinks) {
+    const list = tagsByItem.get(tl.itemId) ?? [];
+    list.push(tl.name);
+    tagsByItem.set(tl.itemId, list);
+  }
+
+  for (const item of items) {
+    snapshots.set(item.id, {
+      code: item.code,
+      kind: item.kind,
+      title: item.title,
+      description: item.description,
+      preconditions: item.preconditions,
+      priority: item.priority,
+      tags: tagsByItem.get(item.id) ?? [],
+      steps: (stepsByItem.get(item.id) ?? []).map((s) => ({
+        id: s.id,
+        position: s.position,
+        action: s.action,
+        expectedResult: s.expected_result,
+      })),
+      checklistItems: (checklistByItem.get(item.id) ?? []).map((c) => ({
+        id: c.id,
+        section: c.section,
+        position: c.position,
+        title: c.title,
+        expectedHint: c.expected_hint,
+      })),
+    });
+  }
+
+  return snapshots;
+}
+
 export async function createTestRun(
   db: Kysely<Database>,
   projectId: string,
@@ -266,50 +344,7 @@ export async function createTestRun(
     throw new ServiceHttpError(400, 'No active test items selected for run');
   }
 
-  const selectedIds = selectedItems.map((i) => i.id);
-  const [steps, checklistItems, tagLinks] = await Promise.all([
-    db
-      .selectFrom('test_steps')
-      .selectAll()
-      .where('test_item_id', 'in', selectedIds)
-      .orderBy('position', 'asc')
-      .execute(),
-    db
-      .selectFrom('checklist_items')
-      .selectAll()
-      .where('test_item_id', 'in', selectedIds)
-      .orderBy('position', 'asc')
-      .execute(),
-    db
-      .selectFrom('test_item_tags')
-      .innerJoin('tags', 'tags.id', 'test_item_tags.tag_id')
-      .select(['test_item_tags.test_item_id as itemId', 'tags.name as name'])
-      .where('test_item_tags.test_item_id', 'in', selectedIds)
-      .orderBy('tags.name', 'asc')
-      .execute(),
-  ]);
-
-  const stepsByItem = new Map<string, TestStepsTable[]>();
-  for (const s of steps) {
-    const list = stepsByItem.get(s.test_item_id) ?? [];
-    list.push(s);
-    stepsByItem.set(s.test_item_id, list);
-  }
-
-  const checklistByItem = new Map<string, ChecklistItemsTable[]>();
-  for (const c of checklistItems) {
-    const list = checklistByItem.get(c.test_item_id) ?? [];
-    list.push(c);
-    checklistByItem.set(c.test_item_id, list);
-  }
-
-  const tagsByItem = new Map<string, string[]>();
-  for (const tl of tagLinks) {
-    const list = tagsByItem.get(tl.itemId) ?? [];
-    list.push(tl.name);
-    tagsByItem.set(tl.itemId, list);
-  }
-
+  const snapshots = await buildSnapshotsMap(db, selectedItems);
   const runId = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -332,47 +367,176 @@ export async function createTestRun(
     await trx
       .insertInto('run_items')
       .values(
-        selectedItems.map((item) => {
-          const snapshot: RunItemSnapshot = {
-            code: item.code,
-            kind: item.kind,
-            title: item.title,
-            description: item.description,
-            preconditions: item.preconditions,
-            priority: item.priority,
-            tags: tagsByItem.get(item.id) ?? [],
-            steps: (stepsByItem.get(item.id) ?? []).map((s) => ({
-              id: s.id,
-              position: s.position,
-              action: s.action,
-              expectedResult: s.expected_result,
-            })),
-            checklistItems: (checklistByItem.get(item.id) ?? []).map((c) => ({
-              id: c.id,
-              section: c.section,
-              position: c.position,
-              title: c.title,
-              expectedHint: c.expected_hint,
-            })),
-          };
-          return {
-            id: crypto.randomUUID(),
-            run_id: runId,
-            test_item_id: item.id,
-            snapshot_json: JSON.stringify(snapshot),
-            status: 'untested' as const,
-            item_results_json: null,
-            actual_result: null,
-            comment: null,
-            executed_by: null,
-            executed_at: null,
-          };
-        }),
+        selectedItems.map((item) => ({
+          id: crypto.randomUUID(),
+          run_id: runId,
+          test_item_id: item.id,
+          snapshot_json: JSON.stringify(snapshots.get(item.id)),
+          status: 'untested' as const,
+          item_results_json: null,
+          actual_result: null,
+          comment: null,
+          executed_by: null,
+          executed_at: null,
+        })),
       )
       .execute();
   });
 
   return getRunDetail(db, runId);
+}
+
+export async function rerunTestRun(
+  db: Kysely<Database>,
+  sourceRunId: string,
+  actorUserId: string | null,
+  input: RerunFailedInput,
+) {
+  const sourceRun = await db
+    .selectFrom('test_runs')
+    .selectAll()
+    .where('id', '=', sourceRunId)
+    .executeTakeFirst();
+
+  if (!sourceRun) {
+    throw new ServiceHttpError(404, 'Test run not found');
+  }
+
+  const matchedRunItems = await db
+    .selectFrom('run_items')
+    .selectAll()
+    .where('run_id', '=', sourceRunId)
+    .where('status', 'in', input.statuses)
+    .execute();
+
+  if (matchedRunItems.length === 0) {
+    throw new ServiceHttpError(400, 'No matching items to rerun');
+  }
+
+  const sourceTestItemIds = Array.from(
+    new Set(
+      matchedRunItems
+        .map((ri) => ri.test_item_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const activeItems =
+    sourceTestItemIds.length > 0
+      ? await db
+          .selectFrom('test_items')
+          .selectAll()
+          .where('id', 'in', sourceTestItemIds)
+          .where('deleted_at', 'is', null)
+          .execute()
+      : [];
+
+  const freshSnapshots = await buildSnapshotsMap(db, activeItems);
+
+  const matchedIds = matchedRunItems.map((ri) => ri.id);
+  const sourceLinks = await db
+    .selectFrom('issue_links')
+    .selectAll()
+    .where('run_item_id', 'in', matchedIds)
+    .orderBy('created_at', 'asc')
+    .execute();
+
+  const linksByOldRunItem = new Map<string, IssueLinksTable[]>();
+  for (const link of sourceLinks) {
+    if (!link.run_item_id) continue;
+    const list = linksByOldRunItem.get(link.run_item_id) ?? [];
+    list.push(link);
+    linksByOldRunItem.set(link.run_item_id, list);
+  }
+
+  const newRunId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const newTitle = input.title?.trim() || `${sourceRun.title} (Retest)`;
+  const newEnv = input.environment !== undefined ? input.environment : sourceRun.environment;
+
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto('test_runs')
+      .values({
+        id: newRunId,
+        project_id: sourceRun.project_id,
+        title: newTitle,
+        description: sourceRun.description,
+        environment: newEnv,
+        status: 'open',
+        created_by: actorUserId,
+        created_at: now,
+        closed_at: null,
+      })
+      .execute();
+
+    const newRunItemsRows: {
+      id: string;
+      run_id: string;
+      test_item_id: string | null;
+      snapshot_json: string;
+      status: 'untested';
+      item_results_json: null;
+      actual_result: null;
+      comment: null;
+      executed_by: null;
+      executed_at: null;
+    }[] = [];
+
+    const copiedIssueLinks: {
+      id: string;
+      project_id: string;
+      test_item_id: string | null;
+      run_item_id: string;
+      provider: IssueLinksTable['provider'];
+      external_key: string;
+      external_url: string | null;
+      cached_title: string | null;
+      cached_status: string | null;
+      synced_at: string | null;
+      created_at: string;
+    }[] = [];
+
+    for (const oldItem of matchedRunItems) {
+      const newRunItemId = crypto.randomUUID();
+      const fresh = oldItem.test_item_id ? freshSnapshots.get(oldItem.test_item_id) : undefined;
+      newRunItemsRows.push({
+        id: newRunItemId,
+        run_id: newRunId,
+        test_item_id: fresh ? oldItem.test_item_id : null,
+        snapshot_json: fresh ? JSON.stringify(fresh) : oldItem.snapshot_json,
+        status: 'untested',
+        item_results_json: null,
+        actual_result: null,
+        comment: null,
+        executed_by: null,
+        executed_at: null,
+      });
+
+      for (const link of linksByOldRunItem.get(oldItem.id) ?? []) {
+        copiedIssueLinks.push({
+          id: crypto.randomUUID(),
+          project_id: link.project_id,
+          test_item_id: fresh ? oldItem.test_item_id : null,
+          run_item_id: newRunItemId,
+          provider: link.provider,
+          external_key: link.external_key,
+          external_url: link.external_url,
+          cached_title: link.cached_title,
+          cached_status: link.cached_status,
+          synced_at: link.synced_at,
+          created_at: now,
+        });
+      }
+    }
+
+    await trx.insertInto('run_items').values(newRunItemsRows).execute();
+    if (copiedIssueLinks.length > 0) {
+      await trx.insertInto('issue_links').values(copiedIssueLinks).execute();
+    }
+  });
+
+  return getRunDetail(db, newRunId);
 }
 
 export async function updateRunItemResult(

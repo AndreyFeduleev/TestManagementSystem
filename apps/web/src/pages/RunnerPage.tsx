@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bug, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -412,6 +412,22 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     }
   };
 
+  const [rerunning, setRerunning] = useState(false);
+
+  const handleRerunFailed = async () => {
+    if (!run || rerunning) return;
+    setRerunning(true);
+    setActionError(null);
+    try {
+      const res = await api.rerunFailed(run.id);
+      onNavigate(`/runs/${res.run.id}`);
+    } catch (err) {
+      setActionError(formatError(err));
+    } finally {
+      setRerunning(false);
+    }
+  };
+
   const toggleRunStatus = async () => {
     if (!run) return;
     const nextStatus = run.status === 'open' ? 'closed' : 'open';
@@ -419,23 +435,94 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     setRun(res.run);
   };
 
-  if (loading || !run) {
-    return <div className="text-sm text-slate-500">{t('loading')}</div>;
-  }
-
-  const isClosed = run.status === 'closed';
+  const isClosed = run?.status === 'closed';
   const editable = canWrite && !isClosed;
   const canInteractiveMark = editable || (isViewerSandbox && !isClosed);
   const filteredItems =
     filter === 'all' ? items : items.filter((i) => i.status === filter);
   const selectedItem =
     filteredItems.find((i) => i.id === activeId) ?? filteredItems[0] ?? null;
-  const total = Math.max(run.stats.total, 1);
-  const completedCount = run.stats.total - run.stats.untested;
-  const progressPct = Math.round((completedCount / total) * 100);
   const nextUntestedItem = items.find(
     (i) => i.status === 'untested' && i.id !== selectedItem?.id,
   );
+
+  useEffect(() => {
+    if (loading || !run) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (bugModalOpen || Boolean(statusLinkId)) return;
+
+      const target = e.target as HTMLElement | null;
+      const active = document.activeElement as HTMLElement | null;
+      const isEditable = (el: HTMLElement | null) =>
+        Boolean(
+          el &&
+            (el.tagName === 'INPUT' ||
+              el.tagName === 'TEXTAREA' ||
+              el.tagName === 'SELECT' ||
+              el.isContentEditable),
+        );
+      if (isEditable(target) || isEditable(active)) return;
+
+      if (canInteractiveMark && selectedItem) {
+        if (e.code === 'Digit1') {
+          e.preventDefault();
+          void updateStatus(selectedItem, 'passed');
+          return;
+        }
+        if (e.code === 'Digit2') {
+          e.preventDefault();
+          void updateStatus(selectedItem, 'failed');
+          return;
+        }
+        if (e.code === 'Digit3') {
+          e.preventDefault();
+          void updateStatus(selectedItem, 'blocked');
+          return;
+        }
+        if (e.code === 'Digit4') {
+          e.preventDefault();
+          void updateStatus(selectedItem, 'skipped');
+          return;
+        }
+      }
+
+      if (e.code === 'KeyN' || e.code === 'ArrowRight') {
+        if (nextUntestedItem) {
+          e.preventDefault();
+          if (filter !== 'all' && filter !== 'untested') {
+            setFilter('all');
+          }
+          selectItem(nextUntestedItem);
+        } else if (filteredItems.length > 0 && selectedItem) {
+          const idx = filteredItems.findIndex((i) => i.id === selectedItem.id);
+          const next = filteredItems[idx + 1];
+          if (next) {
+            e.preventDefault();
+            selectItem(next);
+          }
+        }
+      } else if ((e.code === 'KeyP' || e.code === 'ArrowLeft') && filteredItems.length > 0 && selectedItem) {
+        const idx = filteredItems.findIndex((i) => i.id === selectedItem.id);
+        const prev = idx > 0 ? filteredItems[idx - 1] : undefined;
+        if (prev) {
+          e.preventDefault();
+          selectItem(prev);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  if (loading || !run) {
+    return <div className="text-sm text-slate-500">{t('loading')}</div>;
+  }
+
+  const total = Math.max(run.stats.total, 1);
+  const completedCount = run.stats.total - run.stats.untested;
+  const progressPct = Math.round((completedCount / total) * 100);
 
   return (
     <div className="space-y-4">
@@ -492,10 +579,21 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700">
               {progressPct}% {t('progressCompleted')}
             </span>
+            {canWrite && (run.stats.failed > 0 || run.stats.blocked > 0) && (
+              <button
+                type="button"
+                disabled={rerunning}
+                onClick={handleRerunFailed}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>{t('rerunFailed')}</span>
+              </button>
+            )}
             <a
               href={api.runReportHtmlUrl(runId)}
               target="_blank"
@@ -638,21 +736,29 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
             {/* Touch-friendly status buttons */}
             {canInteractiveMark && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => updateStatus(selectedItem, st)}
-                    className={`py-2.5 px-3 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
-                      selectedItem.status === st
-                        ? 'ring-2 ring-indigo-500 ' + STATUS_STYLE[st]
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {t(st)}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['passed', 'failed', 'blocked', 'skipped'] as const).map((st, idx) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateStatus(selectedItem, st)}
+                      className={`py-2.5 px-3 rounded-lg text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                        selectedItem.status === st
+                          ? 'ring-2 ring-indigo-500 ' + STATUS_STYLE[st]
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{t(st)}</span>
+                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/5 border border-black/10 text-slate-500">
+                        {idx + 1}
+                      </kbd>
+                    </button>
+                  ))}
+                </div>
+                <div className="hidden sm:block text-[11px] text-slate-400">
+                  {t('runnerHotkeysHint')}
+                </div>
               </div>
             )}
 

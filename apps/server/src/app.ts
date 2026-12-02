@@ -14,6 +14,7 @@ import type { AppConfig } from './config.js';
 import type { DbHandle } from './db/connection.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerBackupRoutes } from './routes/backup.js';
 import { registerCsvRoutes } from './routes/csv.js';
 import { registerFormatRoutes } from './routes/formats.js';
 import { registerIntegrationRoutes } from './routes/integrations.js';
@@ -129,6 +130,7 @@ export async function buildApp({
   const resolvedStorage =
     storage ?? new LocalDiskStorage(path.join(config.DATA_DIR, 'uploads'));
   await registerAttachmentRoutes(app, config, dbHandle, resolvedStorage);
+  await registerBackupRoutes(app, config, dbHandle);
 
   const resolvedDist =
     webDistDir ??

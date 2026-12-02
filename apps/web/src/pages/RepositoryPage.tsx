@@ -8,6 +8,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  GripVertical,
   Inbox,
   Layers,
   Menu,
@@ -88,10 +89,18 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   } | null>(null);
   const [promptLoading, setPromptLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [draggingIds, setDraggingIds] = useState<string[]>([]);
+  const [dropTargetSuite, setDropTargetSuite] = useState<string | null>(null);
 
   const canWrite = can(user.role, 'items.write');
   const canPurge = can(user.role, 'items.purge');
   const canRun = can(user.role, 'runs.write');
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [projectId, selectedSuite, trashMode]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -121,6 +130,120 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const toggleSelectItem = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (items.length === 0) return;
+    const visibleIds = items.map((i) => i.id);
+    const allSelected = visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds(allSelected ? [] : visibleIds);
+  };
+
+  const handleBulkMove = async (targetSuiteId: string | null, idsOverride?: string[]) => {
+    const targetIds = idsOverride ?? selectedIds;
+    if (targetIds.length === 0) return;
+    setActionError(null);
+    setBulkBusy(true);
+    try {
+      await api.bulkItemsAction(projectId, {
+        itemIds: targetIds,
+        action: 'move',
+        suiteId: targetSuiteId,
+      });
+      setSelectedIds([]);
+      await loadData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkPriority = async (priority: Priority) => {
+    if (selectedIds.length === 0) return;
+    setActionError(null);
+    setBulkBusy(true);
+    try {
+      await api.bulkItemsAction(projectId, {
+        itemIds: selectedIds,
+        action: 'set_priority',
+        priority,
+      });
+      setSelectedIds([]);
+      await loadData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const openBulkTagsPrompt = () => {
+    if (selectedIds.length === 0) return;
+    setPromptState({
+      title: t('bulkAddTagsTitle'),
+      label: t('bulkAddTags'),
+      placeholder: t('bulkAddTagsPlaceholder'),
+      initialValue: '',
+      confirmLabel: t('save'),
+      onSubmit: async (val) => {
+        const parsedTags = val
+          .split(/[,;]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (parsedTags.length === 0) return;
+        await api.bulkItemsAction(projectId, {
+          itemIds: selectedIds,
+          action: 'add_tags',
+          tags: parsedTags,
+        });
+        setSelectedIds([]);
+        await loadData();
+      },
+    });
+  };
+
+  const openBulkRunPrompt = () => {
+    if (selectedIds.length === 0) return;
+    setPromptState({
+      title: t('startRun'),
+      description: `${t('bulkSelectedCount')}: ${selectedIds.length}`,
+      label: t('startRunLabel'),
+      initialValue: `${project?.key ?? 'RUN'} Selected (${selectedIds.length})`,
+      confirmLabel: t('create'),
+      onSubmit: async (title) => {
+        const created = await api.createRun(projectId, {
+          title,
+          itemIds: selectedIds,
+        });
+        setSelectedIds([]);
+        onNavigate(`/runs/${created.run.id}`);
+      },
+    });
+  };
+
+  const handleBulkTrash = async () => {
+    if (selectedIds.length === 0) return;
+    setActionError(null);
+    setBulkBusy(true);
+    try {
+      await api.bulkItemsAction(projectId, {
+        itemIds: selectedIds,
+        action: 'trash',
+      });
+      setSelectedIds([]);
+      await loadData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const openCreateSuitePrompt = (parentId: string | null) => {
     setPromptState({
@@ -251,12 +374,30 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
       return (
         <div key={s.id}>
           <div
-            className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-md text-sm cursor-pointer ${
-              isSelected
-                ? 'bg-indigo-50 text-indigo-700 font-medium'
-                : 'text-slate-700 hover:bg-slate-100'
+            className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
+              dropTargetSuite === s.id
+                ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
+                : isSelected
+                  ? 'bg-indigo-50 text-indigo-700 font-medium'
+                  : 'text-slate-700 hover:bg-slate-100'
             }`}
             style={{ paddingLeft: `${8 + depth * 12}px` }}
+            onDragOver={(e) => {
+              if (!canWrite || trashMode || draggingIds.length === 0) return;
+              e.preventDefault();
+              setDropTargetSuite(s.id);
+            }}
+            onDragLeave={() => {
+              if (dropTargetSuite === s.id) setDropTargetSuite(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDropTargetSuite(null);
+              if (!canWrite || trashMode || draggingIds.length === 0) return;
+              const ids = [...draggingIds];
+              setDraggingIds([]);
+              void handleBulkMove(s.id, ids);
+            }}
             onClick={() => {
               setTrashMode(false);
               setSelectedSuite(s.id);
@@ -371,15 +512,33 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         </button>
         <button
           type="button"
+          onDragOver={(e) => {
+            if (!canWrite || trashMode || draggingIds.length === 0) return;
+            e.preventDefault();
+            setDropTargetSuite('root');
+          }}
+          onDragLeave={() => {
+            if (dropTargetSuite === 'root') setDropTargetSuite(null);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropTargetSuite(null);
+            if (!canWrite || trashMode || draggingIds.length === 0) return;
+            const ids = [...draggingIds];
+            setDraggingIds([]);
+            void handleBulkMove(null, ids);
+          }}
           onClick={() => {
             setTrashMode(false);
             setSelectedSuite('root');
             setMobileDrawerOpen(false);
           }}
-          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
-            !trashMode && selectedSuite === 'root'
-              ? 'bg-indigo-50 text-indigo-700 font-medium'
-              : 'text-slate-700 hover:bg-slate-100'
+          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
+            dropTargetSuite === 'root'
+              ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
+              : !trashMode && selectedSuite === 'root'
+                ? 'bg-indigo-50 text-indigo-700 font-medium'
+                : 'text-slate-700 hover:bg-slate-100'
           }`}
         >
           <Inbox className="w-3.5 h-3.5 shrink-0" />
@@ -699,12 +858,161 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             )
           ) : (
             <div className="space-y-2">
-              {items.map((item) => (
+              {!trashMode && (canWrite || canRun) && items.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                  <label className="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={
+                        items.length > 0 &&
+                        items.every((it) => selectedIds.includes(it.id))
+                      }
+                      onChange={toggleSelectAll}
+                    />
+                    <span>
+                      {t('bulkSelectAll')} ({items.length})
+                    </span>
+                  </label>
+                  {selectedIds.length > 0 && (
+                    <span className="font-semibold text-indigo-700">
+                      {t('bulkSelectedCount')}: {selectedIds.length}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {!trashMode && selectedIds.length > 0 && (
+                <div className="sticky top-2 z-20 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 shadow-sm flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-2 py-1 rounded-md bg-indigo-600 text-white font-semibold">
+                    {t('bulkSelectedCount')}: {selectedIds.length}
+                  </span>
+                  {canWrite && (
+                    <>
+                      <select
+                        disabled={bulkBusy}
+                        value=""
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (!v) return;
+                          void handleBulkMove(v === '__root__' ? null : v);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-800 font-medium"
+                      >
+                        <option value="">{t('bulkMoveTo')}</option>
+                        <option value="__root__">{t('rootItems')}</option>
+                        {suites.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.title}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        disabled={bulkBusy}
+                        value=""
+                        onChange={(e) => {
+                          const v = e.target.value as Priority | '';
+                          if (!v) return;
+                          void handleBulkPriority(v);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-800 font-medium"
+                      >
+                        <option value="">{t('bulkSetPriority')}</option>
+                        <option value="critical">{tPriority('critical')}</option>
+                        <option value="high">{tPriority('high')}</option>
+                        <option value="medium">{tPriority('medium')}</option>
+                        <option value="low">{tPriority('low')}</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={openBulkTagsPrompt}
+                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-700 font-medium hover:bg-indigo-100 cursor-pointer"
+                      >
+                        {t('bulkAddTags')}
+                      </button>
+                    </>
+                  )}
+                  {canRun && (
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={openBulkRunPrompt}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 cursor-pointer"
+                    >
+                      <Play className="w-3 h-3" />
+                      <span>{t('bulkStartRun')}</span>
+                    </button>
+                  )}
+                  {canWrite && (
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() =>
+                        setConfirmAction({
+                          title: t('confirmDeleteTitle'),
+                          message: `${t('bulkConfirmTrash')} (${selectedIds.length})`,
+                          run: handleBulkTrash,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 font-medium hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{t('bulkTrash')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="ml-auto px-2 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    {t('bulkClear')}
+                  </button>
+                </div>
+              )}
+
+              {items.map((item) => {
+                const isChecked = selectedIds.includes(item.id);
+                return (
                 <div
                   key={item.id}
-                  className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition-colors"
+                  draggable={!trashMode && canWrite}
+                  onDragStart={(e) => {
+                    if (trashMode || !canWrite) return;
+                    const ids = isChecked && selectedIds.length > 0 ? selectedIds : [item.id];
+                    setDraggingIds(ids);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', ids.join(','));
+                  }}
+                  onDragEnd={() => {
+                    setDraggingIds([]);
+                    setDropTargetSuite(null);
+                  }}
+                  className={`bg-white rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                    isChecked
+                      ? 'border-indigo-400 bg-indigo-50/30'
+                      : 'border-slate-200 hover:border-indigo-300'
+                  }`}
                 >
-                  <div className="space-y-1 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    {!trashMode && (canWrite || canRun) && (
+                      <div className="flex items-center gap-1 pt-0.5 shrink-0">
+                        {canWrite && (
+                          <span
+                            title="Drag to folder"
+                            className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </span>
+                        )}
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectItem(item.id)}
+                          className="cursor-pointer"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
                         {item.code}
@@ -748,6 +1056,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         ))}
                       </div>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -819,7 +1128,8 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

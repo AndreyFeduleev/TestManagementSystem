@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   CreateIssueLinkInputSchema,
   CreateRunInputSchema,
+  RerunFailedInputSchema,
   UpdateRunInputSchema,
   UpdateRunItemInputSchema,
 } from '@testfed/shared';
@@ -19,6 +20,7 @@ import {
   computeRunStats,
   createTestRun,
   getRunDetail,
+  rerunTestRun,
   serializeRun,
   updateRunItemResult,
 } from '../services/runsService.js';
@@ -165,6 +167,42 @@ export async function registerRunRoutes(
 
       const detail = await getRunDetail(dbHandle.db, runId);
       return reply.send(detail);
+    },
+  );
+
+  app.post<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId/rerun',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { runId } = request.params;
+      const existing = await dbHandle.db
+        .selectFrom('test_runs')
+        .select(['id', 'project_id'])
+        .where('id', '=', runId)
+        .executeTakeFirst();
+
+      if (!existing) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+      await assertProjectAccess(dbHandle.db, request.currentUser, existing.project_id);
+
+      const input = RerunFailedInputSchema.parse(request.body ?? {});
+      const detail = await rerunTestRun(
+        dbHandle.db,
+        runId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.rerun',
+        entityType: 'test_run',
+        entityId: detail?.run.id ?? null,
+        metadata: { sourceRunId: runId, total: detail?.run.stats.total ?? 0 },
+      });
+
+      return reply.code(201).send(detail);
     },
   );
 

@@ -1,6 +1,6 @@
 {
   "name": "testfed",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "benchmark": "pnpm --filter @testfed/server benchmark",
+    "backup": "pnpm --filter @testfed/server backup",
     "start": "pnpm --filter @testfed/server start"
   },
   "pnpm": {

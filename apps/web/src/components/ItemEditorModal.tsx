@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, FileText, History, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, FileText, GripVertical, History, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { ConfirmModal } from './ConfirmModal';
@@ -173,12 +173,30 @@ export function ItemEditorModal({
     }
   };
 
+  const [dragHandleActiveIdx, setDragHandleActiveIdx] = useState<number | null>(null);
+  const [dragSourceIdx, setDragSourceIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  const reorderList = <T,>(list: T[], from: number, to: number): T[] => {
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) {
+      return list;
+    }
+    const next = [...list];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved!);
+    return next;
+  };
+
   const moveStep = (index: number, delta: number) => {
-    const next = [...steps];
     const target = index + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target]!, next[index]!];
-    setSteps(next);
+    if (target < 0 || target >= steps.length) return;
+    setSteps(reorderList(steps, index, target));
+  };
+
+  const moveChecklistItem = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= checklistItems.length) return;
+    setChecklistItems(reorderList(checklistItems, index, target));
   };
 
   const applyBulkPaste = () => {
@@ -536,10 +554,46 @@ export function ItemEditorModal({
                 {steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2"
+                    draggable={dragHandleActiveIdx === idx}
+                    onDragStart={(e) => {
+                      setDragSourceIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
+                    onDragOver={(e) => {
+                      if (dragSourceIdx === null) return;
+                      e.preventDefault();
+                      setDragOverIdx(idx);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragSourceIdx !== null && dragSourceIdx !== idx) {
+                        setSteps(reorderList(steps, dragSourceIdx, idx));
+                      }
+                      setDragSourceIdx(null);
+                      setDragOverIdx(null);
+                      setDragHandleActiveIdx(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragSourceIdx(null);
+                      setDragOverIdx(null);
+                      setDragHandleActiveIdx(null);
+                    }}
+                    className={`p-2.5 rounded-lg border flex flex-col sm:flex-row sm:items-center gap-2 transition-colors ${
+                      dragOverIdx === idx && dragSourceIdx !== idx
+                        ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-300'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
                   >
-                    <div className="w-7 shrink-0 text-xs font-semibold text-slate-500">
-                      #{idx + 1}
+                    <div className="flex items-center gap-1 w-11 shrink-0 text-xs font-semibold text-slate-500">
+                      <span
+                        onMouseDown={() => setDragHandleActiveIdx(idx)}
+                        onMouseUp={() => setDragHandleActiveIdx(null)}
+                        className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+                      >
+                        <GripVertical className="w-3.5 h-3.5" />
+                      </span>
+                      <span>#{idx + 1}</span>
                     </div>
                     <div className="flex-1 min-w-0">
                       <input
@@ -648,8 +702,44 @@ export function ItemEditorModal({
               {checklistItems.map((ci, idx) => (
                 <div
                   key={idx}
-                  className="p-2 rounded-lg bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-[1fr_2fr_1.2fr_auto] gap-2 items-center"
+                  draggable={dragHandleActiveIdx === idx}
+                  onDragStart={(e) => {
+                    setDragSourceIdx(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(idx));
+                  }}
+                  onDragOver={(e) => {
+                    if (dragSourceIdx === null) return;
+                    e.preventDefault();
+                    setDragOverIdx(idx);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragSourceIdx !== null && dragSourceIdx !== idx) {
+                      setChecklistItems(reorderList(checklistItems, dragSourceIdx, idx));
+                    }
+                    setDragSourceIdx(null);
+                    setDragOverIdx(null);
+                    setDragHandleActiveIdx(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragSourceIdx(null);
+                    setDragOverIdx(null);
+                    setDragHandleActiveIdx(null);
+                  }}
+                  className={`p-2 rounded-lg border grid grid-cols-1 sm:grid-cols-[auto_1fr_2fr_1.2fr_auto] gap-2 items-center transition-colors ${
+                    dragOverIdx === idx && dragSourceIdx !== idx
+                      ? 'bg-indigo-50 border-indigo-400 ring-2 ring-indigo-300'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
                 >
+                  <span
+                    onMouseDown={() => setDragHandleActiveIdx(idx)}
+                    onMouseUp={() => setDragHandleActiveIdx(null)}
+                    className="hidden sm:inline-flex text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+                  >
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </span>
                   <div>
                     <input
                       type="text"
@@ -698,7 +788,21 @@ export function ItemEditorModal({
                       className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-sm"
                     />
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex items-center justify-end gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => moveChecklistItem(idx, -1)}
+                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveChecklistItem(idx, 1)}
+                      className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() =>

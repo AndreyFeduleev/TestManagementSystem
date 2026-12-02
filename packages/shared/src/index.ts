@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 
 export const UserRoleSchema = z.enum(['admin', 'lead', 'tester', 'viewer']);
 export type UserRole = z.infer<typeof UserRoleSchema>;
@@ -629,3 +629,23 @@ export interface ImportExportDriver<TOptions = Record<string, unknown>, TResult 
   exportData(payload: unknown, options?: TOptions): Promise<Uint8Array | string>;
   importData(input: Uint8Array | string, options?: TOptions): Promise<TResult>;
 }
+
+// v0.5.0 Personal Productivity: Bulk Actions & Rerun Failed
+export const BulkItemsActionInputSchema = z.object({
+  itemIds: z.array(z.string().min(1)).min(1).max(200),
+  action: z.enum(['move', 'set_priority', 'add_tags', 'trash']),
+  suiteId: z.string().nullable().optional(),
+  priority: PrioritySchema.optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+});
+export type BulkItemsActionInput = z.infer<typeof BulkItemsActionInputSchema>;
+
+export const RerunFailedInputSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  environment: z.string().trim().max(120).nullable().optional(),
+  statuses: z
+    .array(z.enum(['failed', 'blocked', 'skipped', 'untested']))
+    .min(1)
+    .default(['failed', 'blocked']),
+});
+export type RerunFailedInput = z.infer<typeof RerunFailedInputSchema>;

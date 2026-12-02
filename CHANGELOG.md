@@ -7,7 +7,23 @@
 
 ## [Unreleased]
 
+---
+
+## [0.5.0] — 2026-12-02
+
 ### Добавлено (Added)
+- **Массовые операции (Bulk Actions) в библиотеке тестов:**
+  - Новый эндпоинт `POST /api/v1/projects/:projectId/items/bulk` (`move`, `set_priority`, `add_tags`, `trash`) и панель массовых действий в [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) с выбором чекбоксами и мгновенным запуском прогона по выбранным тестам.
+- **Drag & Drop в библиотеке и редакторе:**
+  - Перетаскивание карточек тестов (или всей выделенной группы) в папки боковой панели и «Без раздела».
+  - Перетаскивание шагов и пунктов чек-листа в [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) (плюс кнопки `↑ / ↓` для чек-листов).
+- **Перезапуск упавших и заблокированных тестов (`Rerun Failed / Blocked`):**
+  - Эндпоинт `POST /api/v1/runs/:runId/rerun` и функция `rerunTestRun` (переносит актуальные снапшоты и привязанные баги YouTrack/Jira, а при удалённом исходном тесте использует снапшот прошлого прогона).
+  - Кнопка **«Перезапустить упавшие»** на карточке прогона и в шапке Runner.
+- **Горячие клавиши в Runner:** `1–4` для статусов (`Успешно`, `Провален`, `Заблокирован`, `Пропущен`), `N`/`→` для следующего непройденного теста и `P`/`←` для предыдущего (работает на любой раскладке клавиатуры и отключается при вводе в поля).
+- **Полное резервное копирование (ZIP-бэкап из UI и CLI):**
+  - Сервис [`backupService.ts`](apps/server/src/services/backupService.ts) и встроенный ZIP-сборщик [`zipBuilder.ts`](apps/server/src/services/zipBuilder.ts) формируют архив с `manifest.json`, консистентным снимком `tms.db` (через `better-sqlite3` `.backup()`) или JSON-экспортами проектов и всеми файлами из `uploads/`.
+  - Эндпоинт `GET /api/v1/admin/backup` (только `admin`), карточка в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) и CLI-скрипт `pnpm backup` ([`backup.ts`](apps/server/src/scripts/backup.ts)).
 - **Обязательные кастомные поля YouTrack при создании бага:**
   - Новый эндпоинт `GET /api/v1/integrations/:integrationId/fields` и метод `YouTrackAdapter.getRequiredFields()` загружают обязательные поля проекта (`canBeEmpty = false`) и их допустимые значения.
   - При ошибке `HTTP 400` от YouTrack с `error_field` (например, `Field required: System`) сервер возвращает структурированный ответ `{ details: { missingField } }`, а форма в Runner автоматически добавляет недостающее поле (plus кнопка **«+ Добавить поле трекера»**).

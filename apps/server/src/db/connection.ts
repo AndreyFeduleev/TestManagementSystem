@@ -10,6 +10,8 @@ import type { Database } from './types.js';
 export interface DbHandle {
   db: Kysely<Database>;
   dialect: DbDialect;
+  sqlite?: DatabaseConstructor.Database;
+  sqlitePath?: string;
   close: () => Promise<void>;
 }
 
@@ -57,6 +59,8 @@ export function createDatabase(config: AppConfig): DbHandle {
   return {
     db,
     dialect: 'sqlite',
+    sqlite,
+    sqlitePath,
     close: async () => {
       await db.destroy();
     },

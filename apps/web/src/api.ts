@@ -422,6 +422,7 @@ export const api = {
       title: string;
       environment?: string | null;
       suiteIds?: string[];
+      itemIds?: string[];
       includeAllActive?: boolean;
     },
   ) =>
@@ -592,4 +593,34 @@ export const api = {
     apiFetch<{ ok: boolean }>(`/api/v1/integrations/${integrationId}`, {
       method: 'DELETE',
     }),
+
+  bulkItemsAction: (
+    projectId: string,
+    payload: {
+      itemIds: string[];
+      action: 'move' | 'set_priority' | 'add_tags' | 'trash';
+      suiteId?: string | null;
+      priority?: 'critical' | 'high' | 'medium' | 'low';
+      tags?: string[];
+    },
+  ) =>
+    apiFetch<{ affected: number }>(`/api/v1/projects/${projectId}/items/bulk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  rerunFailed: (
+    runId: string,
+    payload?: {
+      title?: string;
+      environment?: string | null;
+      statuses?: ('failed' | 'blocked' | 'skipped' | 'untested')[];
+    },
+  ) =>
+    apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/runs/${runId}/rerun`, {
+      method: 'POST',
+      body: JSON.stringify(payload ?? {}),
+    }),
+
+  backupDownloadUrl: () => '/api/v1/admin/backup',
 };

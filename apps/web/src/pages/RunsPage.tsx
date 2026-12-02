@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bug, Play, Plus, Search, Trash2, X } from 'lucide-react';
+import { Bug, Play, Plus, RotateCw, Search, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useI18n } from '../i18n';
@@ -560,6 +560,23 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  {canWrite && (r.stats.failed > 0 || r.stats.blocked > 0) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await api.rerunFailed(r.id);
+                          onNavigate(`/runs/${res.run.id}`);
+                        } catch (err) {
+                          setError(formatError(err));
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer flex items-center gap-1"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                      <span>{t('rerunFailed')}</span>
+                    </button>
+                  )}
                   <a
                     href={api.runReportHtmlUrl(r.id)}
                     target="_blank"

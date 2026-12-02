@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import {
+  BulkItemsActionInputSchema,
   CopyTestItemInputSchema,
   CreateTestItemInputSchema,
   PrioritySchema,
@@ -609,6 +610,118 @@ export async function registerTestItemRoutes(
 
       const item = await getTestItemDetail(dbHandle.db, itemId);
       return reply.send({ item, restoredFromVersion, newVersion });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/items/bulk',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+
+      const project = await dbHandle.db
+        .selectFrom('projects')
+        .select('id')
+        .where('id', '=', projectId)
+        .executeTakeFirst();
+      if (!project) {
+        return reply.code(404).send({ error: 'Project not found' });
+      }
+
+      const input = BulkItemsActionInputSchema.parse(request.body);
+      const uniqueIds = Array.from(new Set(input.itemIds));
+
+      const matched = await dbHandle.db
+        .selectFrom('test_items')
+        .select(['id'])
+        .where('project_id', '=', projectId)
+        .where('deleted_at', 'is', null)
+        .where('id', 'in', uniqueIds)
+        .execute();
+
+      if (matched.length === 0) {
+        return reply.send({ affected: 0 });
+      }
+
+      const matchedIds = matched.map((r) => r.id);
+      const now = new Date().toISOString();
+
+      if (input.action === 'move') {
+        const targetSuiteId = input.suiteId ?? null;
+        if (targetSuiteId !== null) {
+          const suite = await dbHandle.db
+            .selectFrom('suites')
+            .select('id')
+            .where('id', '=', targetSuiteId)
+            .where('project_id', '=', projectId)
+            .executeTakeFirst();
+          if (!suite) {
+            return reply.code(404).send({ error: 'Suite not found in project' });
+          }
+        }
+        await dbHandle.db
+          .updateTable('test_items')
+          .set({ suite_id: targetSuiteId, updated_at: now })
+          .where('id', 'in', matchedIds)
+          .execute();
+      } else if (input.action === 'set_priority') {
+        if (!input.priority) {
+          return reply.code(400).send({ error: 'priority is required for set_priority action' });
+        }
+        await dbHandle.db
+          .updateTable('test_items')
+          .set({ priority: input.priority, updated_at: now })
+          .where('id', 'in', matchedIds)
+          .execute();
+      } else if (input.action === 'add_tags') {
+        if (!input.tags || input.tags.length === 0) {
+          return reply.code(400).send({ error: 'tags are required for add_tags action' });
+        }
+        const existingTagRows = await dbHandle.db
+          .selectFrom('test_item_tags')
+          .innerJoin('tags', 'tags.id', 'test_item_tags.tag_id')
+          .select(['test_item_tags.test_item_id as itemId', 'tags.name as name'])
+          .where('test_item_tags.test_item_id', 'in', matchedIds)
+          .execute();
+
+        const existingByItem = new Map<string, string[]>();
+        for (const row of existingTagRows) {
+          const list = existingByItem.get(row.itemId) ?? [];
+          list.push(row.name);
+          existingByItem.set(row.itemId, list);
+        }
+
+        await dbHandle.db.transaction().execute(async (trx) => {
+          for (const id of matchedIds) {
+            const merged = Array.from(
+              new Set([...(existingByItem.get(id) ?? []), ...input.tags!]),
+            );
+            await syncItemTags(trx, projectId, id, merged);
+          }
+          await trx
+            .updateTable('test_items')
+            .set({ updated_at: now })
+            .where('id', 'in', matchedIds)
+            .execute();
+        });
+      } else if (input.action === 'trash') {
+        await dbHandle.db
+          .updateTable('test_items')
+          .set({ deleted_at: now, updated_at: now })
+          .where('id', 'in', matchedIds)
+          .execute();
+      }
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: `items.bulk_${input.action}`,
+        entityType: 'project',
+        entityId: projectId,
+        metadata: { count: matchedIds.length, suiteId: input.suiteId, priority: input.priority },
+      });
+
+      return reply.send({ affected: matchedIds.length });
     },
   );
 }
