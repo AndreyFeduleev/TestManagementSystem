@@ -149,6 +149,7 @@ export interface RunItemsTable {
   executed_at: string | null;
   result_source: RunResultSource | null;
   automation_result_id: string | null;
+  assigned_to: string | null;
 }
 
 export interface IntegrationsTable {

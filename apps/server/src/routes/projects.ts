@@ -13,6 +13,7 @@ import type { DbHandle } from '../db/connection.js';
 import type { ProjectsTable } from '../db/types.js';
 import { recordTestItemRevision } from '../services/revisionService.js';
 import { syncItemTags } from '../services/repositoryService.js';
+import { getProjectDashboard } from '../services/dashboardService.js';
 
 async function serializeProjectWithCounts(
   dbHandle: DbHandle,
@@ -535,6 +536,17 @@ export async function registerProjectRoutes(
       });
 
       return reply.send({ memberIds: uniqueIds });
+    },
+  );
+
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/dashboard',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const dashboard = await getProjectDashboard(dbHandle.db, projectId);
+      return reply.send(dashboard);
     },
   );
 }

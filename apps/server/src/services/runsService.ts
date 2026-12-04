@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import {
   computeChecklistStatus,
   type AutomationAttachmentRecord,
+  type BulkAssignRunItemsInput,
   type CreateRunInput,
   type Priority,
   type RerunFailedInput,
@@ -87,6 +88,7 @@ export function serializeRunItem(
   issueLinks: IssueLinksTable[],
   attachments: AttachmentsTable[] = [],
   lastAutomation: RunItemAutomationSummary | null = null,
+  assignedUser: { id: string; displayName: string } | null = null,
 ) {
   let snapshot: RunItemSnapshot;
   try {
@@ -127,6 +129,8 @@ export function serializeRunItem(
     executedAt: row.executed_at,
     resultSource: row.result_source,
     automationResultId: row.automation_result_id,
+    assignedTo: row.assigned_to,
+    assignedToName: assignedUser?.displayName ?? null,
     lastAutomation,
     issueLinks: issueLinks.map((l) => ({
       id: l.id,
@@ -145,6 +149,23 @@ export function serializeRunItem(
       url: `/api/v1/attachments/${a.id}/content`,
     })),
   };
+}
+
+async function loadAssignedUsersMap(
+  db: Kysely<Database>,
+  userIds: string[],
+): Promise<Map<string, { id: string; displayName: string }>> {
+  const map = new Map<string, { id: string; displayName: string }>();
+  if (userIds.length === 0) return map;
+  const rows = await db
+    .selectFrom('users')
+    .select(['id', 'display_name'])
+    .where('id', 'in', userIds)
+    .execute();
+  for (const r of rows) {
+    map.set(r.id, { id: r.id, displayName: r.display_name });
+  }
+  return map;
 }
 
 async function loadLastAutomationMap(
@@ -245,7 +266,14 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
         .filter((id): id is string => Boolean(id)),
     ),
   );
-  const [issueLinks, attachments, lastAutomationMap] = await Promise.all([
+  const assignedUserIds = Array.from(
+    new Set(
+      runItems
+        .map((r) => r.assigned_to)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const [issueLinks, attachments, lastAutomationMap, assignedUsersMap] = await Promise.all([
     runItemIds.length > 0
       ? db
           .selectFrom('issue_links')
@@ -263,6 +291,7 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
           .execute()
       : Promise.resolve([]),
     loadLastAutomationMap(db, automationResultIds),
+    loadAssignedUsersMap(db, assignedUserIds),
   ]);
 
   const linksByRunItem = new Map<string, IssueLinksTable[]>();
@@ -290,6 +319,7 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
         linksByRunItem.get(r.id) ?? [],
         attachmentsByRunItem.get(r.id) ?? [],
         r.automation_result_id ? (lastAutomationMap.get(r.automation_result_id) ?? null) : null,
+        r.assigned_to ? (assignedUsersMap.get(r.assigned_to) ?? null) : null,
       ),
     ),
   };
@@ -469,6 +499,7 @@ export async function createTestRun(
           executed_at: null,
           result_source: null,
           automation_result_id: null,
+          assigned_to: null,
         })),
       )
       .execute();
@@ -574,6 +605,7 @@ export async function rerunTestRun(
       executed_at: null;
       result_source: null;
       automation_result_id: null;
+      assigned_to: null;
     }[] = [];
 
     const copiedIssueLinks: {
@@ -606,6 +638,7 @@ export async function rerunTestRun(
         executed_at: null,
         result_source: null,
         automation_result_id: null,
+        assigned_to: null,
       });
 
       for (const link of linksByOldRunItem.get(oldItem.id) ?? []) {
@@ -692,10 +725,24 @@ export async function updateRunItemResult(
       );
     }
 
+    if (input.assignedTo !== undefined && input.assignedTo !== null) {
+      const targetUser = await trx
+        .selectFrom('users')
+        .select(['id', 'is_active'])
+        .where('id', '=', input.assignedTo)
+        .executeTakeFirst();
+      if (!targetUser || targetUser.is_active !== 1) {
+        throw new ServiceHttpError(400, 'Assigned user not found or inactive');
+      }
+    }
+
     const isStatusChange =
       input.status !== undefined ||
       input.subItemPatch !== undefined ||
       input.itemResults !== undefined;
+
+    const isExecutionChange =
+      isStatusChange || input.actualResult !== undefined || input.comment !== undefined;
 
     const now = new Date().toISOString();
     await trx
@@ -709,9 +756,10 @@ export async function updateRunItemResult(
         actual_result:
           input.actualResult !== undefined ? input.actualResult : existing.actual_result,
         comment: input.comment !== undefined ? input.comment : existing.comment,
-        executed_by: actorUserId,
-        executed_at: now,
+        executed_by: isExecutionChange ? actorUserId : existing.executed_by,
+        executed_at: isExecutionChange ? now : existing.executed_at,
         result_source: isStatusChange ? 'manual' : existing.result_source,
+        assigned_to: input.assignedTo !== undefined ? input.assignedTo : existing.assigned_to,
       })
       .where('id', '=', runItemId)
       .execute();
@@ -723,28 +771,32 @@ export async function updateRunItemResult(
       .executeTakeFirstOrThrow();
   });
 
-  const [issueLinks, attachments, allStatuses, lastAutomationMap] = await Promise.all([
-    db
-      .selectFrom('issue_links')
-      .selectAll()
-      .where('run_item_id', '=', runItemId)
-      .orderBy('created_at', 'asc')
-      .execute(),
-    db
-      .selectFrom('attachments')
-      .selectAll()
-      .where('run_item_id', '=', runItemId)
-      .orderBy('created_at', 'asc')
-      .execute(),
-    db
-      .selectFrom('run_items')
-      .select('status')
-      .where('run_id', '=', updatedRow.run_id)
-      .execute(),
-    updatedRow.automation_result_id
-      ? loadLastAutomationMap(db, [updatedRow.automation_result_id])
-      : Promise.resolve(new Map<string, RunItemAutomationSummary>()),
-  ]);
+  const [issueLinks, attachments, allStatuses, lastAutomationMap, assignedUsersMap] =
+    await Promise.all([
+      db
+        .selectFrom('issue_links')
+        .selectAll()
+        .where('run_item_id', '=', runItemId)
+        .orderBy('created_at', 'asc')
+        .execute(),
+      db
+        .selectFrom('attachments')
+        .selectAll()
+        .where('run_item_id', '=', runItemId)
+        .orderBy('created_at', 'asc')
+        .execute(),
+      db
+        .selectFrom('run_items')
+        .select('status')
+        .where('run_id', '=', updatedRow.run_id)
+        .execute(),
+      updatedRow.automation_result_id
+        ? loadLastAutomationMap(db, [updatedRow.automation_result_id])
+        : Promise.resolve(new Map<string, RunItemAutomationSummary>()),
+      updatedRow.assigned_to
+        ? loadAssignedUsersMap(db, [updatedRow.assigned_to])
+        : Promise.resolve(new Map<string, { id: string; displayName: string }>()),
+    ]);
 
   return {
     runItem: serializeRunItem(
@@ -754,7 +806,47 @@ export async function updateRunItemResult(
       updatedRow.automation_result_id
         ? (lastAutomationMap.get(updatedRow.automation_result_id) ?? null)
         : null,
+      updatedRow.assigned_to ? (assignedUsersMap.get(updatedRow.assigned_to) ?? null) : null,
     ),
     stats: computeRunStats(allStatuses.map((s) => s.status)),
   };
+}
+
+export async function bulkAssignRunItems(
+  db: Kysely<Database>,
+  runId: string,
+  input: BulkAssignRunItemsInput,
+): Promise<{ updatedCount: number }> {
+  const run = await db
+    .selectFrom('test_runs')
+    .select(['id', 'status'])
+    .where('id', '=', runId)
+    .executeTakeFirst();
+
+  if (!run) {
+    throw new ServiceHttpError(404, 'Test run not found');
+  }
+  if (run.status === 'closed') {
+    throw new ServiceHttpError(400, 'Cannot modify items in a closed test run');
+  }
+
+  if (input.assignedTo !== null) {
+    const targetUser = await db
+      .selectFrom('users')
+      .select(['id', 'is_active'])
+      .where('id', '=', input.assignedTo)
+      .executeTakeFirst();
+    if (!targetUser || targetUser.is_active !== 1) {
+      throw new ServiceHttpError(400, 'Assigned user not found or inactive');
+    }
+  }
+
+  const res = await db
+    .updateTable('run_items')
+    .set({ assigned_to: input.assignedTo })
+    .where('run_id', '=', runId)
+    .where('id', 'in', input.runItemIds)
+    .executeTakeFirst();
+
+  return { updatedCount: Number(res.numUpdatedRows ?? 0) };
 }

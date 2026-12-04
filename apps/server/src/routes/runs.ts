@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
+  BulkAssignRunItemsInputSchema,
   CreateIssueLinkInputSchema,
   CreateRunInputSchema,
   RerunFailedInputSchema,
@@ -17,6 +18,7 @@ import { decryptSecret, resolveMasterKey } from '../services/cryptoService.js';
 import { generateRunHtmlReport } from '../services/runReportService.js';
 import { getTrackerAdapter } from '../services/trackers/registry.js';
 import {
+  bulkAssignRunItems,
   computeRunStats,
   createTestRun,
   getRunDetail,
@@ -203,6 +205,50 @@ export async function registerRunRoutes(
       });
 
       return reply.code(201).send(detail);
+    },
+  );
+
+  app.post<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId/assign',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { runId } = request.params;
+      const run = await dbHandle.db
+        .selectFrom('test_runs')
+        .select(['id', 'project_id'])
+        .where('id', '=', runId)
+        .executeTakeFirst();
+      if (!run) {
+        return reply.code(404).send({ error: 'Test run not found' });
+      }
+      await assertProjectAccess(dbHandle.db, request.currentUser, run.project_id);
+      const input = BulkAssignRunItemsInputSchema.parse(request.body);
+      const result = await bulkAssignRunItems(dbHandle.db, runId, input);
+      return reply.send(result);
+    },
+  );
+
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/assignees',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const rows = await dbHandle.db
+        .selectFrom('users')
+        .select(['id', 'display_name', 'email', 'role'])
+        .where('is_active', '=', 1)
+        .where('role', 'in', ['admin', 'lead', 'tester'])
+        .orderBy('display_name', 'asc')
+        .execute();
+      return reply.send({
+        users: rows.map((u) => ({
+          id: u.id,
+          displayName: u.display_name,
+          email: u.email,
+          role: u.role,
+        })),
+      });
     },
   );
 

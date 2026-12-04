@@ -368,8 +368,15 @@ export const UpdateRunItemInputSchema = z.object({
   subItemPatch: SubItemResultSchema.optional(),
   actualResult: z.string().max(4000).nullable().optional(),
   comment: z.string().max(4000).nullable().optional(),
+  assignedTo: z.string().trim().min(1).max(80).nullable().optional(),
 });
 export type UpdateRunItemInput = z.infer<typeof UpdateRunItemInputSchema>;
+
+export const BulkAssignRunItemsInputSchema = z.object({
+  runItemIds: z.array(z.string().min(1)).min(1).max(1000),
+  assignedTo: z.string().trim().min(1).max(80).nullable(),
+});
+export type BulkAssignRunItemsInput = z.infer<typeof BulkAssignRunItemsInputSchema>;
 
 export const ALLOWED_ATTACHMENT_MIMES = [
   'image/png',
@@ -991,4 +998,80 @@ export interface TestItemAutomationHistoryEntry {
   retryCount: number;
   errorMessage: string | null;
   createdAt: string;
+}
+
+export interface AssignableUserSummary {
+  id: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface ProjectDashboardResponse {
+  project: {
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+  };
+  repository: {
+    totalItems: number;
+    casesCount: number;
+    checklistsCount: number;
+    automatedCount: number;
+    toAutomateCount: number;
+    manualCount: number;
+    automationCoveragePct: number;
+    byPriority: {
+      critical: number;
+      high: number;
+      medium: number;
+      low: number;
+    };
+  };
+  runs: {
+    totalRuns: number;
+    openRunsCount: number;
+    closedRunsCount: number;
+    recentRuns: Array<{
+      id: string;
+      title: string;
+      environment: string | null;
+      status: RunStatus;
+      createdAt: string;
+      stats: {
+        total: number;
+        untested: number;
+        passed: number;
+        failed: number;
+        blocked: number;
+        skipped: number;
+      };
+    }>;
+  };
+  automation: {
+    totalRuns: number;
+    avgPassRatePct: number;
+    flakyTestsCount: number;
+    lastRun: {
+      id: string;
+      title: string;
+      status: AutomationRunStatus;
+      branch: string | null;
+      passRatePct: number;
+      createdAt: string;
+    } | null;
+  };
+  issues: {
+    totalLinkedIssues: number;
+    recentIssues: Array<{
+      id: string;
+      provider: IssueProvider;
+      externalKey: string;
+      externalUrl: string | null;
+      cachedTitle: string | null;
+      cachedStatus: string | null;
+      createdAt: string;
+    }>;
+  };
 }
