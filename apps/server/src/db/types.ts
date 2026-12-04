@@ -7,6 +7,7 @@ import type {
   IssueProvider,
   Priority,
   RunItemStatus,
+  RunResultSource,
   RunStatus,
   TestItemKind,
   TestItemStatus,
@@ -145,6 +146,8 @@ export interface RunItemsTable {
   comment: string | null;
   executed_by: string | null;
   executed_at: string | null;
+  result_source: RunResultSource | null;
+  automation_result_id: string | null;
 }
 
 export interface IntegrationsTable {

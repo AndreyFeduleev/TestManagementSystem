@@ -125,6 +125,13 @@ export async function generateRunHtmlReport(
             </div>`
           : '';
 
+      const sourceBadge =
+        item.resultSource === 'automation'
+          ? '<span class="badge badge-neutral">Auto</span>'
+          : item.resultSource === 'manual'
+            ? '<span class="badge badge-neutral">Manual</span>'
+            : '';
+
       return `<article class="item-card">
         <div class="item-head">
           <div class="item-title-row">
@@ -132,6 +139,7 @@ export async function generateRunHtmlReport(
             <span class="item-title">${escapeHtml(snap.title)}</span>
           </div>
           <div class="item-meta">
+            ${sourceBadge}
             <span class="badge badge-neutral">${escapeHtml(snap.priority)}</span>
             <span class="badge ${statusClass}">${statusText}</span>
           </div>

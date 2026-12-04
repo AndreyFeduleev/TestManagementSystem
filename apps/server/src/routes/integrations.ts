@@ -549,6 +549,8 @@ export async function registerIntegrationRoutes(
               comment: null,
               executed_by: null,
               executed_at: null,
+              result_source: null,
+              automation_result_id: null,
             })
             .execute();
 

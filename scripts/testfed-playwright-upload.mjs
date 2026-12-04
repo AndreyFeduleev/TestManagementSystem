@@ -9,10 +9,12 @@
  *   TESTFED_API_TOKEN  Project API token (tf_...)
  *
  * Optional env vars:
- *   TESTFED_REPORT_PATH   Path to Playwright JSON report (default: ./playwright-report.json)
- *   TESTFED_AUTO_MARK     "1" or "true" to mark matched items as automated
- *   TESTFED_ENVIRONMENT   Override environment label
- *   TESTFED_FAIL_ON_ERROR "1" or "true" to exit with code 1 if upload fails (default: false)
+ *   TESTFED_REPORT_PATH       Path to Playwright JSON report (default: ./playwright-report.json)
+ *   TESTFED_RUN_ID            Optional Testfed manual test run UUID to sync results into
+ *   TESTFED_OVERWRITE_MANUAL  "1" or "true" to overwrite manual QA verdicts in linked run
+ *   TESTFED_AUTO_MARK         "1" or "true" to mark matched items as automated
+ *   TESTFED_ENVIRONMENT       Override environment label
+ *   TESTFED_FAIL_ON_ERROR     "1" or "true" to exit with code 1 if upload fails (default: false)
  */
 
 import fs from 'node:fs/promises';
@@ -155,6 +157,10 @@ async function main() {
   const autoMark = ['1', 'true', 'yes'].includes(
     (process.env.TESTFED_AUTO_MARK || '').toLowerCase(),
   );
+  const overwriteManual = ['1', 'true', 'yes'].includes(
+    (process.env.TESTFED_OVERWRITE_MANUAL || '').toLowerCase(),
+  );
+  const linkedRunId = (process.env.TESTFED_RUN_ID || '').trim() || null;
   const failOnError = ['1', 'true', 'yes'].includes(
     (process.env.TESTFED_FAIL_ON_ERROR || '').toLowerCase(),
   );
@@ -188,6 +194,8 @@ async function main() {
   const payload = {
     ...ci,
     environment: process.env.TESTFED_ENVIRONMENT?.trim() || null,
+    linkedRunId,
+    overwriteManual,
     autoMarkAutomated: autoMark,
     playwrightReport,
   };
@@ -212,10 +220,13 @@ async function main() {
 
     const data = JSON.parse(text);
     const run = data.run || {};
+    const syncInfo = data.linkedRunSync
+      ? `, linkedRun=${data.linkedRunSync.linkedRunId} (updated=${data.linkedRunSync.updatedCount}, skippedManual=${data.linkedRunSync.skippedManualCount}, closed=${data.linkedRunSync.skippedClosedRun})`
+      : '';
     console.log(
       `[testfed-upload] Uploaded run ${run.id || ''} (${run.status || 'unknown'}): ` +
         `total=${run.totalCount ?? 0}, passed=${run.passedCount ?? 0}, failed=${run.failedCount ?? 0}, ` +
-        `matched=${run.matchedCount ?? 0}`,
+        `matched=${run.matchedCount ?? 0}${syncInfo}`,
     );
   } catch (err) {
     console.warn(`[testfed-upload] Network error uploading to Testfed: ${err.message}`);

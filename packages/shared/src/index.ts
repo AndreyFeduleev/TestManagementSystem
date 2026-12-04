@@ -693,6 +693,9 @@ export const AutomationResultStatusSchema = z.enum([
 ]);
 export type AutomationResultStatus = z.infer<typeof AutomationResultStatusSchema>;
 
+export const RunResultSourceSchema = z.enum(['manual', 'automation']);
+export type RunResultSource = z.infer<typeof RunResultSourceSchema>;
+
 export const CreateProjectApiTokenInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   expiresInDays: z.number().int().min(1).max(3650).optional(),
@@ -754,6 +757,7 @@ export const AutomationIngestInputSchema = z
     startedAt: z.string().trim().max(60).nullable().optional(),
     finishedAt: z.string().trim().max(60).nullable().optional(),
     linkedRunId: z.string().trim().min(1).max(80).nullable().optional(),
+    overwriteManual: z.boolean().default(false),
     autoMarkAutomated: z.boolean().default(false),
     results: z.array(NormalizedAutomationResultInputSchema).max(5000).optional(),
     playwrightReport: z.record(z.unknown()).optional(),
@@ -832,8 +836,34 @@ export interface AutomationRunDetail extends AutomationRunSummary {
   results: AutomationResultRecord[];
 }
 
+export interface LinkedRunSyncSummary {
+  linkedRunId: string;
+  updatedCount: number;
+  skippedManualCount: number;
+  skippedClosedRun: boolean;
+}
+
+export interface RunItemAutomationSummary {
+  resultId: string;
+  automationRunId: string;
+  ciProvider: CiProvider;
+  runTitle: string;
+  branch: string | null;
+  commitSha: string | null;
+  buildNumber: string | null;
+  buildUrl: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  stackTrace: string | null;
+  attachments: AutomationAttachmentRecord[];
+  createdAt: string;
+}
+
 export interface AutomationIngestResponse {
   run: AutomationRunSummary;
   matchedCodes: string[];
   unmatchedCount: number;
+  linkedRunSync?: LinkedRunSyncSummary;
 }

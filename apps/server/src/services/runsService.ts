@@ -2,9 +2,11 @@ import crypto from 'node:crypto';
 import type { Kysely } from 'kysely';
 import {
   computeChecklistStatus,
+  type AutomationAttachmentRecord,
   type CreateRunInput,
   type Priority,
   type RerunFailedInput,
+  type RunItemAutomationSummary,
   type RunItemStatus,
   type SubItemResult,
   type TestItemKind,
@@ -84,6 +86,7 @@ export function serializeRunItem(
   row: RunItemsTable,
   issueLinks: IssueLinksTable[],
   attachments: AttachmentsTable[] = [],
+  lastAutomation: RunItemAutomationSummary | null = null,
 ) {
   let snapshot: RunItemSnapshot;
   try {
@@ -122,6 +125,9 @@ export function serializeRunItem(
     comment: row.comment,
     executedBy: row.executed_by,
     executedAt: row.executed_at,
+    resultSource: row.result_source,
+    automationResultId: row.automation_result_id,
+    lastAutomation,
     issueLinks: issueLinks.map((l) => ({
       id: l.id,
       provider: l.provider,
@@ -139,6 +145,79 @@ export function serializeRunItem(
       url: `/api/v1/attachments/${a.id}/content`,
     })),
   };
+}
+
+async function loadLastAutomationMap(
+  db: Kysely<Database>,
+  automationResultIds: string[],
+): Promise<Map<string, RunItemAutomationSummary>> {
+  const map = new Map<string, RunItemAutomationSummary>();
+  if (automationResultIds.length === 0) return map;
+
+  const [rows, attRows] = await Promise.all([
+    db
+      .selectFrom('automation_results')
+      .innerJoin('automation_runs', 'automation_runs.id', 'automation_results.automation_run_id')
+      .select([
+        'automation_results.id as resultId',
+        'automation_results.automation_run_id as automationRunId',
+        'automation_runs.ci_provider as ciProvider',
+        'automation_runs.title as runTitle',
+        'automation_runs.branch as branch',
+        'automation_runs.commit_sha as commitSha',
+        'automation_runs.build_number as buildNumber',
+        'automation_runs.build_url as buildUrl',
+        'automation_results.status as status',
+        'automation_results.duration_ms as durationMs',
+        'automation_results.retry_count as retryCount',
+        'automation_results.error_message as errorMessage',
+        'automation_results.stack_trace as stackTrace',
+        'automation_results.created_at as createdAt',
+      ])
+      .where('automation_results.id', 'in', automationResultIds)
+      .execute(),
+    db
+      .selectFrom('automation_attachments')
+      .selectAll()
+      .where('automation_result_id', 'in', automationResultIds)
+      .orderBy('created_at', 'asc')
+      .execute(),
+  ]);
+
+  const attByResult = new Map<string, AutomationAttachmentRecord[]>();
+  for (const att of attRows) {
+    const list = attByResult.get(att.automation_result_id) ?? [];
+    list.push({
+      id: att.id,
+      fileName: att.file_name,
+      mimeType: att.mime_type,
+      sizeBytes: att.size_bytes,
+      createdAt: att.created_at,
+    });
+    attByResult.set(att.automation_result_id, list);
+  }
+
+  for (const r of rows) {
+    map.set(r.resultId, {
+      resultId: r.resultId,
+      automationRunId: r.automationRunId,
+      ciProvider: r.ciProvider,
+      runTitle: r.runTitle,
+      branch: r.branch,
+      commitSha: r.commitSha,
+      buildNumber: r.buildNumber,
+      buildUrl: r.buildUrl,
+      status: r.status,
+      durationMs: r.durationMs,
+      retryCount: r.retryCount,
+      errorMessage: r.errorMessage,
+      stackTrace: r.stackTrace,
+      attachments: attByResult.get(r.resultId) ?? [],
+      createdAt: r.createdAt,
+    });
+  }
+
+  return map;
 }
 
 export async function getRunDetail(db: Kysely<Database>, runId: string) {
@@ -159,23 +238,32 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
     .execute();
 
   const runItemIds = runItems.map((r) => r.id);
-  const [issueLinks, attachments] =
+  const automationResultIds = Array.from(
+    new Set(
+      runItems
+        .map((r) => r.automation_result_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const [issueLinks, attachments, lastAutomationMap] = await Promise.all([
     runItemIds.length > 0
-      ? await Promise.all([
-          db
-            .selectFrom('issue_links')
-            .selectAll()
-            .where('run_item_id', 'in', runItemIds)
-            .orderBy('created_at', 'asc')
-            .execute(),
-          db
-            .selectFrom('attachments')
-            .selectAll()
-            .where('run_item_id', 'in', runItemIds)
-            .orderBy('created_at', 'asc')
-            .execute(),
-        ])
-      : [[], []];
+      ? db
+          .selectFrom('issue_links')
+          .selectAll()
+          .where('run_item_id', 'in', runItemIds)
+          .orderBy('created_at', 'asc')
+          .execute()
+      : Promise.resolve([]),
+    runItemIds.length > 0
+      ? db
+          .selectFrom('attachments')
+          .selectAll()
+          .where('run_item_id', 'in', runItemIds)
+          .orderBy('created_at', 'asc')
+          .execute()
+      : Promise.resolve([]),
+    loadLastAutomationMap(db, automationResultIds),
+  ]);
 
   const linksByRunItem = new Map<string, IssueLinksTable[]>();
   for (const l of issueLinks) {
@@ -201,6 +289,7 @@ export async function getRunDetail(db: Kysely<Database>, runId: string) {
         r,
         linksByRunItem.get(r.id) ?? [],
         attachmentsByRunItem.get(r.id) ?? [],
+        r.automation_result_id ? (lastAutomationMap.get(r.automation_result_id) ?? null) : null,
       ),
     ),
   };
@@ -378,6 +467,8 @@ export async function createTestRun(
           comment: null,
           executed_by: null,
           executed_at: null,
+          result_source: null,
+          automation_result_id: null,
         })),
       )
       .execute();
@@ -481,6 +572,8 @@ export async function rerunTestRun(
       comment: null;
       executed_by: null;
       executed_at: null;
+      result_source: null;
+      automation_result_id: null;
     }[] = [];
 
     const copiedIssueLinks: {
@@ -511,6 +604,8 @@ export async function rerunTestRun(
         comment: null,
         executed_by: null,
         executed_at: null,
+        result_source: null,
+        automation_result_id: null,
       });
 
       for (const link of linksByOldRunItem.get(oldItem.id) ?? []) {
@@ -597,6 +692,11 @@ export async function updateRunItemResult(
       );
     }
 
+    const isStatusChange =
+      input.status !== undefined ||
+      input.subItemPatch !== undefined ||
+      input.itemResults !== undefined;
+
     const now = new Date().toISOString();
     await trx
       .updateTable('run_items')
@@ -611,6 +711,7 @@ export async function updateRunItemResult(
         comment: input.comment !== undefined ? input.comment : existing.comment,
         executed_by: actorUserId,
         executed_at: now,
+        result_source: isStatusChange ? 'manual' : existing.result_source,
       })
       .where('id', '=', runItemId)
       .execute();
@@ -622,7 +723,7 @@ export async function updateRunItemResult(
       .executeTakeFirstOrThrow();
   });
 
-  const [issueLinks, attachments, allStatuses] = await Promise.all([
+  const [issueLinks, attachments, allStatuses, lastAutomationMap] = await Promise.all([
     db
       .selectFrom('issue_links')
       .selectAll()
@@ -640,10 +741,20 @@ export async function updateRunItemResult(
       .select('status')
       .where('run_id', '=', updatedRow.run_id)
       .execute(),
+    updatedRow.automation_result_id
+      ? loadLastAutomationMap(db, [updatedRow.automation_result_id])
+      : Promise.resolve(new Map<string, RunItemAutomationSummary>()),
   ]);
 
   return {
-    runItem: serializeRunItem(updatedRow, issueLinks, attachments),
+    runItem: serializeRunItem(
+      updatedRow,
+      issueLinks,
+      attachments,
+      updatedRow.automation_result_id
+        ? (lastAutomationMap.get(updatedRow.automation_result_id) ?? null)
+        : null,
+    ),
     stats: computeRunStats(allStatuses.map((s) => s.status)),
   };
 }

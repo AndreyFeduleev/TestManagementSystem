@@ -155,6 +155,13 @@ export async function registerAutomationRoutes(
           totalCount: result.run.totalCount,
           matchedCount: result.run.matchedCount,
           tokenId,
+          ...(result.linkedRunSync
+            ? {
+                linkedRunId: result.linkedRunSync.linkedRunId,
+                linkedRunUpdatedCount: result.linkedRunSync.updatedCount,
+                linkedRunSkippedManualCount: result.linkedRunSync.skippedManualCount,
+              }
+            : {}),
         },
       });
 

@@ -13,8 +13,10 @@ import type {
   AutomationRunSummary,
   CiProvider,
   CreateProjectApiTokenInput,
+  LinkedRunSyncSummary,
   NormalizedAutomationResultInput,
   ProjectApiTokenSummary,
+  RunItemStatus,
 } from '@testfed/shared';
 import { hashSessionToken } from '../auth/password.js';
 import type { AppConfig } from '../config.js';
@@ -513,6 +515,22 @@ function decodeAutomationAttachment(
   return { fileName, mimeType, buffer, ext };
 }
 
+function mapAutomationResultToRunStatus(status: AutomationResultStatus): RunItemStatus {
+  if (status === 'failed' || status === 'timed_out' || status === 'interrupted') {
+    return 'failed';
+  }
+  if (status === 'passed' || status === 'flaky') {
+    return 'passed';
+  }
+  return 'skipped';
+}
+
+function runStatusSeverityRank(status: RunItemStatus): number {
+  if (status === 'failed') return 3;
+  if (status === 'passed') return 2;
+  return 1;
+}
+
 export async function ingestAutomationRun(
   db: Kysely<Database>,
   storage: StorageAdapter,
@@ -531,14 +549,15 @@ export async function ingestAutomationRun(
     throw new ServiceHttpError(404, 'Project not found');
   }
 
+  let linkedRunRow: { id: string; status: 'open' | 'closed' } | undefined;
   if (input.linkedRunId) {
-    const linked = await db
+    linkedRunRow = await db
       .selectFrom('test_runs')
-      .select('id')
+      .select(['id', 'status'])
       .where('id', '=', input.linkedRunId)
       .where('project_id', '=', projectId)
       .executeTakeFirst();
-    if (!linked) {
+    if (!linkedRunRow) {
       throw new ServiceHttpError(400, 'Linked test run not found in project');
     }
   }
@@ -594,6 +613,10 @@ export async function ingestAutomationRun(
 
   const resultRows: AutomationResultsTable[] = [];
   const attachmentRows: Array<{ row: AutomationAttachmentsTable; buffer: Buffer }> = [];
+  const bestResultByTestItemId = new Map<
+    string,
+    { runStatus: RunItemStatus; row: AutomationResultsTable }
+  >();
 
   for (const r of normalizedResults) {
     const extractedCode = extractTestItemCode(
@@ -621,7 +644,7 @@ export async function ingestAutomationRun(
     summedDurationMs += r.durationMs ?? 0;
 
     const resultId = crypto.randomUUID();
-    resultRows.push({
+    const resultRow: AutomationResultsTable = {
       id: resultId,
       automation_run_id: runId,
       test_item_id: matchedItem ? matchedItem.id : null,
@@ -636,7 +659,22 @@ export async function ingestAutomationRun(
       error_message: stripAnsi(r.errorMessage),
       stack_trace: stripAnsi(r.stackTrace),
       created_at: nowIso,
-    });
+    };
+    resultRows.push(resultRow);
+
+    if (matchedItem) {
+      const mappedRunStatus = mapAutomationResultToRunStatus(r.status);
+      const existingBest = bestResultByTestItemId.get(matchedItem.id);
+      if (
+        !existingBest ||
+        runStatusSeverityRank(mappedRunStatus) > runStatusSeverityRank(existingBest.runStatus)
+      ) {
+        bestResultByTestItemId.set(matchedItem.id, {
+          runStatus: mappedRunStatus,
+          row: resultRow,
+        });
+      }
+    }
 
     if (r.attachments && r.attachments.length > 0) {
       for (const att of r.attachments) {
@@ -698,6 +736,8 @@ export async function ingestAutomationRun(
     created_at: nowIso,
   };
 
+  let linkedRunSync: LinkedRunSyncSummary | undefined;
+
   await db.transaction().execute(async (trx) => {
     await trx.insertInto('automation_runs').values(runRow).execute();
 
@@ -716,12 +756,78 @@ export async function ingestAutomationRun(
         .where('id', 'in', [...itemIdsToMarkAutomated])
         .execute();
     }
+
+    if (linkedRunRow) {
+      if (linkedRunRow.status === 'closed') {
+        linkedRunSync = {
+          linkedRunId: linkedRunRow.id,
+          updatedCount: 0,
+          skippedManualCount: 0,
+          skippedClosedRun: true,
+        };
+      } else {
+        let updatedCount = 0;
+        let skippedManualCount = 0;
+
+        if (bestResultByTestItemId.size > 0) {
+          const runItems = await trx
+            .selectFrom('run_items')
+            .select(['id', 'test_item_id', 'status', 'result_source', 'actual_result'])
+            .where('run_id', '=', linkedRunRow.id)
+            .execute();
+
+          for (const ri of runItems) {
+            if (!ri.test_item_id) continue;
+            const match = bestResultByTestItemId.get(ri.test_item_id);
+            if (!match) continue;
+
+            const isManual = ri.status !== 'untested' && ri.result_source !== 'automation';
+            if (isManual && !input.overwriteManual) {
+              skippedManualCount += 1;
+              continue;
+            }
+
+            const nextActualResult =
+              match.runStatus === 'failed'
+                ? match.row.error_message
+                  ? match.row.error_message.slice(0, 2000)
+                  : ri.actual_result
+                : ri.result_source === 'automation' || ri.status === 'untested'
+                  ? null
+                  : ri.actual_result;
+
+            await trx
+              .updateTable('run_items')
+              .set({
+                status: match.runStatus,
+                result_source: 'automation',
+                automation_result_id: match.row.id,
+                executed_by: null,
+                executed_at: nowIso,
+                actual_result: nextActualResult,
+              })
+              .where('id', '=', ri.id)
+              .execute();
+
+            updatedCount += 1;
+          }
+        }
+
+        linkedRunSync = {
+          linkedRunId: linkedRunRow.id,
+          updatedCount,
+          skippedManualCount,
+          skippedClosedRun: false,
+        };
+      }
+    }
   });
 
   return {
     run: serializeAutomationRun(runRow),
     matchedCodes: [...matchedCodesSet],
     unmatchedCount: normalizedResults.length - matchedCount,
+    ...(linkedRunSync ? { linkedRunSync } : {}),
   };
 }
 
