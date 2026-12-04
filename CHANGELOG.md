@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Changed)
+- **Этап 3 мониторинга авто-тестов (CI-аналитика, Flaky-детектор, история кейса и уведомления):**
+  - Добавлена миграция [`007_automation_alerts.ts`](apps/server/src/db/migrations/007_automation_alerts.ts) (таблица `automation_alert_webhooks`).
+  - Реализованы сервисы [`automationAnalyticsService.ts`](apps/server/src/services/automationAnalyticsService.ts) (тренд `pass-rate`, среднее время прогонов, детектор flaky-тестов по ретраям и сменам `passed ↔ failed`, история запусков тест-кейса) и [`automationAlertsService.ts`](apps/server/src/services/automationAlertsService.ts) (уведомления в **Slack**, **Telegram** и **Generic Webhook** с фильтрацией по ветке, порогу `minPassRatePct`, шифрованием URL/токена и защитой от SSRF).
+  - В [`AutomationPage.tsx`](apps/web/src/pages/AutomationPage.tsx) добавлены KPI-карточки, интерактивный график тренда `Pass Rate` и панель **«Нестабильные (Flaky) тесты»**; в [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) — блок **«История CI (Playwright)»**; в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) — управление и тестирование CI-уведомлений.
 - **Оптимизация фронтенд-бандла и GitHub Actions CI:**
   - В [`App.tsx`](apps/web/src/App.tsx) и [`vite.config.ts`](apps/web/vite.config.ts) добавлен code-splitting (`React.lazy` + `Suspense` по страницам и `manualChunks` для `vendor-react`, `vendor-radix`, `vendor-icons`).
   - Добавлен workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) для автоматического запуска `pnpm build`, `pnpm typecheck`, `pnpm test` и сборки Docker-образа при `push`/`pull_request` в `main`.
@@ -17,6 +21,10 @@
 ## [0.6.0] - 2026-12-04
 
 ### Добавлено и улучшено (Added & Changed)
+- **Этап 3 мониторинга авто-тестов (CI-аналитика, Flaky-детектор, история кейса и уведомления):**
+  - Добавлена миграция [`007_automation_alerts.ts`](apps/server/src/db/migrations/007_automation_alerts.ts) (таблица `automation_alert_webhooks`).
+  - Реализованы сервисы [`automationAnalyticsService.ts`](apps/server/src/services/automationAnalyticsService.ts) (тренд `pass-rate`, среднее время прогонов, детектор flaky-тестов по ретраям и сменам `passed ↔ failed`, история запусков тест-кейса) и [`automationAlertsService.ts`](apps/server/src/services/automationAlertsService.ts) (уведомления в **Slack**, **Telegram** и **Generic Webhook** с фильтрацией по ветке, порогу `minPassRatePct`, шифрованием URL/токена и защитой от SSRF).
+  - В [`AutomationPage.tsx`](apps/web/src/pages/AutomationPage.tsx) добавлены KPI-карточки, интерактивный график тренда `Pass Rate` и панель **«Нестабильные (Flaky) тесты»**; в [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) — блок **«История CI (Playwright)»**; в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) — управление и тестирование CI-уведомлений.
 - **Скриншотные эталонные тесты (Playwright Visual Regression):**
   - Добавлен конфиг [`playwright.config.ts`](playwright.config.ts), детерминированный сервер сидирования [`e2e/start-visual-server.mjs`](e2e/start-visual-server.mjs) и набор тестов [`e2e/visual.spec.ts`](e2e/visual.spec.ts) с эталонными PNG-снимками в [`e2e/visual.spec.ts-snapshots/`](e2e/visual.spec.ts-snapshots).
   - Покрыты 3 брейкпоинта (**Desktop `1280×800`**, **Tablet `768×1024`**, **Mobile `390×844`**) в **Светлой** и **Тёмной** темах для всех основных экранов (`Projects`, `Repository`, `Runs`, `Runner`, `Automation`, `Settings`) + проверка выпадающего списка приоритета в модалке редактора без обрезания текста (`pnpm test:visual` / `pnpm test:visual:update`).
