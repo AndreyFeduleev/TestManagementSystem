@@ -9,6 +9,9 @@ const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m
 const AutomationPage = lazy(() =>
   import('./pages/AutomationPage').then((m) => ({ default: m.AutomationPage })),
 );
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
 );
@@ -88,6 +91,11 @@ function AppInner() {
           }}
         />
       );
+    }
+
+    const dashMatch = path.match(/^\/projects\/([^/]+)\/dashboard$/);
+    if (dashMatch) {
+      return <DashboardPage projectId={dashMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
     const repoMatch = path.match(/^\/projects\/([^/]+)\/repository$/);

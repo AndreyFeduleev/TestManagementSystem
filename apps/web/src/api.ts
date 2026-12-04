@@ -487,6 +487,7 @@ export const api = {
       subItemPatch?: SubItemResult;
       actualResult?: string | null;
       comment?: string | null;
+      assignedTo?: string | null;
     },
   ) =>
     apiFetch<{ runItem: RunItem; stats: RunStats }>(`/api/v1/run-items/${runItemId}`, {
@@ -761,5 +762,21 @@ export const api = {
     apiFetch<{ ok: boolean; error?: string }>(
       `/api/v1/projects/${projectId}/automation/alerts/${alertId}/test`,
       { method: 'POST' },
+    ),
+  listProjectAssignees: (projectId: string) =>
+    apiFetch<{ users: import('./types').AssignableUserSummary[] }>(
+      `/api/v1/projects/${projectId}/assignees`,
+    ),
+  bulkAssignRunItems: (
+    runId: string,
+    payload: { runItemIds: string[]; assignedTo: string | null },
+  ) =>
+    apiFetch<{ updatedCount: number }>(`/api/v1/runs/${runId}/assign`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getProjectDashboard: (projectId: string) =>
+    apiFetch<import('./types').ProjectDashboardResponse>(
+      `/api/v1/projects/${projectId}/dashboard`,
     ),
 };

@@ -222,6 +222,13 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           >
             {t('navAutomation')}
           </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/projects/${projectId}/dashboard`)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            {t('navDashboard')}
+          </button>
         </div>
       </div>
 

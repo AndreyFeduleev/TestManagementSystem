@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users } from 'lucide-react';
+import { BarChart3, Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Button, Card, Dialog, Input } from '../components/ui';
@@ -449,15 +449,15 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => onNavigate(`/projects/${p.id}/repository`)}
                     className="w-full"
                   >
-                    <FolderKanban className="w-3.5 h-3.5" />
-                    <span>{t('repository')}</span>
+                    <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('repository')}</span>
                   </Button>
                   <Button
                     size="sm"
@@ -465,8 +465,17 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                     onClick={() => onNavigate(`/projects/${p.id}/runs`)}
                     className="w-full"
                   >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>{t('testRuns')}</span>
+                    <Play className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('testRuns')}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onNavigate(`/projects/${p.id}/dashboard`)}
+                    className="w-full"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('navDashboard')}</span>
                   </Button>
                 </div>
               </div>

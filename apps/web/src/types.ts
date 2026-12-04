@@ -273,6 +273,8 @@ export interface RunItem {
   executedAt: string | null;
   resultSource: RunResultSource | null;
   automationResultId: string | null;
+  assignedTo?: string | null;
+  assignedToName?: string | null;
   lastAutomation?: RunItemAutomationSummary | null;
   issueLinks: IssueLink[];
   attachments?: Attachment[];
@@ -520,4 +522,73 @@ export interface TestItemAutomationHistoryEntry {
   retryCount: number;
   errorMessage: string | null;
   createdAt: string;
+}
+
+export interface AssignableUserSummary {
+  id: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface ProjectDashboardResponse {
+  project: {
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+  };
+  repository: {
+    totalItems: number;
+    casesCount: number;
+    checklistsCount: number;
+    automatedCount: number;
+    toAutomateCount: number;
+    manualCount: number;
+    automationCoveragePct: number;
+    byPriority: {
+      critical: number;
+      high: number;
+      medium: number;
+      low: number;
+    };
+  };
+  runs: {
+    totalRuns: number;
+    openRunsCount: number;
+    closedRunsCount: number;
+    recentRuns: Array<{
+      id: string;
+      title: string;
+      environment: string | null;
+      status: RunStatus;
+      createdAt: string;
+      stats: RunStats;
+    }>;
+  };
+  automation: {
+    totalRuns: number;
+    avgPassRatePct: number;
+    flakyTestsCount: number;
+    lastRun: {
+      id: string;
+      title: string;
+      status: AutomationRunStatus;
+      branch: string | null;
+      passRatePct: number;
+      createdAt: string;
+    } | null;
+  };
+  issues: {
+    totalLinkedIssues: number;
+    recentIssues: Array<{
+      id: string;
+      provider: IssueProvider;
+      externalKey: string;
+      externalUrl: string | null;
+      cachedTitle: string | null;
+      cachedStatus: string | null;
+      createdAt: string;
+    }>;
+  };
 }

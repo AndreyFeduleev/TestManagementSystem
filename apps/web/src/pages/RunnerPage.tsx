@@ -8,6 +8,7 @@ import { AutoTextarea } from '../components/ui/Textarea';
 import { useI18n } from '../i18n';
 import {
   can,
+  type AssignableUserSummary,
   type IssueProvider,
   type ProjectIntegration,
   type PublicUser,
@@ -70,6 +71,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [copiedRunId, setCopiedRunId] = useState(false);
   const [expandedAutoTrace, setExpandedAutoTrace] = useState(false);
   const [autoLightboxUrl, setAutoLightboxUrl] = useState<{ url: string; name: string } | null>(null);
+  const [assignees, setAssignees] = useState<AssignableUserSummary[]>([]);
+  const [assigneeFilter, setAssigneeFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
+  const [assigning, setAssigning] = useState(false);
 
   const canWrite = can(user.role, 'runs.write');
 
@@ -79,8 +83,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       const res = await api.getRun(runId);
       setRun(res.run);
       setItems(res.items);
-      const intRes = await api.listIntegrations(res.run.projectId);
+      const [intRes, assigneesRes] = await Promise.all([
+        api.listIntegrations(res.run.projectId),
+        api.listProjectAssignees(res.run.projectId).catch(() => ({ users: [] as AssignableUserSummary[] })),
+      ]);
       setIntegrations(intRes.integrations.filter((i) => i.isEnabled));
+      setAssignees(assigneesRes.users);
       if (res.items.length > 0) {
         setActiveId((prev) => {
           if (prev && res.items.some((i) => i.id === prev)) {
@@ -459,11 +467,46 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     setRun(res.run);
   };
 
+  const assignSingleItem = async (item: RunItem, assignedTo: string | null) => {
+    if (assigning) return;
+    setAssigning(true);
+    setActionError(null);
+    try {
+      const res = await api.updateRunItem(item.id, { assignedTo });
+      setItems((prev) => prev.map((it) => (it.id === res.runItem.id ? res.runItem : it)));
+    } catch (err) {
+      setActionError(formatError(err));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const bulkAssignFiltered = async (assignedTo: string | null) => {
+    if (!run || filteredItems.length === 0 || assigning) return;
+    setAssigning(true);
+    setActionError(null);
+    try {
+      await api.bulkAssignRunItems(run.id, {
+        runItemIds: filteredItems.map((i) => i.id),
+        assignedTo,
+      });
+      await load();
+    } catch (err) {
+      setActionError(formatError(err));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   const isClosed = run?.status === 'closed';
   const editable = canWrite && !isClosed;
   const canInteractiveMark = editable || (isViewerSandbox && !isClosed);
-  const filteredItems =
-    filter === 'all' ? items : items.filter((i) => i.status === filter);
+  const filteredItems = items.filter((i) => {
+    if (filter !== 'all' && i.status !== filter) return false;
+    if (assigneeFilter === 'mine') return i.assignedTo === user.id;
+    if (assigneeFilter === 'unassigned') return !i.assignedTo;
+    return true;
+  });
   const selectedItem =
     filteredItems.find((i) => i.id === activeId) ?? filteredItems[0] ?? null;
   const nextUntestedItem = items.find(
@@ -674,21 +717,61 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           />
         </div>
 
-        <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5">
-          {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
-                filter === f
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {f === 'all' ? `${t('all')} (${run.stats.total})` : `${t(f)} (${run.stats[f]})`}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5">
+            {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+                  filter === f
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {f === 'all' ? `${t('all')} (${run.stats.total})` : `${t(f)} (${run.stats[f]})`}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['all', 'mine', 'unassigned'] as const).map((af) => (
+              <button
+                key={af}
+                type="button"
+                onClick={() => setAssigneeFilter(af)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+                  assigneeFilter === af
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {af === 'all'
+                  ? t('assigneeAll')
+                  : af === 'mine'
+                    ? t('assigneeMine')
+                    : t('assigneeUnassigned')}
+              </button>
+            ))}
+            {editable && assignees.length > 0 && filteredItems.length > 0 && (
+              <div className="w-48">
+                <AppSelect
+                  value=""
+                  disabled={assigning}
+                  placeholder={t('assigneeBulkFiltered')}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    void bulkAssignFiltered(v === '__unassigned__' ? null : v);
+                  }}
+                  options={[
+                    { value: '__unassigned__', label: t('assigneeUnassigned') },
+                    ...assignees.map((a) => ({ value: a.id, label: a.displayName })),
+                  ]}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -813,6 +896,14 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               <div className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">
                 {it.snapshot.title}
               </div>
+              {it.assignedToName && (
+                <div className="mt-1.5 flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-medium max-w-[160px]">
+                    <User className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">{it.assignedToName}</span>
+                  </span>
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -854,21 +945,59 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 </h2>
               </div>
 
-              {nextUntestedItem && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (filter !== 'all' && filter !== 'untested') {
-                      setFilter('all');
-                    }
-                    selectItem(nextUntestedItem);
-                  }}
-                  className="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer shrink-0"
-                >
-                  <span className="sm:hidden">{t('nextShort')}</span>
-                  <span className="hidden sm:inline">{t('nextUntested')}</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {editable && assignees.length > 0 ? (
+                  <>
+                    <div className="w-44">
+                      <AppSelect
+                        value={selectedItem.assignedTo ?? '__unassigned__'}
+                        disabled={assigning}
+                        onValueChange={(v) =>
+                          void assignSingleItem(
+                            selectedItem,
+                            v === '__unassigned__' ? null : v,
+                          )
+                        }
+                        options={[
+                          { value: '__unassigned__', label: t('assigneeUnassigned') },
+                          ...assignees.map((a) => ({ value: a.id, label: a.displayName })),
+                        ]}
+                      />
+                    </div>
+                    {selectedItem.assignedTo !== user.id && (
+                      <button
+                        type="button"
+                        disabled={assigning}
+                        onClick={() => void assignSingleItem(selectedItem, user.id)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                      >
+                        {t('assigneeTakeSelf')}
+                      </button>
+                    )}
+                  </>
+                ) : selectedItem.assignedToName ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <User className="w-3 h-3" />
+                    <span>{selectedItem.assignedToName}</span>
+                  </span>
+                ) : null}
+
+                {nextUntestedItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (filter !== 'all' && filter !== 'untested') {
+                        setFilter('all');
+                      }
+                      selectItem(nextUntestedItem);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer shrink-0"
+                  >
+                    <span className="sm:hidden">{t('nextShort')}</span>
+                    <span className="hidden sm:inline">{t('nextUntested')}</span>
+                  </button>
+                )}
+              </div>
             </div>
             {selectedItem.snapshot.preconditions && (
               <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
