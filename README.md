@@ -5,7 +5,7 @@
 ## Документация и релизы
 
 - **[Установка, настройка и эксплуатация](docs/INSTALLATION.md)** — требования, локальный запуск, Docker Compose (SQLite / PostgreSQL), `systemd` + Nginx, все переменные `.env`, бэкапы и troubleshooting.
-- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, ручной отбор тестов в прогон, Runner с горячими клавишами и синхронизацией CI-прогонов Playwright (`TESTFED_RUN_ID`), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап (`pnpm backup`) и RBAC.
+- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, тест-планы (Milestones), сравнение прогонов (Run Diff), назначение исполнителей, прямые ссылки (deep links), дашборд проекта, Runner с горячими клавишами, синхронизация и CI-аналитика Playwright (`TESTFED_RUN_ID`, Flaky-детектор, уведомления Slack/Telegram/Webhook), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап с ротацией (`pnpm backup -- --rotate`) и RBAC.
 - **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.8.0`) и планы на следующие релизы.
 - **[Архитектурный план](docs/PLAN.md)** — утверждённая архитектура и этапы развития.
 
@@ -46,7 +46,7 @@ docker compose --profile postgres up -d --build
 ```
 Тот же самый образ автоматически переключается на PostgreSQL через `DATABASE_URL=postgres://...`. При высокой нагрузке можно запускать несколько stateless-реплик `testfed-pg` за Nginx/Caddy (сессии хранятся в БД).
 
-Для корпоративного HTTPS-развёртывания используйте готовый комплект [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) (PostgreSQL + Testfed во внутренней сети + Caddy с автоматическим TLS). Подробная инструкция и чек-лист безопасности — в [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+Для корпоративного HTTPS-развёртывания используйте готовый комплект [`docker-compose.prod.yml`](docker-compose.prod.yml) (PostgreSQL 16 + Testfed во внутренней сети + Caddy 2 с автоматическим TLS, шаблон [`.env.prod.example`](.env.prod.example) и [`deploy/Caddyfile`](deploy/Caddyfile)). Подробная инструкция и чек-лист безопасности — в [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
 ### 3. Запуск без Docker (Node.js + systemd)
 1. Выполните `pnpm install && pnpm build`.
@@ -70,6 +70,10 @@ docker compose --profile postgres up -d --build
 | `INTEGRATION_ALLOWED_HOSTS` | *(пусто)* | Белый список хостов через запятую для YouTrack/Jira |
 | `COOKIE_SECURE` | `false` | Включить `true` за HTTPS reverse-proxy |
 | `SESSION_TTL_HOURS` | `168` | Время жизни сессии (часы) |
+| `APP_BASE_URL` | *(пусто)* | Публичный URL сервиса для deep links в багах, уведомлениях и письмах |
+| `BACKUP_DIR` | `${DATA_DIR}/backups` | Каталог для автоматических и ротируемых ZIP-бэкапов |
+| `BACKUP_SCHEDULE_HOURS` | `0` | Интервал фоновых автобэкапов в часах (`0` = отключено; в prod `24`) |
+| `BACKUP_RETENTION_COUNT` | `14` | Сколько последних ZIP-архивов хранить при ротации |
 
 ---
 

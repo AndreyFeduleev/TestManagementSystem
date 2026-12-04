@@ -223,7 +223,10 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 | `LOGIN_MAX_ATTEMPTS` | `5` | Число неудачных попыток входа до временной блокировки (`0` отключает блокировку) |
 | `LOGIN_LOCKOUT_MINUTES` | `15` | Длительность блокировки входа после превышения `LOGIN_MAX_ATTEMPTS` (в минутах) |
 | `ALLOW_INSECURE_SINGLE_USER` | `false` | Аварийный флаг, разрешающий `single-user` на `0.0.0.0` при `NODE_ENV=production` |
-| `APP_BASE_URL` | *(пусто)* | Публичный URL сервиса (например, `https://tms.company.com`) для ссылок активации и сброса пароля |
+| `APP_BASE_URL` | *(пусто)* | Публичный URL сервиса (например, `https://tms.company.com`) для deep links в багах YouTrack/Jira, уведомлениях `run.closed`, ссылок активации и сброса пароля |
+| `BACKUP_DIR` | `${DATA_DIR}/backups` | Каталог для фоновых автобэкапов и команды `pnpm backup -- --rotate` |
+| `BACKUP_SCHEDULE_HOURS` | `0` | Интервал автоматических фоновых ZIP-бэкапов в часах (`0` — выключено; в `docker-compose.prod.yml` по умолчанию `24`) |
+| `BACKUP_RETENTION_COUNT` | `14` | Количество последних ZIP-архивов, сохраняемых при ротации |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | *(пусто)* / `587` / `false` | Настройки корпоративного SMTP-сервера для отправки писем активации и сброса пароля. Если `SMTP_HOST` пуст, ссылки создаются для ручного копирования в UI |
 | `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | *(пусто)* | Логин, пароль и адрес отправителя (`Testfed <no-reply@testfed.local>`) |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | Проверка TLS-сертификата SMTP (`false` только для внутренних самоподписанных сертификатов) |
@@ -257,14 +260,26 @@ pnpm benchmark          # нагрузочный тест на 5 000 кейсо�
 | `TESTFED_AUTO_MARK` | Нет | `1` / `true` — автоматически помечать сматченные тесты как `Automated` |
 
 ### Резервное копирование
-- **Полный ZIP-бэкап одной командой или из UI (v0.5.0+):**
+- **Полный ZIP-бэкап одной командой, по расписанию или из UI:**
   - В веб-интерфейсе: **Настройки → Резервное копирование (Бэкап) → «Скачать полный бэкап (.zip)»** (доступно `admin`).
-  - В терминале (включает консистентный снимок SQLite через `.backup()`, каталог `uploads/` и `manifest.json`):
+  - В терминале (включает консистентный снимок SQLite через `.backup()`, или `database.sql` через `pg_dump` + JSON-экспорты для PostgreSQL, каталог `uploads/` и `manifest.json`):
     ```bash
     pnpm backup
-    # или с указанием пути:
+    # с указанием пути:
     pnpm backup ./backups/my-backup.zip
+    # с сохранением в BACKUP_DIR и ротацией старых архивов (хранит BACKUP_RETENTION_COUNT):
+    pnpm backup -- --rotate
     ```
+  - **Автоматические бэкапы по расписанию:** задайте `BACKUP_SCHEDULE_HOURS=24` и `BACKUP_RETENTION_COUNT=14` — сервер будет сам создавать ZIP-архив и удалять устаревшие копии.
+
+### Автозапуск на macOS (`launchd` LaunchAgent)
+Для постоянной фоновой работы на Mac можно использовать `~/Library/LaunchAgents/com.testfed.server.plist`:
+```bash
+launchctl list com.testfed.server                          # статус сервиса
+launchctl kickstart -k "gui/$(id -u)/com.testfed.server"   # перезапуск после pnpm build
+launchctl bootout "gui/$(id -u)/com.testfed.server"        # остановка и отключение автозапуска
+```
+Логи доступны в `~/Library/Logs/testfed.log` и `~/Library/Logs/testfed-error.log`.
 - **SQLite** (ручной онлайн-бэкап без остановки сервера, учитывает WAL):
   ```bash
   sqlite3 ./data/tms.db ".backup ./backups/tms-$(date +%F).db"
