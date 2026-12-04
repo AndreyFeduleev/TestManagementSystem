@@ -8,6 +8,12 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Changed)
+- **Синхронизация CI-прогонов Playwright с ручными тест-прогонами (Этап 2 мониторинга авто-тестов):**
+  - Добавлена миграция [`006_run_automation_sync.ts`](apps/server/src/db/migrations/006_run_automation_sync.ts) (`result_source`, `automation_result_id` в `run_items`).
+  - В [`automationService.ts`](apps/server/src/services/automationService.ts) реализована синхронизация результатов при передаче `linkedRunId` (`TESTFED_RUN_ID`) с агрегацией матричных браузеров (`failed > passed > skipped`) и правилом разрешения конфликтов (**Вариант A**): CI обновляет `untested` и ранее авто-обновлённые тесты, но не перезаписывает ручные вердикты QA (если не передан `overwriteManual: true` / `TESTFED_OVERWRITE_MANUAL=true`) и не трогает закрытые прогоны.
+  - Скрипт [`testfed-playwright-upload.mjs`](scripts/testfed-playwright-upload.mjs) и сниппеты в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) дополнены переменными `TESTFED_RUN_ID` и `TESTFED_OVERWRITE_MANUAL`.
+  - В [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) добавлены кнопка копирования **`RUN ID`**, бейджи **`Авто`** / **`Вручную`** в списке и карточке теста, панель **«Последний авто-прогон (CI)»** (статус, ссылка на билд, stack trace, скриншоты падения с лайтбоксом, предзаполнение данных при создании бага), а в [`AutomationPage.tsx`](apps/web/src/pages/AutomationPage.tsx) — переход **«Открыть тест-прогон»** к связанному ручному прогону.
+  - В [`runReportService.ts`](apps/server/src/services/runReportService.ts) добавлены бейджи `Auto` / `Manual` в HTML-отчёт.
 - **Полноценная тёмная тема (Light / Dark / System) и завершение UI Kit (Фазы A и B):**
   - Внедрена система токенов поверхности и границ в [`index.css`](apps/web/src/index.css) (`@custom-variant dark (&:where(.dark, .dark *));`, `:root` / `.dark`), CSP-безопасный анти-FOUC скрипт [`theme-init.js`](apps/web/public/theme-init.js), провайдер [`theme.tsx`](apps/web/src/theme.tsx) и переключатель темы в [`Layout.tsx`](apps/web/src/components/Layout.tsx) (`Светлая` / `Тёмная` / `Системная`).
   - Расширен UI Kit в [`apps/web/src/components/ui/`](apps/web/src/components/ui/index.ts): добавлены `Button`, `Input`, `Badge`, `Card`, `Dialog`; улучшен [`Select.tsx`](apps/web/src/components/ui/Select.tsx) (`collisionPadding={12}`, `max-w-[min(24rem,calc(100vw-24px))]`, перенос длинных пунктов и расширены узкие селекты в `SettingsPage`, `ImportReviewStep`, `AutomationPage`, `RunnerPage` против обрезания текста).
