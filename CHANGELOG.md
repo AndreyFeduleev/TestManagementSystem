@@ -8,6 +8,9 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Changed)
+- **Скриншотные эталонные тесты (Playwright Visual Regression):**
+  - Добавлен конфиг [`playwright.config.ts`](playwright.config.ts), детерминированный сервер сидирования [`e2e/start-visual-server.mjs`](e2e/start-visual-server.mjs) и набор тестов [`e2e/visual.spec.ts`](e2e/visual.spec.ts) с эталонными PNG-снимками в [`e2e/visual.spec.ts-snapshots/`](e2e/visual.spec.ts-snapshots).
+  - Покрыты 3 брейкпоинта (**Desktop `1280×800`**, **Tablet `768×1024`**, **Mobile `390×844`**) в **Светлой** и **Тёмной** темах для всех основных экранов (`Projects`, `Repository`, `Runs`, `Runner`, `Automation`, `Settings`) + проверка выпадающего списка приоритета в модалке редактора без обрезания текста (`pnpm test:visual` / `pnpm test:visual:update`).
 - **Синхронизация CI-прогонов Playwright с ручными тест-прогонами (Этап 2 мониторинга авто-тестов):**
   - Добавлена миграция [`006_run_automation_sync.ts`](apps/server/src/db/migrations/006_run_automation_sync.ts) (`result_source`, `automation_result_id` в `run_items`).
   - В [`automationService.ts`](apps/server/src/services/automationService.ts) реализована синхронизация результатов при передаче `linkedRunId` (`TESTFED_RUN_ID`) с агрегацией матричных браузеров (`failed > passed > skipped`) и правилом разрешения конфликтов (**Вариант A**): CI обновляет `untested` и ранее авто-обновлённые тесты, но не перезаписывает ручные вердикты QA (если не передан `overwriteManual: true` / `TESTFED_OVERWRITE_MANUAL=true`) и не трогает закрытые прогоны.

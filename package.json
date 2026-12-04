@@ -10,6 +10,8 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:visual": "playwright test --config=playwright.config.ts",
+    "test:visual:update": "playwright test --config=playwright.config.ts --update-snapshots",
     "benchmark": "pnpm --filter @testfed/server benchmark",
     "backup": "pnpm --filter @testfed/server backup",
     "start": "pnpm --filter @testfed/server start"
@@ -19,5 +21,8 @@
       "better-sqlite3",
       "esbuild"
     ]
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }
