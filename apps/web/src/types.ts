@@ -443,3 +443,81 @@ export interface AutomationRunSummary {
 export interface AutomationRunDetail extends AutomationRunSummary {
   results: AutomationResultRecord[];
 }
+
+export type AutomationAlertChannel = 'generic' | 'slack' | 'telegram';
+
+export interface AutomationAlertWebhookSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  channel: AutomationAlertChannel;
+  targetPreview: string;
+  telegramChatId: string | null;
+  triggerOnFailure: boolean;
+  minPassRatePct: number | null;
+  branchFilter: string | null;
+  isEnabled: boolean;
+  lastTriggeredAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AutomationTrendPoint {
+  runId: string;
+  title: string;
+  branch: string | null;
+  ciProvider: CiProvider;
+  status: AutomationRunStatus;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  flakyCount: number;
+  passRatePct: number;
+  durationMs: number;
+  createdAt: string;
+}
+
+export interface FlakyTestSummary {
+  key: string;
+  testItemId: string | null;
+  matchedCode: string | null;
+  title: string;
+  filePath: string | null;
+  totalRuns: number;
+  failCount: number;
+  flakyCount: number;
+  flipCount: number;
+  totalRetries: number;
+  flakinessScore: number;
+  lastStatus: AutomationResultStatus;
+  lastSeenAt: string;
+}
+
+export interface AutomationAnalyticsResponse {
+  summary: {
+    totalRuns: number;
+    avgPassRatePct: number;
+    avgDurationMs: number;
+    failedRunsCount: number;
+    flakyTestsCount: number;
+  };
+  trend: AutomationTrendPoint[];
+  flakyTests: FlakyTestSummary[];
+}
+
+export interface TestItemAutomationHistoryEntry {
+  resultId: string;
+  automationRunId: string;
+  runTitle: string;
+  ciProvider: CiProvider;
+  branch: string | null;
+  commitSha: string | null;
+  buildUrl: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  createdAt: string;
+}

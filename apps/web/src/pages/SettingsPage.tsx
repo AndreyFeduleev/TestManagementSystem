@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Terminal, Trash2, UserPlus } from 'lucide-react';
+import { Bell, Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Terminal, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { AppSelect, Button, Card, Input } from '../components/ui';
@@ -7,6 +7,8 @@ import { useI18n } from '../i18n';
 import {
   can,
   type AuditEvent,
+  type AutomationAlertChannel,
+  type AutomationAlertWebhookSummary,
   type HealthResponse,
   type Project,
   type ProjectApiTokenSummary,
@@ -63,6 +65,16 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
   const [tokenName, setTokenName] = useState('');
   const [tokenExpiry, setTokenExpiry] = useState<'never' | '30' | '90' | '365'>('never');
   const [createdPlainToken, setCreatedPlainToken] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<AutomationAlertWebhookSummary[]>([]);
+  const [alertName, setAlertName] = useState('');
+  const [alertChannel, setAlertChannel] = useState<AutomationAlertChannel>('slack');
+  const [alertTarget, setAlertTarget] = useState('');
+  const [alertChatId, setAlertChatId] = useState('');
+  const [alertBranch, setAlertBranch] = useState('');
+  const [alertMinPass, setAlertMinPass] = useState('');
+  const [alertTriggerFail, setAlertTriggerFail] = useState(true);
+  const [alertFeedback, setAlertFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingAlertId, setTestingAlertId] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
   const [tokenFeedback, setTokenFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRevokeTokenId, setConfirmRevokeTokenId] = useState<string | null>(null);
@@ -101,6 +113,19 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
     }
   }, []);
 
+  const loadAlerts = useCallback(async (pid: string) => {
+    if (!pid) {
+      setAlerts([]);
+      return;
+    }
+    try {
+      const res = await api.listAutomationAlerts(pid);
+      setAlerts(res.alerts);
+    } catch {
+      setAlerts([]);
+    }
+  }, []);
+
   const loadBase = useCallback(async () => {
     const [h, pRes] = await Promise.all([api.getHealth(), api.listProjects()]);
     setHealth(h);
@@ -124,12 +149,14 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       void loadIntegrations(selectedProjectId);
       if (canManageIntegrations) {
         void loadApiTokens(selectedProjectId);
+        void loadAlerts(selectedProjectId);
       }
     } else {
       setIntegrations([]);
       setApiTokens([]);
+      setAlerts([]);
     }
-  }, [selectedProjectId, canManageIntegrations, loadIntegrations, loadApiTokens]);
+  }, [selectedProjectId, canManageIntegrations, loadIntegrations, loadApiTokens, loadAlerts]);
 
   const handleCreateApiToken = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -798,6 +825,257 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </button>
             </div>
           </div>
+        </Card>
+      )}
+
+      {/* CI Alert Webhooks (Slack / Telegram / Generic) */}
+      {canManageIntegrations && projects.length > 0 && (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span>{t('alertsTitle')}</span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('alertsSubtitle')}</p>
+            </div>
+          </div>
+
+          {alertFeedback && (
+            <div
+              className={`p-3 rounded-lg text-xs border ${
+                alertFeedback.ok
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {alertFeedback.text}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!selectedProjectId || !alertName.trim() || !alertTarget.trim()) return;
+              setAlertFeedback(null);
+              try {
+                const parsedMin = alertMinPass.trim() ? Number(alertMinPass.trim()) : null;
+                await api.createAutomationAlert(selectedProjectId, {
+                  name: alertName.trim(),
+                  channel: alertChannel,
+                  targetUrl: alertTarget.trim(),
+                  telegramChatId: alertChannel === 'telegram' ? alertChatId.trim() : null,
+                  triggerOnFailure: alertTriggerFail,
+                  minPassRatePct:
+                    parsedMin !== null && Number.isFinite(parsedMin) ? parsedMin : null,
+                  branchFilter: alertBranch.trim() || null,
+                  isEnabled: true,
+                });
+                setAlertName('');
+                setAlertTarget('');
+                setAlertChatId('');
+                setAlertBranch('');
+                setAlertMinPass('');
+                await loadAlerts(selectedProjectId);
+              } catch (err) {
+                setAlertFeedback({ ok: false, text: formatError(err) });
+              }
+            }}
+            className="grid grid-cols-1 sm:grid-cols-6 gap-2 items-end"
+          >
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('alertsNameLabel')} *
+              </label>
+              <Input
+                type="text"
+                required
+                uiSize="sm"
+                value={alertName}
+                onChange={(e) => setAlertName(e.target.value)}
+                placeholder={t('alertsNamePlaceholder')}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('alertsChannelLabel')}
+              </label>
+              <AppSelect
+                size="sm"
+                value={alertChannel}
+                onValueChange={(v) => setAlertChannel(v as AutomationAlertChannel)}
+                options={[
+                  { value: 'slack', label: 'Slack' },
+                  { value: 'telegram', label: 'Telegram' },
+                  { value: 'generic', label: 'Webhook (JSON)' },
+                ]}
+                className="w-full"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('alertsTargetLabel')} *
+              </label>
+              <Input
+                type="text"
+                required
+                uiSize="sm"
+                value={alertTarget}
+                onChange={(e) => setAlertTarget(e.target.value)}
+                placeholder={t('alertsTargetPlaceholder')}
+              />
+            </div>
+
+            {alertChannel === 'telegram' && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('alertsChatIdLabel')} *
+                </label>
+                <Input
+                  type="text"
+                  required
+                  uiSize="sm"
+                  value={alertChatId}
+                  onChange={(e) => setAlertChatId(e.target.value)}
+                  placeholder={t('alertsChatIdPlaceholder')}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('alertsBranchLabel')}
+              </label>
+              <Input
+                type="text"
+                uiSize="sm"
+                value={alertBranch}
+                onChange={(e) => setAlertBranch(e.target.value)}
+                placeholder={t('alertsBranchPlaceholder')}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('alertsMinPassLabel')}
+              </label>
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                uiSize="sm"
+                value={alertMinPass}
+                onChange={(e) => setAlertMinPass(e.target.value)}
+                placeholder="90"
+              />
+            </div>
+            <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alertTriggerFail}
+                onChange={(e) => setAlertTriggerFail(e.target.checked)}
+              />
+              <span>{t('alertsTriggerFail')}</span>
+            </label>
+            <div className="sm:col-span-2 flex justify-end">
+              <Button type="submit" variant="primary" size="sm">
+                {t('alertsAddBtn')}
+              </Button>
+            </div>
+          </form>
+
+          {alerts.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('alertsEmpty')}</p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg">
+              {alerts.map((al) => (
+                <div
+                  key={al.id}
+                  className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{al.name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase text-[10px] font-medium">
+                        {al.channel}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                          al.isEnabled
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {al.isEnabled ? t('alertsEnabled') : t('alertsDisabled')}
+                      </span>
+                      {al.lastStatus && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                            al.lastStatus === 'ok'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {al.lastStatus === 'ok' ? 'OK' : al.lastError || 'Error'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                      {al.targetPreview}
+                      {al.branchFilter ? ` · branch=${al.branchFilter}` : ''}
+                      {al.minPassRatePct !== null ? ` · minPass=${al.minPassRatePct}%` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={testingAlertId === al.id}
+                      onClick={async () => {
+                        setTestingAlertId(al.id);
+                        setAlertFeedback(null);
+                        try {
+                          const res = await api.testAutomationAlert(selectedProjectId, al.id);
+                          setAlertFeedback({
+                            ok: res.ok,
+                            text: res.ok ? `${al.name}: ${t('alertsTestOk')}` : res.error || 'Error',
+                          });
+                          await loadAlerts(selectedProjectId);
+                        } catch (err) {
+                          setAlertFeedback({ ok: false, text: formatError(err) });
+                        } finally {
+                          setTestingAlertId(null);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      {testingAlertId === al.id ? '...' : t('alertsTestBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.updateAutomationAlert(selectedProjectId, al.id, {
+                          isEnabled: !al.isEnabled,
+                        });
+                        await loadAlerts(selectedProjectId);
+                      }}
+                      className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      {al.isEnabled ? t('alertsDisabled') : t('alertsEnabled')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.deleteAutomationAlert(selectedProjectId, al.id);
+                        await loadAlerts(selectedProjectId);
+                      }}
+                      className="p-1.5 rounded border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       )}
 

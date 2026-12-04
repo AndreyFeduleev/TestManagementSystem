@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -22,6 +24,7 @@ import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
   can,
+  type AutomationAnalyticsResponse,
   type AutomationResultStatus,
   type AutomationRunDetail,
   type AutomationRunStatus,
@@ -79,6 +82,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [selectedRun, setSelectedRun] = useState<AutomationRunDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<AutomationAnalyticsResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +102,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
     setLoading(true);
     setError(null);
     try {
-      const [projRes, runsRes] = await Promise.all([
+      const [projRes, runsRes, analyticsRes] = await Promise.all([
         api.getProject(projectId),
         api.listAutomationRuns(projectId, {
           branch: branchFilter.trim() || undefined,
@@ -106,9 +110,14 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           ciProvider: providerFilter || undefined,
           limit: 50,
         }),
+        api.getAutomationAnalytics(projectId, {
+          branch: branchFilter.trim() || undefined,
+          limit: 20,
+        }),
       ]);
       setProject(projRes.project);
       setRuns(runsRes.runs);
+      setAnalytics(analyticsRes);
       setSelectedRunId((prev) => {
         if (prev && runsRes.runs.some((r) => r.id === prev)) return prev;
         return runsRes.runs[0]?.id ?? null;
@@ -274,6 +283,140 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
       {error && (
         <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
           {error}
+        </div>
+      )}
+
+      {!loading && analytics && analytics.summary.totalRuns > 0 && (
+        <div className="space-y-3">
+          {/* KPI Summary */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Card className="p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('automationKpiRuns')}
+              </div>
+              <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                {analytics.summary.totalRuns}
+              </div>
+            </Card>
+            <Card className="p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('automationKpiPassRate')}
+              </div>
+              <div
+                className={`text-xl font-bold mt-0.5 ${
+                  analytics.summary.avgPassRatePct >= 90
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : analytics.summary.avgPassRatePct >= 70
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {analytics.summary.avgPassRatePct}%
+              </div>
+            </Card>
+            <Card className="p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('automationKpiAvgDuration')}
+              </div>
+              <div className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                {formatDuration(analytics.summary.avgDurationMs)}
+              </div>
+            </Card>
+            <Card className="p-3">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {t('automationKpiFlaky')}
+              </div>
+              <div
+                className={`text-xl font-bold mt-0.5 ${
+                  analytics.summary.flakyTestsCount > 0
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-slate-900 dark:text-slate-100'
+                }`}
+              >
+                {analytics.summary.flakyTestsCount}
+              </div>
+            </Card>
+          </div>
+
+          {/* Trend + Flaky */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <Card className={`p-3.5 space-y-2 ${analytics.flakyTests.length > 0 ? 'lg:col-span-6' : 'lg:col-span-12'}`}>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <BarChart3 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>{t('automationTrendTitle')}</span>
+              </div>
+              <div className="h-20 flex items-end gap-1.5 pt-2">
+                {analytics.trend.map((pt) => {
+                  const isSel = pt.runId === selectedRunId;
+                  const barColor =
+                    pt.passRatePct >= 90
+                      ? 'bg-emerald-500 dark:bg-emerald-400'
+                      : pt.passRatePct >= 70
+                        ? 'bg-amber-400 dark:bg-amber-400'
+                        : 'bg-rose-500 dark:bg-rose-400';
+                  return (
+                    <button
+                      key={pt.runId}
+                      type="button"
+                      title={`${pt.title}${pt.branch ? ` (${pt.branch})` : ''} — ${pt.passRatePct}% (${pt.passedCount}/${pt.totalCount}) · ${formatDuration(pt.durationMs)}`}
+                      onClick={() => {
+                        setSelectedRunId(pt.runId);
+                        setMobileShowDetail(true);
+                      }}
+                      className={`flex-1 min-w-[10px] max-w-[36px] h-full flex flex-col justify-end items-center group cursor-pointer rounded-t ${
+                        isSel ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900' : ''
+                      }`}
+                    >
+                      <div
+                        className={`w-full rounded-t transition-opacity group-hover:opacity-85 ${barColor}`}
+                        style={{ height: `${Math.max(12, pt.passRatePct)}%` }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {analytics.flakyTests.length > 0 && (
+              <Card className="lg:col-span-6 p-3.5 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{t('automationFlakyTitle')}</span>
+                </div>
+                <div className="max-h-24 overflow-y-auto space-y-1.5 pr-1">
+                  {analytics.flakyTests.map((ft) => (
+                    <div
+                      key={ft.key}
+                      className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {ft.testItemId && ft.matchedCode && (
+                          <button
+                            type="button"
+                            onClick={() => void openLinkedCase(ft.testItemId!)}
+                            className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 font-mono text-[11px] font-semibold hover:bg-indigo-200 dark:hover:bg-indigo-500/30 cursor-pointer shrink-0"
+                          >
+                            {ft.matchedCode}
+                          </button>
+                        )}
+                        <span className="truncate text-slate-800 dark:text-slate-200 font-medium">
+                          {ft.title}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {ft.flipCount} {t('automationFlakyFlips')}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
+                          {ft.flakinessScore}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </div>
         </div>
       )}
 

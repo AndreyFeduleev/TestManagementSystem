@@ -701,4 +701,65 @@ export const api = {
     ),
   automationAttachmentUrl: (attachmentId: string) =>
     `/api/v1/automation/attachments/${attachmentId}`,
+  getAutomationAnalytics: (
+    projectId: string,
+    filters?: { branch?: string; limit?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (filters?.branch) qs.set('branch', filters.branch);
+    if (filters?.limit) qs.set('limit', String(filters.limit));
+    const q = qs.toString();
+    return apiFetch<import('./types').AutomationAnalyticsResponse>(
+      `/api/v1/projects/${projectId}/automation/analytics${q ? `?${q}` : ''}`,
+    );
+  },
+  getItemAutomationHistory: (itemId: string, limit = 10) =>
+    apiFetch<{ history: import('./types').TestItemAutomationHistoryEntry[] }>(
+      `/api/v1/items/${itemId}/automation-history?limit=${limit}`,
+    ),
+  listAutomationAlerts: (projectId: string) =>
+    apiFetch<{ alerts: import('./types').AutomationAlertWebhookSummary[] }>(
+      `/api/v1/projects/${projectId}/automation/alerts`,
+    ),
+  createAutomationAlert: (
+    projectId: string,
+    payload: {
+      name: string;
+      channel: import('./types').AutomationAlertChannel;
+      targetUrl: string;
+      telegramChatId?: string | null;
+      triggerOnFailure?: boolean;
+      minPassRatePct?: number | null;
+      branchFilter?: string | null;
+      isEnabled?: boolean;
+    },
+  ) =>
+    apiFetch<{ alert: import('./types').AutomationAlertWebhookSummary }>(
+      `/api/v1/projects/${projectId}/automation/alerts`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  updateAutomationAlert: (
+    projectId: string,
+    alertId: string,
+    payload: { isEnabled?: boolean },
+  ) =>
+    apiFetch<{ alert: import('./types').AutomationAlertWebhookSummary }>(
+      `/api/v1/projects/${projectId}/automation/alerts/${alertId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteAutomationAlert: (projectId: string, alertId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/projects/${projectId}/automation/alerts/${alertId}`, {
+      method: 'DELETE',
+    }),
+  testAutomationAlert: (projectId: string, alertId: string) =>
+    apiFetch<{ ok: boolean; error?: string }>(
+      `/api/v1/projects/${projectId}/automation/alerts/${alertId}/test`,
+      { method: 'POST' },
+    ),
 };

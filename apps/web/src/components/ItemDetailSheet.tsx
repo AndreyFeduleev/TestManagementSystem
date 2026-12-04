@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Edit2, FileText } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bot, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText } from 'lucide-react';
+import { api } from '../api';
 import { useI18n } from '../i18n';
-import type { Priority, Suite, TestItemDetail } from '../types';
+import type { Priority, Suite, TestItemAutomationHistoryEntry, TestItemDetail } from '../types';
 import { Button, Sheet } from './ui';
 
 interface ItemDetailSheetProps {
@@ -28,6 +29,26 @@ export function ItemDetailSheet({
 }: ItemDetailSheetProps) {
   const { t, tPriority, tItemStatus, tAutomation } = useI18n();
   const [expandedHints, setExpandedHints] = useState<Set<string>>(new Set());
+  const [ciHistory, setCiHistory] = useState<TestItemAutomationHistoryEntry[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    if (!item?.id) {
+      setCiHistory([]);
+      return;
+    }
+    api
+      .getItemAutomationHistory(item.id, 10)
+      .then((res) => {
+        if (active) setCiHistory(res.history);
+      })
+      .catch(() => {
+        if (active) setCiHistory([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [item?.id]);
 
   if (!item) return null;
 
@@ -249,6 +270,64 @@ export function ItemDetailSheet({
                 )}
                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">{att.fileName}</span>
               </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {ciHistory.length > 0 && (
+        <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Bot className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>{t('itemCiHistoryTitle')} ({ciHistory.length})</span>
+          </div>
+          <div className="space-y-1.5">
+            {ciHistory.map((h) => (
+              <div
+                key={h.resultId}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                        h.status === 'passed'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : h.status === 'flaky'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                            : h.status === 'skipped'
+                              ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                      }`}
+                    >
+                      {h.status}
+                    </span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">{h.runTitle}</span>
+                    {h.branch && (
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{h.branch}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{h.durationMs}ms</span>
+                    {h.buildUrl && (
+                      <a
+                        href={h.buildUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400 hover:underline"
+                      >
+                        <span>CI</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+                {h.errorMessage && (
+                  <div className="text-[11px] text-rose-700 dark:text-rose-300 font-mono truncate">
+                    {h.errorMessage}
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>
