@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bug, Play, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
+import { Bug, CheckCircle2, GitCompare, Milestone, Play, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Button, Card, Dialog, Input } from '../components/ui';
@@ -11,8 +11,10 @@ import {
   type ProjectIntegration,
   type PublicUser,
   type RemoteIssueSummary,
+  type RunComparisonResponse,
   type Suite,
   type TestItemSummary,
+  type TestPlanSummary,
   type TestRun,
 } from '../types';
 
@@ -53,22 +55,40 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   const [retestCreating, setRetestCreating] = useState(false);
   const [retestError, setRetestError] = useState<string | null>(null);
 
+  const [plans, setPlans] = useState<TestPlanSummary[]>([]);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('all');
+  const [showCreatePlan, setShowCreatePlan] = useState(false);
+  const [planTitle, setPlanTitle] = useState('');
+  const [planDueDate, setPlanDueDate] = useState('');
+  const [planSaving, setPlanSaving] = useState(false);
+  const [createRunPlanId, setCreateRunPlanId] = useState<string>('__none__');
+
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareBaseId, setCompareBaseId] = useState('');
+  const [compareTargetId, setCompareTargetId] = useState('');
+  const [compareData, setCompareData] = useState<RunComparisonResponse | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareOnlyDiffs, setCompareOnlyDiffs] = useState(true);
+
   const canWrite = can(user.role, 'runs.write');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, rRes, sRes, iRes, itemsRes] = await Promise.all([
+      const [pRes, rRes, sRes, iRes, itemsRes, plansRes] = await Promise.all([
         api.getProject(projectId),
         api.listRuns(projectId),
         api.listSuites(projectId),
         api.listIntegrations(projectId),
         api.listItems(projectId, { deleted: false }),
+        api.listTestPlans(projectId),
       ]);
       setProject(pRes.project);
       setRuns(rRes.runs);
       setSuites(sRes.suites);
       setProjectItems(itemsRes.items);
+      setPlans(plansRes.plans);
       const enabledInts = iRes.integrations.filter((i) => i.isEnabled);
       setIntegrations(enabledInts);
       if (enabledInts[0] && !retestIntId) {
@@ -83,6 +103,57 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!compareOpen || !compareBaseId || !compareTargetId || compareBaseId === compareTargetId) {
+      setCompareData(null);
+      return;
+    }
+    let active = true;
+    setCompareLoading(true);
+    setCompareError(null);
+    api
+      .compareRuns(projectId, compareBaseId, compareTargetId)
+      .then((res) => {
+        if (active) setCompareData(res);
+      })
+      .catch((err) => {
+        if (active) setCompareError(formatError(err));
+      })
+      .finally(() => {
+        if (active) setCompareLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [compareOpen, compareBaseId, compareTargetId, projectId, formatError]);
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planTitle.trim() || planSaving) return;
+    setPlanSaving(true);
+    try {
+      const res = await api.createTestPlan(projectId, {
+        title: planTitle.trim(),
+        dueDate: planDueDate.trim() || null,
+      });
+      setPlanTitle('');
+      setPlanDueDate('');
+      setShowCreatePlan(false);
+      setSelectedPlanId(res.plan.id);
+      await load();
+    } finally {
+      setPlanSaving(false);
+    }
+  };
+
+  const openCompareModal = () => {
+    if (runs.length < 2) return;
+    setCompareBaseId(runs[1]!.id);
+    setCompareTargetId(runs[0]!.id);
+    setCompareOnlyDiffs(true);
+    setCompareOpen(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -94,6 +165,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
       const res = await api.createRun(projectId, {
         title: title.trim(),
         environment: environment.trim() || null,
+        planId: createRunPlanId === '__none__' ? null : createRunPlanId,
         ...(scopeMode === 'manual'
           ? { itemIds: selectedItemIds }
           : scopeMode === 'suites' && selectedSuites.length > 0
@@ -249,6 +321,16 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           >
             {t('navDashboard')}
           </button>
+          {runs.length >= 2 && (
+            <button
+              type="button"
+              onClick={openCompareModal}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <GitCompare className="w-3.5 h-3.5" />
+              <span>{t('compareRunsBtn')}</span>
+            </button>
+          )}
           {canWrite && integrations.length > 0 && (
             <button
               type="button"
@@ -281,7 +363,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           {error && (
             <div className="p-2.5 rounded bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">{error}</div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('runTitle')} *
@@ -303,6 +385,20 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                 placeholder={t('environmentPlaceholder')}
                 value={environment}
                 onChange={(e) => setEnvironment(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('planLabel')}
+              </label>
+              <AppSelect
+                value={createRunPlanId}
+                onValueChange={setCreateRunPlanId}
+                className="w-full"
+                options={[
+                  { value: '__none__', label: t('planNone') },
+                  ...plans.map((pl) => ({ value: pl.id, label: pl.title })),
+                ]}
               />
             </div>
           </div>
@@ -473,6 +569,142 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
         </form>
       )}
 
+      {!loading && (plans.length > 0 || canWrite) && (
+        <Card className="p-3 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Milestone className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t('plansTitle')}
+              </span>
+            </div>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => setShowCreatePlan((v) => !v)}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {t('planCreate')}
+              </button>
+            )}
+          </div>
+
+          {showCreatePlan && canWrite && (
+            <form onSubmit={handleCreatePlan} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end pt-1">
+              <div className="sm:col-span-2">
+                <Input
+                  type="text"
+                  required
+                  uiSize="sm"
+                  placeholder={t('planTitlePlaceholder')}
+                  value={planTitle}
+                  onChange={(e) => setPlanTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <Input
+                  type="date"
+                  uiSize="sm"
+                  value={planDueDate}
+                  onChange={(e) => setPlanDueDate(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-1.5">
+                <Button type="submit" variant="primary" size="sm" disabled={planSaving}>
+                  {t('create')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowCreatePlan(false)}
+                >
+                  {t('cancel')}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {plans.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedPlanId('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                  selectedPlanId === 'all'
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                {t('planAll')} ({runs.length})
+              </button>
+              {plans.map((pl) => {
+                const active = selectedPlanId === pl.id;
+                return (
+                  <div
+                    key={pl.id}
+                    onClick={() => setSelectedPlanId(active ? 'all' : pl.id)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-indigo-50 dark:bg-indigo-500/15 border-indigo-400 dark:border-indigo-500 text-indigo-900 dark:text-indigo-200'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="font-semibold">{pl.title}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                        pl.status === 'completed'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {pl.status === 'completed' ? t('planCompleted') : t('planActive')}
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {pl.runCount} {t('planRunsCount')} · {pl.passRatePct}%
+                    </span>
+                    {pl.dueDate && (
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                        {pl.dueDate}
+                      </span>
+                    )}
+                    {canWrite && (
+                      <div className="flex items-center gap-1 ml-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          title={pl.status === 'active' ? t('planCompleted') : t('planActive')}
+                          onClick={async () => {
+                            await api.updateTestPlan(pl.id, {
+                              status: pl.status === 'active' ? 'completed' : 'active',
+                            });
+                            await load();
+                          }}
+                          className="p-0.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title={t('delete')}
+                          onClick={async () => {
+                            await api.deleteTestPlan(pl.id);
+                            if (selectedPlanId === pl.id) setSelectedPlanId('all');
+                            await load();
+                          }}
+                          className="p-0.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
       {loading ? (
         <div className="text-sm text-slate-500 dark:text-slate-400">{t('loading')}</div>
       ) : runs.length === 0 ? (
@@ -481,6 +713,16 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
             {t('runsEmptyHint')}
           </p>
+          {runs.length >= 2 && (
+            <button
+              type="button"
+              onClick={openCompareModal}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <GitCompare className="w-3.5 h-3.5" />
+              <span>{t('compareRunsBtn')}</span>
+            </button>
+          )}
           {canWrite && integrations.length > 0 && (
             <button
               type="button"
@@ -505,8 +747,9 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {runs.map((r) => {
+          {(selectedPlanId === 'all' ? runs : runs.filter((r) => r.planId === selectedPlanId)).map((r) => {
             const total = Math.max(r.stats.total, 1);
+            const plan = r.planId ? plans.find((pl) => pl.id === r.planId) : undefined;
             return (
               <div
                 key={r.id}
@@ -532,6 +775,11 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                     {r.environment && (
                       <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                         {r.environment}
+                      </span>
+                    )}
+                    {plan && (
+                      <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium">
+                        {plan.title}
                       </span>
                     )}
                   </div>
@@ -788,6 +1036,161 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
               )}
             </form>
           )}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={compareOpen}
+        onOpenChange={(open) => {
+          if (!open) setCompareOpen(false);
+        }}
+        title={t('compareTitle')}
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('compareBase')}
+              </label>
+              <AppSelect
+                size="sm"
+                className="w-full"
+                value={compareBaseId}
+                onValueChange={setCompareBaseId}
+                options={runs.map((r) => ({ value: r.id, label: r.title }))}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('compareTarget')}
+              </label>
+              <AppSelect
+                size="sm"
+                className="w-full"
+                value={compareTargetId}
+                onValueChange={setCompareTargetId}
+                options={runs.map((r) => ({ value: r.id, label: r.title }))}
+              />
+            </div>
+          </div>
+
+          {compareError && (
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+              {compareError}
+            </div>
+          )}
+
+          {compareLoading ? (
+            <div className="text-xs text-slate-500 dark:text-slate-400">{t('loading')}</div>
+          ) : compareData ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30">
+                  <div className="text-lg font-bold text-rose-700 dark:text-rose-300">
+                    {compareData.summary.regressions}
+                  </div>
+                  <div className="text-[11px] text-rose-700 dark:text-rose-300">
+                    {t('compareRegressions')}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30">
+                  <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                    {compareData.summary.fixed}
+                  </div>
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                    {t('compareFixed')}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30">
+                  <div className="text-lg font-bold text-indigo-700 dark:text-indigo-300">
+                    {compareData.summary.added}
+                  </div>
+                  <div className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                    {t('compareAdded')}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <div className="text-lg font-bold text-slate-700 dark:text-slate-200">
+                    {compareData.summary.removed}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {t('compareRemoved')}
+                  </div>
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={compareOnlyDiffs}
+                  onChange={(e) => setCompareOnlyDiffs(e.target.checked)}
+                />
+                <span>{t('compareOnlyDiffs')}</span>
+              </label>
+
+              {(() => {
+                const visibleEntries = compareOnlyDiffs
+                  ? compareData.entries.filter((e) => e.category !== 'unchanged')
+                  : compareData.entries;
+
+                if (visibleEntries.length === 0) {
+                  return (
+                    <div className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                      {t('compareNoDiffs')}
+                    </div>
+                  );
+                }
+
+                const catBadge: Record<string, string> = {
+                  regression: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+                  fixed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+                  added: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300',
+                  removed: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+                  changed: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+                  unchanged: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                };
+
+                const catLabel: Record<string, string> = {
+                  regression: t('compareRegressions'),
+                  fixed: t('compareFixed'),
+                  added: t('compareAdded'),
+                  removed: t('compareRemoved'),
+                  changed: t('compareChanged'),
+                  unchanged: t('compareUnchanged'),
+                };
+
+                return (
+                  <div className="max-h-80 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
+                    {visibleEntries.map((entry) => (
+                      <div
+                        key={entry.testItemId}
+                        className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span className="font-mono font-semibold text-indigo-700 dark:text-indigo-300 shrink-0">
+                            {entry.code}
+                          </span>
+                          <span className="text-slate-900 dark:text-slate-100 truncate">
+                            {entry.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {entry.baseStatus ? t(entry.baseStatus) : '—'} →{' '}
+                            {entry.targetStatus ? t(entry.targetStatus) : '—'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${catBadge[entry.category]}`}>
+                            {catLabel[entry.category]}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </>
+          ) : null}
         </div>
       </Dialog>
     </div>

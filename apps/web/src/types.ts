@@ -210,10 +210,72 @@ export interface TestRun {
   description: string | null;
   environment: string | null;
   status: RunStatus;
+  planId?: string | null;
   createdBy: string | null;
   createdAt: string;
   closedAt: string | null;
   stats: RunStats;
+}
+
+export type TestPlanStatus = 'active' | 'completed';
+
+export interface TestPlanSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: TestPlanStatus;
+  dueDate: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  runCount: number;
+  openRunCount: number;
+  passRatePct: number;
+  progressPct: number;
+  stats: RunStats;
+}
+
+export type RunDiffCategory =
+  | 'regression'
+  | 'fixed'
+  | 'added'
+  | 'removed'
+  | 'changed'
+  | 'unchanged';
+
+export interface RunComparisonEntry {
+  testItemId: string;
+  code: string;
+  title: string;
+  baseStatus: RunItemStatus | null;
+  targetStatus: RunItemStatus | null;
+  category: RunDiffCategory;
+}
+
+export interface RunComparisonResponse {
+  baseRun: {
+    id: string;
+    title: string;
+    environment: string | null;
+    createdAt: string;
+  };
+  targetRun: {
+    id: string;
+    title: string;
+    environment: string | null;
+    createdAt: string;
+  };
+  summary: {
+    total: number;
+    regressions: number;
+    fixed: number;
+    added: number;
+    removed: number;
+    changed: number;
+    unchanged: number;
+  };
+  entries: RunComparisonEntry[];
 }
 
 export interface SubItemResult {

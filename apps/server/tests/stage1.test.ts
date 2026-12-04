@@ -31,6 +31,7 @@ const EXPECTED_TABLES = [
   'test_item_revisions',
   'test_item_tags',
   'test_items',
+  'test_plans',
   'test_runs',
   'test_steps',
   'users',

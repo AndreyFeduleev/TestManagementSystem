@@ -76,6 +76,7 @@ export function serializeRun(row: TestRunsTable, stats: RunStats) {
     description: row.description,
     environment: row.environment,
     status: row.status,
+    planId: row.plan_id,
     createdBy: row.created_by,
     createdAt: row.created_at,
     closedAt: row.closed_at,
@@ -417,6 +418,18 @@ export async function createTestRun(
     throw new ServiceHttpError(404, 'Project not found');
   }
 
+  if (input.planId) {
+    const plan = await db
+      .selectFrom('test_plans')
+      .select('id')
+      .where('id', '=', input.planId)
+      .where('project_id', '=', projectId)
+      .executeTakeFirst();
+    if (!plan) {
+      throw new ServiceHttpError(404, 'Test plan not found');
+    }
+  }
+
   const hasExplicitSelection =
     (input.itemIds && input.itemIds.length > 0) ||
     (input.suiteIds && input.suiteIds.length > 0);
@@ -477,6 +490,7 @@ export async function createTestRun(
         description: input.description ?? null,
         environment: input.environment ?? null,
         status: 'open',
+        plan_id: input.planId ?? null,
         created_by: actorUserId,
         created_at: now,
         closed_at: null,
@@ -586,6 +600,7 @@ export async function rerunTestRun(
         description: sourceRun.description,
         environment: newEnv,
         status: 'open',
+        plan_id: sourceRun.plan_id,
         created_by: actorUserId,
         created_at: now,
         closed_at: null,

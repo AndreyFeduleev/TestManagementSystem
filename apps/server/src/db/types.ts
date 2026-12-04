@@ -131,6 +131,7 @@ export interface TestRunsTable {
   description: string | null;
   environment: string | null;
   status: RunStatus;
+  plan_id: string | null;
   created_by: string | null;
   created_at: string;
   closed_at: string | null;
@@ -325,4 +326,17 @@ export interface Database {
   automation_results: AutomationResultsTable;
   automation_attachments: AutomationAttachmentsTable;
   automation_alert_webhooks: AutomationAlertWebhooksTable;
+  test_plans: TestPlansTable;
+}
+
+export interface TestPlansTable {
+  id: string;
+  project_id: string;
+  title: string;
+  description: string | null;
+  status: 'active' | 'completed';
+  due_date: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
 }

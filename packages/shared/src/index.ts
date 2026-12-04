@@ -341,6 +341,7 @@ export const CreateRunInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).nullable().optional(),
   environment: z.string().trim().max(120).nullable().optional(),
+  planId: z.string().uuid().nullable().optional(),
   itemIds: z.array(z.string()).optional(),
   suiteIds: z.array(z.string()).optional(),
   includeAllActive: z.boolean().optional(),
@@ -351,6 +352,7 @@ export const UpdateRunInputSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(2000).nullable().optional(),
   environment: z.string().trim().max(120).nullable().optional(),
+  planId: z.string().uuid().nullable().optional(),
   status: RunStatusSchema.optional(),
 });
 export type UpdateRunInput = z.infer<typeof UpdateRunInputSchema>;
@@ -1077,4 +1079,88 @@ export interface ProjectDashboardResponse {
       createdAt: string;
     }>;
   };
+}
+
+export const TestPlanStatusSchema = z.enum(['active', 'completed']);
+export type TestPlanStatus = z.infer<typeof TestPlanStatusSchema>;
+
+export const CreateTestPlanInputSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  dueDate: z.string().trim().max(40).nullable().optional(),
+});
+export type CreateTestPlanInput = z.infer<typeof CreateTestPlanInputSchema>;
+
+export const UpdateTestPlanInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  status: TestPlanStatusSchema.optional(),
+  dueDate: z.string().trim().max(40).nullable().optional(),
+});
+export type UpdateTestPlanInput = z.infer<typeof UpdateTestPlanInputSchema>;
+
+export interface TestPlanSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: TestPlanStatus;
+  dueDate: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  runCount: number;
+  openRunCount: number;
+  passRatePct: number;
+  progressPct: number;
+  stats: {
+    total: number;
+    untested: number;
+    passed: number;
+    failed: number;
+    blocked: number;
+    skipped: number;
+  };
+}
+
+export type RunDiffCategory =
+  | 'regression'
+  | 'fixed'
+  | 'added'
+  | 'removed'
+  | 'changed'
+  | 'unchanged';
+
+export interface RunComparisonEntry {
+  testItemId: string;
+  code: string;
+  title: string;
+  baseStatus: RunItemStatus | null;
+  targetStatus: RunItemStatus | null;
+  category: RunDiffCategory;
+}
+
+export interface RunComparisonResponse {
+  baseRun: {
+    id: string;
+    title: string;
+    environment: string | null;
+    createdAt: string;
+  };
+  targetRun: {
+    id: string;
+    title: string;
+    environment: string | null;
+    createdAt: string;
+  };
+  summary: {
+    total: number;
+    regressions: number;
+    fixed: number;
+    added: number;
+    removed: number;
+    changed: number;
+    unchanged: number;
+  };
+  entries: RunComparisonEntry[];
 }

@@ -4,9 +4,11 @@ import {
   BulkAssignRunItemsInputSchema,
   CreateIssueLinkInputSchema,
   CreateRunInputSchema,
+  CreateTestPlanInputSchema,
   RerunFailedInputSchema,
   UpdateRunInputSchema,
   UpdateRunItemInputSchema,
+  UpdateTestPlanInputSchema,
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
@@ -27,6 +29,13 @@ import {
   serializeRun,
   updateRunItemResult,
 } from '../services/runsService.js';
+import {
+  compareTestRuns,
+  createTestPlan,
+  deleteTestPlan,
+  listTestPlans,
+  updateTestPlan,
+} from '../services/testPlansService.js';
 
 export async function registerRunRoutes(
   app: FastifyInstance,
@@ -140,6 +149,7 @@ export async function registerRunRoutes(
         title?: string;
         description?: string | null;
         environment?: string | null;
+        plan_id?: string | null;
         status?: typeof existing.status;
         closed_at?: string | null;
       } = {};
@@ -147,6 +157,20 @@ export async function registerRunRoutes(
       if (input.title !== undefined) updates.title = input.title;
       if (input.description !== undefined) updates.description = input.description;
       if (input.environment !== undefined) updates.environment = input.environment;
+      if (input.planId !== undefined) {
+        if (input.planId !== null) {
+          const plan = await dbHandle.db
+            .selectFrom('test_plans')
+            .select('id')
+            .where('id', '=', input.planId)
+            .where('project_id', '=', existing.project_id)
+            .executeTakeFirst();
+          if (!plan) {
+            return reply.code(404).send({ error: 'Test plan not found' });
+          }
+        }
+        updates.plan_id = input.planId;
+      }
       if (input.status !== undefined) {
         updates.status = input.status;
         updates.closed_at = input.status === 'closed' ? new Date().toISOString() : null;
@@ -492,6 +516,96 @@ export async function registerRunRoutes(
 
       await dbHandle.db.deleteFrom('issue_links').where('id', '=', issueLinkId).execute();
       return reply.send({ ok: true });
+    },
+  );
+
+  // Test Plans & Run Comparison
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/plans',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const plans = await listTestPlans(dbHandle.db, projectId);
+      return reply.send({ plans });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/plans',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      const input = CreateTestPlanInputSchema.parse(request.body);
+      const plan = await createTestPlan(
+        dbHandle.db,
+        projectId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'plan.created',
+        entityType: 'test_plan',
+        entityId: plan.id,
+        metadata: { projectId, title: plan.title },
+      });
+      return reply.code(201).send({ plan });
+    },
+  );
+
+  app.patch<{ Params: { planId: string } }>(
+    '/api/v1/plans/:planId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { planId } = request.params;
+      const input = UpdateTestPlanInputSchema.parse(request.body);
+      const plan = await updateTestPlan(dbHandle.db, planId, input);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'plan.updated',
+        entityType: 'test_plan',
+        entityId: planId,
+        metadata: input,
+      });
+      return reply.send({ plan });
+    },
+  );
+
+  app.delete<{ Params: { planId: string } }>(
+    '/api/v1/plans/:planId',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { planId } = request.params;
+      const { projectId } = await deleteTestPlan(dbHandle.db, planId);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'plan.deleted',
+        entityType: 'test_plan',
+        entityId: planId,
+        metadata: { projectId },
+      });
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{
+    Params: { projectId: string };
+    Querystring: { baseRunId?: string; targetRunId?: string };
+  }>(
+    '/api/v1/projects/:projectId/runs/compare',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const { baseRunId = '', targetRunId = '' } = request.query;
+      const comparison = await compareTestRuns(
+        dbHandle.db,
+        projectId,
+        baseRunId,
+        targetRunId,
+      );
+      return reply.send(comparison);
     },
   );
 }

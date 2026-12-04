@@ -518,6 +518,7 @@ export async function registerIntegrationRoutes(
             description: `Retest from ${integration.provider}: ${uniqueKeys.join(', ')}`,
             environment: input.environment ?? null,
             status: 'open',
+            plan_id: null,
             created_by: request.currentUser?.id ?? null,
             created_at: now,
             closed_at: null,

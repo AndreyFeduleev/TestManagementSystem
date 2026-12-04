@@ -462,6 +462,7 @@ export const api = {
     payload: {
       title: string;
       environment?: string | null;
+      planId?: string | null;
       suiteIds?: string[];
       itemIds?: string[];
       includeAllActive?: boolean;
@@ -472,13 +473,45 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getRun: (runId: string) => apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/runs/${runId}`),
-  updateRun: (runId: string, payload: { status?: 'open' | 'closed'; title?: string }) =>
+  updateRun: (
+    runId: string,
+    payload: { status?: 'open' | 'closed'; title?: string; planId?: string | null },
+  ) =>
     apiFetch<{ run: TestRun; items: RunItem[] }>(`/api/v1/runs/${runId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
   deleteRun: (runId: string) =>
     apiFetch<{ ok: boolean }>(`/api/v1/runs/${runId}`, { method: 'DELETE' }),
+  listTestPlans: (projectId: string) =>
+    apiFetch<{ plans: import('./types').TestPlanSummary[] }>(`/api/v1/projects/${projectId}/plans`),
+  createTestPlan: (
+    projectId: string,
+    payload: { title: string; description?: string | null; dueDate?: string | null },
+  ) =>
+    apiFetch<{ plan: import('./types').TestPlanSummary }>(`/api/v1/projects/${projectId}/plans`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateTestPlan: (
+    planId: string,
+    payload: {
+      title?: string;
+      description?: string | null;
+      status?: 'active' | 'completed';
+      dueDate?: string | null;
+    },
+  ) =>
+    apiFetch<{ plan: import('./types').TestPlanSummary }>(`/api/v1/plans/${planId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteTestPlan: (planId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/plans/${planId}`, { method: 'DELETE' }),
+  compareRuns: (projectId: string, baseRunId: string, targetRunId: string) =>
+    apiFetch<import('./types').RunComparisonResponse>(
+      `/api/v1/projects/${projectId}/runs/compare?baseRunId=${encodeURIComponent(baseRunId)}&targetRunId=${encodeURIComponent(targetRunId)}`,
+    ),
   updateRunItem: (
     runItemId: string,
     payload: {
