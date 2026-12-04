@@ -118,6 +118,15 @@ for (const theme of ['light', 'dark'] as const) {
       expect(errors).toEqual([]);
     });
 
+    test(`dashboard-${theme}`, async ({ page }) => {
+      const { projectId } = readSeed();
+      const errors = await preparePage(page, theme);
+      await page.goto(`/projects/${projectId}/dashboard`);
+      await expect(page.getByText('Покрытие авто-тестами')).toBeVisible();
+      await assertLayoutAndSnapshot(page, `dashboard-${theme}`, theme);
+      expect(errors).toEqual([]);
+    });
+
     test(`settings-${theme}`, async ({ page }, testInfo) => {
       const errors = await preparePage(page, theme);
       await page.goto('/settings');

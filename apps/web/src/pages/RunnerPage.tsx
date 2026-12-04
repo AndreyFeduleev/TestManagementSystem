@@ -718,7 +718,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5">
+          <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5 max-w-full">
             {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
               <button
                 key={f}
@@ -755,9 +755,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               </button>
             ))}
             {editable && assignees.length > 0 && filteredItems.length > 0 && (
-              <div className="w-48">
+              <div className="w-52 max-w-full">
                 <AppSelect
                   value=""
+                  size="sm"
+                  className="w-full"
                   disabled={assigning}
                   placeholder={t('assigneeBulkFiltered')}
                   onValueChange={(v) => {
@@ -945,12 +947,14 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
                 {editable && assignees.length > 0 ? (
                   <>
-                    <div className="w-44">
+                    <div className="w-44 max-w-full">
                       <AppSelect
                         value={selectedItem.assignedTo ?? '__unassigned__'}
+                        size="sm"
+                        className="w-full"
                         disabled={assigning}
                         onValueChange={(v) =>
                           void assignSingleItem(
