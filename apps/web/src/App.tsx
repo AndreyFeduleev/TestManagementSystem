@@ -1,16 +1,27 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { Layout } from './components/Layout';
 import { I18nProvider, useI18n } from './i18n';
 import { ThemeProvider } from './theme';
-import { AuthPage } from './pages/AuthPage';
-import { AutomationPage } from './pages/AutomationPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { RepositoryPage } from './pages/RepositoryPage';
-import { RunnerPage } from './pages/RunnerPage';
-import { RunsPage } from './pages/RunsPage';
-import { SettingsPage } from './pages/SettingsPage';
 import type { AuthMode, PublicUser } from './types';
+
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const AutomationPage = lazy(() =>
+  import('./pages/AutomationPage').then((m) => ({ default: m.AutomationPage })),
+);
+const ProjectsPage = lazy(() =>
+  import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+);
+const RepositoryPage = lazy(() =>
+  import('./pages/RepositoryPage').then((m) => ({ default: m.RepositoryPage })),
+);
+const RunnerPage = lazy(() =>
+  import('./pages/RunnerPage').then((m) => ({ default: m.RunnerPage })),
+);
+const RunsPage = lazy(() => import('./pages/RunsPage').then((m) => ({ default: m.RunsPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
 
 function AppInner() {
   const { t } = useI18n();
@@ -57,7 +68,7 @@ function AppInner() {
 
   const renderContent = () => {
     if (loading) {
-      return <div className="text-sm text-slate-500 p-6">{t('loading')}</div>;
+      return <div className="text-sm text-slate-500 dark:text-slate-400 p-6">{t('loading')}</div>;
     }
 
     if (!user) {
@@ -114,7 +125,13 @@ function AppInner() {
       onNavigate={navigate}
       onLogout={handleLogout}
     >
-      {renderContent()}
+      <Suspense
+        fallback={
+          <div className="text-sm text-slate-500 dark:text-slate-400 p-6">{t('loading')}</div>
+        }
+      >
+        {renderContent()}
+      </Suspense>
     </Layout>
   );
 }

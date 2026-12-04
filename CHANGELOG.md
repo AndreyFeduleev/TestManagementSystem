@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Добавлено и улучшено (Added & Changed)
+- **Оптимизация фронтенд-бандла и GitHub Actions CI:**
+  - В [`App.tsx`](apps/web/src/App.tsx) и [`vite.config.ts`](apps/web/vite.config.ts) добавлен code-splitting (`React.lazy` + `Suspense` по страницам и `manualChunks` для `vendor-react`, `vendor-radix`, `vendor-icons`).
+  - Добавлен workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) для автоматического запуска `pnpm build`, `pnpm typecheck`, `pnpm test` и сборки Docker-образа при `push`/`pull_request` в `main`.
+
 ---
 
 ## [0.6.0] - 2026-12-04
