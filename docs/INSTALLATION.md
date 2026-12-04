@@ -1,6 +1,6 @@
 # Установка, настройка и эксплуатация Testfed
 
-> **Актуально для версии:** `v0.4.0`
+> **Актуально для версии:** `v0.6.0`
 > Документ обновляется при каждом изменении параметров запуска, переменных окружения или инфраструктуры.
 
 ---
@@ -227,12 +227,25 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 ### Проверка работоспособности и тесты
 ```bash
 curl http://127.0.0.1:3000/api/v1/health
-# Ответ: {"status":"ok","version":"0.4.0","dbDialect":"sqlite","authMode":"single-user"}
+# Ответ: {"status":"ok","version":"0.6.0","dbDialect":"sqlite","authMode":"single-user"}
 
-pnpm typecheck    # проверка TypeScript
-pnpm test         # все unit- и интеграционные тесты
-pnpm benchmark    # нагрузочный тест на 5 000 кейсов и чек-листов
+pnpm typecheck          # проверка TypeScript
+pnpm test               # все unit- и интеграционные тесты
+pnpm test:visual        # эталонные скриншотные тесты Playwright (Desktop / Tablet / Mobile)
+pnpm test:visual:update # обновление эталонных скриншотов после изменений дизайна
+pnpm benchmark          # нагрузочный тест на 5 000 кейсов и чек-листов
 ```
+
+### Переменные CI-загрузчика Playwright (`scripts/testfed-playwright-upload.mjs`)
+| Переменная | Обязательна | Описание |
+|---|---|---|
+| `TESTFED_URL` | Да | Базовый URL сервера Testfed (например, `https://tms.company.com`) |
+| `TESTFED_PROJECT_ID` | Да | UUID проекта в Testfed |
+| `TESTFED_API_TOKEN` | Да | Проектный API-токен (`tf_...`), созданный в **Настройки → CI / Авто-тесты** |
+| `TESTFED_REPORT_PATH` | Нет | Путь к JSON-отчёту Playwright (по умолчанию `./playwright-report.json`) |
+| `TESTFED_RUN_ID` | Нет | UUID ручного тест-прогона для автоматической синхронизации результатов |
+| `TESTFED_OVERWRITE_MANUAL` | Нет | `1` / `true` — перезаписывать ли ручные вердикты QA (по умолчанию `false`, Вариант A) |
+| `TESTFED_AUTO_MARK` | Нет | `1` / `true` — автоматически помечать сматченные тесты как `Automated` |
 
 ### Резервное копирование
 - **Полный ZIP-бэкап одной командой или из UI (v0.5.0+):**

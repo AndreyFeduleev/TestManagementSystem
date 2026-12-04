@@ -1,12 +1,12 @@
-# Testfed — Self-Hosted Test Management System (v0.5.0)
+# Testfed — Self-Hosted Test Management System (v0.6.0)
 
 Легковесная автономная система управления тестированием (TMS) с веб-интерфейсом для десктопов (Windows/macOS/Linux) и мобильных устройств (iOS/Android/Linux). Работает без обязательных внешних облаков, CDN и сторонних сервисов.
 
 ## Документация и релизы
 
 - **[Установка, настройка и эксплуатация](docs/INSTALLATION.md)** — требования, локальный запуск, Docker Compose (SQLite / PostgreSQL), `systemd` + Nginx, все переменные `.env`, бэкапы и troubleshooting.
-- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, разделённая панель разделов, массовые операции и Drag & Drop, тест-кейсы, чек-листы, история версий, копирование, корзина, 2-режимный умный импорт CSV/XLSX и экспорт, ручной отбор тестов в прогон, горячие клавиши в Runner и «Перезапустить упавшие», вложения, HTML/PDF-отчёты, интеграции с YouTrack (включая обязательные кастомные поля) и Jira, SSO (OIDC/LDAP), инлайн-добавление наблюдателей, ZIP-бэкап (`pnpm backup`) и RBAC.
-- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.5.0`) и планы на следующие релизы.
+- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, ручной отбор тестов в прогон, Runner с горячими клавишами и синхронизацией CI-прогонов Playwright (`TESTFED_RUN_ID`), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап (`pnpm backup`) и RBAC.
+- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.6.0`) и планы на следующие релизы.
 - **[Архитектурный план](docs/PLAN.md)** — утверждённая архитектура и этапы развития.
 
 ---
@@ -85,5 +85,6 @@ docker compose --profile postgres up -d --build
 ```bash
 pnpm typecheck
 pnpm test
+pnpm test:visual # эталонные скриншотные тесты Playwright (Desktop / Tablet / Mobile × Light / Dark)
 pnpm benchmark   # генерация 5 000 кейсов/чек-листов, замер поиска, экспорта CSV и RAM
 ```

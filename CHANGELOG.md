@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+---
+
+## [0.6.0] - 2026-12-04
+
 ### Добавлено и улучшено (Added & Changed)
 - **Скриншотные эталонные тесты (Playwright Visual Regression):**
   - Добавлен конфиг [`playwright.config.ts`](playwright.config.ts), детерминированный сервер сидирования [`e2e/start-visual-server.mjs`](e2e/start-visual-server.mjs) и набор тестов [`e2e/visual.spec.ts`](e2e/visual.spec.ts) с эталонными PNG-снимками в [`e2e/visual.spec.ts-snapshots/`](e2e/visual.spec.ts-snapshots).

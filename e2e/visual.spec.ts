@@ -113,16 +113,18 @@ for (const theme of ['light', 'dark'] as const) {
       const { projectId } = readSeed();
       const errors = await preparePage(page, theme);
       await page.goto(`/projects/${projectId}/automation`);
-      await expect(page.getByText('Playwright (main) #77')).toBeVisible();
+      await expect(page.getByText('Playwright (main) #77').first()).toBeVisible();
       await assertLayoutAndSnapshot(page, `automation-${theme}`, theme);
       expect(errors).toEqual([]);
     });
 
-    test(`settings-${theme}`, async ({ page }) => {
+    test(`settings-${theme}`, async ({ page }, testInfo) => {
       const errors = await preparePage(page, theme);
       await page.goto('/settings');
       await expect(page.getByText('Playwright Visual CI')).toBeVisible();
-      await assertLayoutAndSnapshot(page, `settings-${theme}`, theme);
+      await assertLayoutAndSnapshot(page, `settings-${theme}`, theme, {
+        fullPage: testInfo.project.name !== 'mobile',
+      });
       expect(errors).toEqual([]);
     });
   });
