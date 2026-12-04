@@ -945,7 +945,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </div>
             )}
 
-            <div>
+            <div className={alertChannel === 'telegram' ? 'sm:col-span-2' : 'sm:col-span-3'}>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('alertsBranchLabel')}
               </label>
@@ -957,7 +957,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 placeholder={t('alertsBranchPlaceholder')}
               />
             </div>
-            <div>
+            <div className={alertChannel === 'telegram' ? 'sm:col-span-2' : 'sm:col-span-3'}>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('alertsMinPassLabel')}
               </label>
@@ -971,23 +971,25 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 placeholder="90"
               />
             </div>
-            <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 py-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={alertTriggerFail}
-                onChange={(e) => setAlertTriggerFail(e.target.checked)}
-              />
-              <span>{t('alertsTriggerFail')}</span>
-            </label>
-            <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 py-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={alertTriggerRunClosed}
-                onChange={(e) => setAlertTriggerRunClosed(e.target.checked)}
-              />
-              <span>{t('alertsTriggerRunClosed')}</span>
-            </label>
-            <div className="sm:col-span-2 flex justify-end">
+            <div className="sm:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alertTriggerFail}
+                    onChange={(e) => setAlertTriggerFail(e.target.checked)}
+                  />
+                  <span>{t('alertsTriggerFail')}</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alertTriggerRunClosed}
+                    onChange={(e) => setAlertTriggerRunClosed(e.target.checked)}
+                  />
+                  <span>{t('alertsTriggerRunClosed')}</span>
+                </label>
+              </div>
               <Button type="submit" variant="primary" size="sm">
                 {t('alertsAddBtn')}
               </Button>
