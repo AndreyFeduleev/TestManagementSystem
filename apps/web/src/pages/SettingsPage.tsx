@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Terminal, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { AppSelect } from '../components/ui/Select';
+import { AppSelect, Button, Card, Input } from '../components/ui';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -305,43 +305,43 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold text-slate-900">{t('settings')}</h1>
+      <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t('settings')}</h1>
 
       {/* System info */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-        <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+      <Card className="p-4 space-y-3">
+        <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>{t('systemInfo')}</span>
         </div>
         {health && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-            <div className="p-3 rounded-lg bg-slate-50">
-              <div className="text-xs text-slate-500">{t('version')}</div>
-              <div className="font-mono font-semibold">{health.version}</div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('version')}</div>
+              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{health.version}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50">
-              <div className="text-xs text-slate-500">{t('dbDialect')}</div>
-              <div className="font-mono font-semibold uppercase">{health.dbDialect}</div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('dbDialect')}</div>
+              <div className="font-mono font-semibold uppercase text-slate-900 dark:text-slate-100">{health.dbDialect}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50">
-              <div className="text-xs text-slate-500">{t('authMode')}</div>
-              <div className="font-mono font-semibold">{health.authMode}</div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('authMode')}</div>
+              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{health.authMode}</div>
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Backup & Recovery (Admin only) */}
       {isAdmin && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-              <Download className="w-4 h-4 text-indigo-600" />
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+              <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>{t('backupTitle')}</span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('backupHint')}{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[11px] text-slate-700">
+              <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300">
                 pnpm backup
               </code>
             </p>
@@ -349,27 +349,27 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           <a
             href={api.backupDownloadUrl()}
             download
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 dark:hover:bg-indigo-600 shrink-0 transition-colors"
           >
             <Download className="w-4 h-4" />
             <span>{t('backupDownloadBtn')}</span>
           </a>
-        </div>
+        </Card>
       )}
 
       {/* Self-service password change (multi-user) */}
       {health?.authMode === 'multi-user' && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-            <KeyRound className="w-4 h-4 text-indigo-600" />
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>{t('changePasswordTitle')}</span>
           </div>
           {pwFeedback && (
             <div
               className={`p-2.5 rounded-lg border text-xs ${
                 pwFeedback.ok
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300'
               }`}
             >
               {pwFeedback.text}
@@ -377,59 +377,53 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           )}
           <form onSubmit={handleChangeOwnPassword} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('currentPassword')} *
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 value={curPassword}
                 onChange={(e) => setCurPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('newPassword')} *
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('confirmPassword')} *
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 minLength={8}
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
+            <Button type="submit" variant="primary">
               {t('changePasswordBtn')}
-            </button>
+            </Button>
           </form>
-        </div>
+        </Card>
       )}
 
       {/* Live YouTrack & Jira Integrations */}
       {canManageIntegrations && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+        <Card className="p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-              <Link2 className="w-4 h-4 text-indigo-600" />
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+              <Link2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>{t('integrationsTitle')}</span>
             </div>
             {projects.length > 0 && (
@@ -441,25 +435,21 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   value: p.id,
                   label: `${p.key} — ${p.name}`,
                 }))}
-                className="w-56"
+                className="w-full sm:w-64"
               />
             )}
           </div>
 
           {projects.length === 0 ? (
-            <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs sm:text-sm text-slate-600">
+            <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 {t('noProjectsForIntegrations')}
               </p>
               {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/projects')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
-                >
+                <Button size="sm" variant="primary" onClick={() => onNavigate('/projects')}>
                   <FolderKanban className="w-3.5 h-3.5" />
                   <span>{t('goToProjects')}</span>
-                </button>
+                </Button>
               )}
             </div>
           ) : (
@@ -468,15 +458,15 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 <div
                   className={`p-2.5 rounded-lg border text-xs ${
                     intFeedback.ok
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-300'
                   }`}
                 >
                   {intFeedback.text}
                 </div>
               )}
 
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
                 {provider === 'youtrack'
                   ? t('integrationHintYoutrack')
                   : t('integrationHintJira')}
@@ -487,7 +477,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
               >
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationProvider')}
                   </label>
                   <AppSelect
@@ -505,33 +495,31 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationName')} *
                   </label>
-                  <input
+                  <Input
                     type="text"
                     required
                     placeholder={t('integrationNamePlaceholder')}
                     value={intName}
                     onChange={(e) => setIntName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationUrl')} *
                   </label>
-                  <input
+                  <Input
                     type="url"
                     required
                     placeholder={t('integrationUrlPlaceholder')}
                     value={intUrl}
                     onChange={(e) => setIntUrl(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationAuthType')}
                   </label>
                   <AppSelect
@@ -545,54 +533,50 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationCreds')} *
                   </label>
-                  <input
+                  <Input
                     type="password"
                     required
                     placeholder={t('integrationCredsPlaceholder')}
                     value={intCreds}
                     onChange={(e) => setIntCreds(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('integrationDefaultKey')} *
                   </label>
                   <div className="flex gap-2">
-                    <input
+                    <Input
                       type="text"
                       required
                       placeholder={t('integrationDefaultKeyPlaceholder')}
                       value={intDefaultKey}
                       onChange={(e) => setIntDefaultKey(e.target.value)}
-                      className="px-3 py-2 rounded-lg border border-slate-300 text-sm flex-1 min-w-0"
+                      className="flex-1"
                     />
-                    <button
-                      type="submit"
-                      className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer shrink-0"
-                    >
+                    <Button type="submit" variant="primary">
                       {t('integrationAdd')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </form>
 
               {integrations.length > 0 && (
-                <div className="divide-y divide-slate-100 text-sm">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {integrations.map((item) => (
                     <div
                       key={item.id}
                       className="py-2.5 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <span className="uppercase text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 mr-2">
+                        <span className="uppercase text-[11px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 mr-2">
                           {item.provider}
                         </span>
-                        <span className="font-medium text-slate-900">{item.name}</span>{' '}
-                        <span className="text-xs text-slate-500">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">{item.name}</span>{' '}
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           ({item.baseUrl} · {item.defaultProjectKey})
                         </span>
                       </div>
@@ -602,25 +586,25 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                           onClick={() => handleToggleIntegration(item)}
                           className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
                             item.isEnabled
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                              : 'bg-slate-100 border-slate-200 text-slate-500'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {item.isEnabled ? t('integrationEnabled') : t('integrationDisabled')}
                         </button>
-                        <button
-                          type="button"
+                        <Button
+                          size="xs"
+                          variant="outline"
                           disabled={testingId === item.id}
                           onClick={() => handleTestIntegration(item.id)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                         >
                           <PlugZap className="w-3.5 h-3.5" />
                           <span>{testingId === item.id ? '...' : t('integrationTest')}</span>
-                        </button>
+                        </Button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteIntId(item.id)}
-                          className="p-1.5 rounded border border-slate-200 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -631,19 +615,19 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               )}
             </>
           )}
-        </div>
+        </Card>
       )}
 
       {/* CI / Automation API Tokens & Snippets */}
       {canManageIntegrations && projects.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+        <Card className="p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-                <Terminal className="w-4 h-4 text-indigo-600" />
+              <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+                <Terminal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 <span>{t('apiTokensTitle')}</span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">{t('apiTokensSubtitle')}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('apiTokensSubtitle')}</p>
             </div>
             <AppSelect
               size="sm"
@@ -653,7 +637,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 value: p.id,
                 label: `${p.key} — ${p.name}`,
               }))}
-              className="w-56"
+              className="w-full sm:w-64"
             />
           </div>
 
@@ -661,8 +645,8 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             <div
               className={`p-2.5 rounded-lg text-xs border ${
                 tokenFeedback.ok
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-700'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
               }`}
             >
               {tokenFeedback.text}
@@ -670,45 +654,44 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           )}
 
           {createdPlainToken && (
-            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 space-y-2">
-              <div className="text-xs font-medium text-emerald-900">
+            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 space-y-2">
+              <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
                 {t('apiTokenCreatedWarning')}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <code className="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-white border border-emerald-200 font-mono text-xs text-slate-900 break-all">
+                <code className="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/30 font-mono text-xs text-slate-900 dark:text-slate-100 break-all">
                   {createdPlainToken}
                 </code>
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="success"
                   onClick={() => {
                     void navigator.clipboard?.writeText(createdPlainToken);
                     setCopiedToken(true);
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-medium hover:bg-emerald-800 cursor-pointer shrink-0"
                 >
                   {copiedToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedToken ? t('apiTokenCopied') : t('apiTokenCopyBtn')}</span>
-                </button>
+                </Button>
               </div>
             </div>
           )}
 
           <form onSubmit={handleCreateApiToken} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('apiTokenNameLabel')} *
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={tokenName}
                 onChange={(e) => setTokenName(e.target.value)}
                 placeholder={t('apiTokenNamePlaceholder')}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('apiTokenExpiryLabel')}
               </label>
               <AppSelect
@@ -723,18 +706,15 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 className="w-full"
               />
             </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
+            <Button type="submit" variant="primary">
               {t('apiTokenCreateBtn')}
-            </button>
+            </Button>
           </form>
 
           {apiTokens.length === 0 ? (
-            <p className="text-xs text-slate-500">{t('apiTokenEmpty')}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('apiTokenEmpty')}</p>
           ) : (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
               {apiTokens.map((tok) => (
                 <div
                   key={tok.id}
@@ -742,17 +722,17 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900">{tok.name}</span>
-                      <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">{tok.name}</span>
+                      <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
                         {tok.tokenPrefix}••••
                       </code>
                       {tok.revokedAt && (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-medium">
+                        <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-medium">
                           {t('apiTokenRevoked')}
                         </span>
                       )}
                     </div>
-                    <div className="text-slate-500 mt-0.5">
+                    <div className="text-slate-500 dark:text-slate-400 mt-0.5">
                       {t('apiTokenLastUsed')}:{' '}
                       {tok.lastUsedAt
                         ? new Date(tok.lastUsedAt).toLocaleString()
@@ -764,7 +744,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                     <button
                       type="button"
                       onClick={() => setConfirmRevokeTokenId(tok.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t('apiTokenRevokeBtn')}</span>
@@ -775,13 +755,13 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             </div>
           )}
 
-          <div className="pt-2 border-t border-slate-100 space-y-2">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold text-slate-800">{t('ciSnippetsTitle')}</div>
-                <div className="text-[11px] text-slate-500">{t('ciSnippetsHint')}</div>
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{t('ciSnippetsTitle')}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('ciSnippetsHint')}</div>
               </div>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5 text-xs">
                 {(['github', 'gitlab', 'jenkins'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -790,10 +770,10 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                       setCiSnippetTab(tab);
                       setCopiedSnippet(false);
                     }}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
                       ciSnippetTab === tab
-                        ? 'bg-white text-slate-900 shadow-xs font-medium'
-                        : 'text-slate-600'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-medium'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }`}
                   >
                     {tab === 'github' ? 'GitHub Actions' : tab === 'gitlab' ? 'GitLab CI' : 'Jenkins'}
@@ -802,7 +782,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </div>
             </div>
             <div className="relative">
-              <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto leading-relaxed">
+              <pre className="p-3 rounded-lg bg-slate-900 dark:bg-slate-950 border border-slate-800 text-slate-100 font-mono text-[11px] overflow-x-auto leading-relaxed">
                 {getCiSnippet(ciSnippetTab, selectedProjectId)}
               </pre>
               <button
@@ -818,37 +798,37 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Users & Roles */}
       {isAdmin && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
+        <Card className="p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900">
-              <UserPlus className="w-4 h-4 text-indigo-600" />
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
+              <UserPlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>{t('usersManagement')}</span>
             </div>
             {health?.authMode === 'multi-user' && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`px-2 py-0.5 rounded text-xs font-medium ${
+                  className={`px-2 py-0.5 rounded text-xs font-medium border ${
                     smtpConfigured
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                      : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
                   }`}
                 >
                   <Mail className="w-3 h-3 inline mr-1" />
                   {smtpConfigured ? t('smtpActiveBadge') : t('smtpManualLinkBadge')}
                 </span>
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setCreateUserMode('invite')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
                       createUserMode === 'invite'
-                        ? 'bg-white text-slate-900 shadow-xs font-medium'
-                        : 'text-slate-600'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-medium'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {t('inviteModeTab')}
@@ -856,10 +836,10 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   <button
                     type="button"
                     onClick={() => setCreateUserMode('manual')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
                       createUserMode === 'manual'
-                        ? 'bg-white text-slate-900 shadow-xs font-medium'
-                        : 'text-slate-600'
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-medium'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {t('manualModeTab')}
@@ -870,20 +850,22 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           </div>
 
           {health?.authMode === 'single-user' && (
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
               {t('singleUserNote')}
             </div>
           )}
 
           {error && (
-            <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{error}</div>
+            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+              {error}
+            </div>
           )}
 
           {generatedLink && (
-            <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 space-y-2 text-xs">
+            <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 space-y-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-indigo-900">{generatedLink.label}</span>
-                <span className={generatedLink.emailSent ? 'text-emerald-700' : 'text-amber-800'}>
+                <span className="font-semibold text-indigo-900 dark:text-indigo-200">{generatedLink.label}</span>
+                <span className={generatedLink.emailSent ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}>
                   {generatedLink.emailSent
                     ? t('emailDeliveredNote')
                     : generatedLink.emailError
@@ -892,24 +874,25 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <input
+                <Input
+                  uiSize="sm"
                   type="text"
                   readOnly
                   value={generatedLink.url}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 px-2.5 py-1.5 rounded border border-indigo-200 bg-white font-mono text-xs text-slate-800"
+                  className="flex-1 font-mono text-xs"
                 />
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="primary"
                   onClick={() => {
                     void navigator.clipboard?.writeText(generatedLink.url);
                     setCopiedLink(true);
                   }}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700 cursor-pointer shrink-0"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>{copiedLink ? t('copied') : t('copyLink')}</span>
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -923,47 +906,44 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             }`}
           >
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t('email')} *</label>
-              <input
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t('email')} *</label>
+              <Input
                 type="email"
                 required
                 placeholder={t('placeholderEmail')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('displayName')} *
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 placeholder={t('placeholderDisplayName')}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             {(createUserMode === 'manual' || health?.authMode !== 'multi-user') && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('password')} *
                 </label>
-                <input
+                <Input
                   type="password"
                   required
                   minLength={8}
                   placeholder={t('placeholderPasswordMin8')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                 />
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t('role')}</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t('role')}</label>
               <AppSelect
                 value={role}
                 onValueChange={(val) => setRole(val as UserRole)}
@@ -976,19 +956,16 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 className="w-full"
               />
             </div>
-            <button
-              type="submit"
-              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
+            <Button type="submit" variant="primary">
               {createUserMode === 'invite' && health?.authMode === 'multi-user'
                 ? t('sendInviteBtn')
                 : t('addUser')}
-            </button>
+            </Button>
           </form>
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs text-slate-500 border-b border-slate-200">
+              <thead className="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="py-2 pr-3">{t('displayName')}</th>
                   <th className="py-2 pr-3">{t('email')}</th>
@@ -997,20 +974,20 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   <th className="py-2 text-right"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td className="py-2 pr-3 font-medium">{u.displayName}</td>
-                    <td className="py-2 pr-3 text-slate-600">{u.email}</td>
-                    <td className="py-2 pr-3 text-xs font-semibold text-indigo-700">
+                    <td className="py-2 pr-3 font-medium text-slate-900 dark:text-slate-100">{u.displayName}</td>
+                    <td className="py-2 pr-3 text-slate-600 dark:text-slate-400">{u.email}</td>
+                    <td className="py-2 pr-3 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
                       {tRole(u.role)}
                     </td>
                     <td className="py-2 pr-3">
                       <span
                         className={`px-2 py-0.5 rounded text-xs ${
                           u.isActive
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-500'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {u.isActive ? t('active') : t('inactive')}
@@ -1023,7 +1000,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                             <button
                               type="button"
                               onClick={() => handleResendInvite(u)}
-                              className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
                             >
                               {t('resendInviteBtn')}
                             </button>
@@ -1031,7 +1008,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                             <button
                               type="button"
                               onClick={() => handleCreateResetLink(u)}
-                              className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
                             >
                               {t('resetLinkBtn')}
                             </button>
@@ -1042,7 +1019,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                         <button
                           type="button"
                           onClick={() => toggleUserActive(u)}
-                          className="text-xs text-slate-600 hover:text-indigo-700 underline cursor-pointer"
+                          className="text-xs text-slate-600 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-indigo-300 underline cursor-pointer"
                         >
                           {u.isActive ? t('disableUser') : t('enableUser')}
                         </button>
@@ -1053,30 +1030,30 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Audit log */}
       {isAdmin && audit.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <h2 className="font-semibold text-sm text-slate-900">{t('auditLog')}</h2>
-          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 text-xs">
+        <Card className="p-4 space-y-3">
+          <h2 className="font-semibold text-sm text-slate-900 dark:text-slate-100">{t('auditLog')}</h2>
+          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 text-xs">
             {audit.map((ev) => (
               <div key={ev.id} className="py-1.5 flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono font-semibold text-slate-800">{ev.action}</span>{' '}
-                  <span className="text-slate-500">
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{ev.action}</span>{' '}
+                  <span className="text-slate-500 dark:text-slate-400">
                     ({ev.entityType}
                     {ev.entityId ? `:${ev.entityId.slice(0, 8)}` : ''})
                   </span>
                 </div>
-                <span className="text-slate-400 shrink-0">
+                <span className="text-slate-400 dark:text-slate-500 shrink-0">
                   {new Date(ev.createdAt).toLocaleString()}
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       <ConfirmModal
