@@ -29,12 +29,15 @@ import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { ItemEditorModal } from '../components/ItemEditorModal';
 import { PromptModal } from '../components/PromptModal';
 import {
+  Button,
+  Card,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../components/ui/DropdownMenu';
+  Input,
+} from '../components/ui';
 import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
@@ -55,10 +58,10 @@ interface RepositoryPageProps {
 }
 
 const PRIORITY_BADGE: Record<Priority, string> = {
-  critical: 'bg-rose-100 text-rose-800',
-  high: 'bg-amber-100 text-amber-800',
-  medium: 'bg-sky-100 text-sky-800',
-  low: 'bg-slate-100 text-slate-700',
+  critical: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+  high: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+  medium: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300',
+  low: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
 export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPageProps) {
@@ -460,14 +463,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             }}
             className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
               dropTargetSuite === s.id || isSuiteDrop === 'inside'
-                ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
+                ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200 font-medium'
                 : isSuiteDrop === 'before'
-                  ? 'border-t-2 border-indigo-600 bg-indigo-50/50'
+                  ? 'border-t-2 border-indigo-600 dark:border-indigo-400 bg-indigo-50/50 dark:bg-indigo-500/10'
                   : isSuiteDrop === 'after'
-                    ? 'border-b-2 border-indigo-600 bg-indigo-50/50'
+                    ? 'border-b-2 border-indigo-600 dark:border-indigo-400 bg-indigo-50/50 dark:bg-indigo-500/10'
                     : isSelected
-                      ? 'bg-indigo-50 text-indigo-700 font-medium'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-medium'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
             style={{ paddingLeft: `${8 + depth * 12}px` }}
             onDragOver={(e) => {
@@ -526,7 +529,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                     e.stopPropagation();
                     toggleExpand(s.id);
                   }}
-                  className="p-0.5 text-slate-400 hover:text-slate-700"
+                  className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   {isExpanded ? (
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -561,7 +564,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                       type="button"
                       aria-label={t('suiteActions')}
                       title={t('suiteActions')}
-                      className="p-1 rounded-md text-slate-400 hover:text-indigo-700 hover:bg-indigo-100/70 cursor-pointer"
+                      className="p-1 rounded-md text-slate-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/20 cursor-pointer"
                     >
                       <MoreVertical className="w-3.5 h-3.5" />
                     </button>
@@ -605,7 +608,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             )}
           </div>
           {hasChildren && isExpanded && (
-            <div className="ml-3 pl-1 border-l border-slate-200">
+            <div className="ml-3 pl-1 border-l border-slate-200 dark:border-slate-800">
               {renderSuiteTree(s.id, depth + 1)}
             </div>
           )}
@@ -629,8 +632,8 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           }}
           className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
             !trashMode && selectedSuite === 'all'
-              ? 'bg-indigo-50 text-indigo-700 font-medium'
-              : 'text-slate-700 hover:bg-slate-100'
+              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-medium'
+              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Layers className="w-3.5 h-3.5 shrink-0" />
@@ -674,10 +677,10 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           }}
           className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
             dropTargetSuite === 'root' || (suiteDropTarget && 'root' in suiteDropTarget)
-              ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
+              ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200 font-medium'
               : !trashMode && selectedSuite === 'root'
-                ? 'bg-indigo-50 text-indigo-700 font-medium'
-                : 'text-slate-700 hover:bg-slate-100'
+                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-medium'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Inbox className="w-3.5 h-3.5 shrink-0" />
@@ -686,8 +689,8 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
       </div>
 
       <div
-        className={`pt-3 border-t border-slate-200 space-y-1.5 rounded-lg transition-colors ${
-          suiteDropTarget && 'root' in suiteDropTarget ? 'bg-indigo-50/40' : ''
+        className={`pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 rounded-lg transition-colors ${
+          suiteDropTarget && 'root' in suiteDropTarget ? 'bg-indigo-50/40 dark:bg-indigo-500/10' : ''
         }`}
         onDragOver={(e) => {
           if (!canWrite || trashMode || !draggingSuiteId) return;
@@ -704,14 +707,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         }}
       >
         <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('sidebarFoldersHeader')}
           </span>
           {canWrite && (
             <button
               type="button"
               onClick={() => openCreateSuitePrompt(null)}
-              className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-medium cursor-pointer"
+              className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25 text-[11px] font-medium cursor-pointer"
               title={t('newSuite')}
             >
               {t('newFolderBtn')}
@@ -725,7 +728,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         )}
       </div>
 
-      <div className="pt-3 border-t border-slate-200">
+      <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
         <button
           type="button"
           onClick={() => {
@@ -734,8 +737,8 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           }}
           className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm cursor-pointer ${
             trashMode
-              ? 'bg-rose-50 text-rose-700 font-medium'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 font-medium'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Trash2 className="w-4 h-4" />
@@ -748,16 +751,16 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   return (
     <div className="space-y-4">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-indigo-600 cursor-pointer"
+          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
         >
           {t('projects')}
         </button>
         <span>/</span>
-        <span className="font-medium text-slate-700 truncate">
+        <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
           {project?.name ?? '...'}
         </span>
       </div>
@@ -768,15 +771,15 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="lg:hidden p-2 rounded-lg border border-slate-200 bg-white text-slate-700"
+            className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             <Menu className="w-4 h-4" />
           </button>
           <div className="hidden md:flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-mono text-xs font-semibold">
               {project?.key ?? '...'}
             </span>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
               {project?.name ?? t('loading')}
             </h1>
           </div>
@@ -786,21 +789,21 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
           >
             {t('repository')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('testRuns')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('navAutomation')}
           </button>
@@ -809,54 +812,57 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
 
       {/* Action bar */}
       {actionError && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
           {actionError}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {canWrite && (
           <>
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() =>
                 setEditorState({ open: true, kind: 'case', editing: null })
               }
-              className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               <span className="sm:hidden">{t('newCaseShort')}</span>
               <span className="hidden sm:inline">{t('newCase')}</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="success"
+              size="sm"
               onClick={() =>
                 setEditorState({ open: true, kind: 'checklist', editing: null })
               }
-              className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-700 cursor-pointer whitespace-nowrap"
+              className="whitespace-nowrap"
             >
               <span className="sm:hidden">{t('newChecklistShort')}</span>
               <span className="hidden sm:inline">{t('newChecklist')}</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setCsvOpen(true)}
-              className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 cursor-pointer"
+              className="hidden md:inline-flex"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{t('importCsv')}</span>
-            </button>
+            </Button>
           </>
         )}
         <div className="hidden md:inline-block">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 cursor-pointer"
-              >
+              <Button type="button" variant="secondary" size="sm">
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('exportBtn')}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              </button>
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {(() => {
@@ -898,7 +904,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           <button
             type="button"
             onClick={openQuickRunPrompt}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs sm:text-sm font-medium hover:bg-indigo-100 cursor-pointer md:ml-auto whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer md:ml-auto whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5" />
             <span className="sm:hidden">{t('startRunShort')}</span>
@@ -909,18 +915,18 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
 
       {/* 2-pane workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <aside className="hidden lg:block lg:col-span-3 bg-white rounded-xl border border-slate-200 p-3.5">
+        <Card className="hidden lg:block lg:col-span-3 p-3.5">
           {sidebarContent}
-        </aside>
+        </Card>
 
         {mobileDrawerOpen && (
           <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-72 bg-white h-full p-4 shadow-xl overflow-y-auto">
+            <div className="w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 h-full p-4 shadow-xl overflow-y-auto">
               <div className="flex justify-end mb-2">
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1 text-slate-500"
+                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -928,7 +934,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               {sidebarContent}
             </div>
             <div
-              className="flex-1 bg-slate-900/40"
+              className="flex-1 bg-slate-900/40 dark:bg-black/60"
               onClick={() => setMobileDrawerOpen(false)}
             />
           </div>
@@ -936,15 +942,15 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
 
         <section className="lg:col-span-9 space-y-3">
           {trashMode && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-sm font-semibold text-rose-900">{t('trashBannerTitle')}</div>
-                <div className="text-xs text-rose-700">{t('trashBannerHint')}</div>
+                <div className="text-sm font-semibold text-rose-900 dark:text-rose-200">{t('trashBannerTitle')}</div>
+                <div className="text-xs text-rose-700 dark:text-rose-300">{t('trashBannerHint')}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setTrashMode(false)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-medium hover:bg-rose-100 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
               >
                 {t('backToActive')}
               </button>
@@ -952,22 +958,23 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           )}
 
           {/* Filters */}
-          <div className="bg-white rounded-xl border border-slate-200 p-2.5 sm:p-3 space-y-2 sm:space-y-0 sm:grid sm:grid-cols-4 sm:gap-2">
+          <Card className="p-2.5 sm:p-3 space-y-2 sm:space-y-0 sm:grid sm:grid-cols-4 sm:gap-2">
             <div className="flex items-center gap-2 sm:col-span-2">
-              <input
+              <Input
                 type="text"
+                uiSize="sm"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
                 placeholder={t('search')}
-                className="flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 text-sm"
+                className="flex-1 min-w-0"
               />
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen((v) => !v)}
                 className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium shrink-0 cursor-pointer ${
                   mobileFiltersOpen || kindFilter || priorityFilter || tagFilter
-                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                    : 'border-slate-300 bg-white text-slate-700'
+                    ? 'border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1011,51 +1018,53 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                 />
               )}
             </div>
-          </div>
+          </Card>
 
           {/* Items list */}
           {loading ? (
-            <div className="text-sm text-slate-500 p-4">{t('loading')}</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400 p-4">{t('loading')}</div>
           ) : items.length === 0 ? (
             !trashMode && !hasActiveFilters ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 text-center space-y-3">
-                <h2 className="text-base font-semibold text-slate-900">{t('emptyRepoTitle')}</h2>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
+              <Card className="p-6 sm:p-8 text-center space-y-3">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('emptyRepoTitle')}</h2>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
                   {t('emptyRepoHint')}
                 </p>
                 {canWrite && (
                   <div className="flex flex-wrap justify-center gap-2 pt-1">
-                    <button
+                    <Button
                       type="button"
+                      variant="primary"
+                      size="sm"
                       onClick={() =>
                         setEditorState({ open: true, kind: 'case', editing: null })
                       }
-                      className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer"
                     >
                       {t('newCase')}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="success"
+                      size="sm"
                       onClick={() =>
                         setEditorState({ open: true, kind: 'checklist', editing: null })
                       }
-                      className="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-medium hover:bg-emerald-700 cursor-pointer"
                     >
                       {t('newChecklist')}
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </div>
+              </Card>
             ) : (
-              <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 {t('emptyRepoFiltered')}
-              </div>
+              </Card>
             )
           ) : (
             <div className="space-y-2">
               {!trashMode && (canWrite || canRun) && items.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
-                  <label className="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
+                  <label className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={
@@ -1069,7 +1078,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                     </span>
                   </label>
                   {selectedIds.length > 0 && (
-                    <span className="font-semibold text-indigo-700">
+                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
                       {t('bulkSelectedCount')}: {selectedIds.length}
                     </span>
                   )}
@@ -1077,7 +1086,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               )}
 
               {!trashMode && selectedIds.length > 0 && (
-                <div className="sticky top-2 z-20 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 shadow-sm flex flex-wrap items-center gap-2 text-xs">
+                <div className="sticky top-2 z-20 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/90 border border-indigo-200 dark:border-indigo-500/40 shadow-sm flex flex-wrap items-center gap-2 text-xs">
                   <span className="px-2 py-1 rounded-md bg-indigo-600 text-white font-semibold">
                     {t('bulkSelectedCount')}: {selectedIds.length}
                   </span>
@@ -1092,7 +1101,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                           if (!v) return;
                           void handleBulkMove(v === '__root__' ? null : v);
                         }}
-                        className="border-indigo-200 font-medium min-w-[160px]"
+                        className="border-indigo-200 dark:border-indigo-500/40 font-medium min-w-[160px]"
                         options={[
                           { value: '__root__', label: t('rootItems') },
                           ...suites.map((s) => ({ value: s.id, label: s.title })),
@@ -1107,7 +1116,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                           if (!v) return;
                           void handleBulkPriority(v as Priority);
                         }}
-                        className="border-indigo-200 font-medium min-w-[130px]"
+                        className="border-indigo-200 dark:border-indigo-500/40 font-medium min-w-[130px]"
                         options={[
                           { value: 'critical', label: tPriority('critical') },
                           { value: 'high', label: tPriority('high') },
@@ -1119,7 +1128,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         type="button"
                         disabled={bulkBusy}
                         onClick={openBulkTagsPrompt}
-                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-700 font-medium hover:bg-indigo-100 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/20 cursor-pointer"
                       >
                         {t('bulkAddTags')}
                       </button>
@@ -1147,7 +1156,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                           run: handleBulkTrash,
                         })
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 font-medium hover:bg-rose-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/40 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 font-medium hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>{t('bulkTrash')}</span>
@@ -1156,7 +1165,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="ml-auto px-2 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+                    className="ml-auto px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
                   >
                     {t('bulkClear')}
                   </button>
@@ -1180,10 +1189,10 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                     setDraggingIds([]);
                     setDropTargetSuite(null);
                   }}
-                  className={`bg-white rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                  className={`bg-white dark:bg-slate-900 rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                     isChecked
-                      ? 'border-indigo-400 bg-indigo-50/30'
-                      : 'border-slate-200 hover:border-indigo-300'
+                      ? 'border-indigo-400 dark:border-indigo-500 bg-indigo-50/30 dark:bg-indigo-500/10'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-500/60'
                   }`}
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -1192,7 +1201,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         {canWrite && (
                           <span
                             title="Drag to folder"
-                            className="hidden lg:inline-flex text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing"
+                            className="hidden lg:inline-flex text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 cursor-grab active:cursor-grabbing"
                           >
                             <GripVertical className="w-4 h-4" />
                           </span>
@@ -1218,14 +1227,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                       className="space-y-1 min-w-0 flex-1 cursor-pointer group/card"
                     >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                      <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 px-1.5 py-0.5 rounded">
                         {item.code}
                       </span>
                       <span
                         className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${
                           item.kind === 'checklist'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
                         {item.kind === 'checklist' ? t('kindChecklist') : t('kindCase')}
@@ -1237,14 +1246,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                       >
                         {tPriority(item.priority)}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-400 dark:text-slate-500">
                         {item.kind === 'case'
                           ? `${item.stepCount} ${t('stepsCount')}`
                           : `${item.checklistItemCount} ${t('itemsCount')}`}
                       </span>
                     </div>
 
-                    <div className="font-medium text-sm text-slate-900 truncate group-hover/card:text-indigo-700 transition-colors">
+                    <div className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate group-hover/card:text-indigo-700 dark:group-hover/card:text-indigo-400 transition-colors">
                       {item.title}
                     </div>
 
@@ -1253,7 +1262,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         {item.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600"
+                            className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                           >
                             #{tag}
                           </span>
@@ -1272,7 +1281,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                               type="button"
                               onClick={() => handleOpenEdit(item.id)}
                               title={t('edit')}
-                              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-1"
+                              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                               <span className="hidden sm:inline">{t('edit')}</span>
@@ -1281,7 +1290,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                               type="button"
                               onClick={() => handleCopyItem(item.id)}
                               title={t('copy')}
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
@@ -1295,7 +1304,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                                 })
                               }
                               title={t('delete')}
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1308,7 +1317,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                           <button
                             type="button"
                             onClick={() => handleRestoreItem(item.id)}
-                            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-medium hover:bg-emerald-100 cursor-pointer flex items-center gap-1"
+                            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-100 dark:hover:bg-emerald-500/25 cursor-pointer flex items-center gap-1"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>{t('restore')}</span>
@@ -1324,7 +1333,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                                 run: () => handlePurgeItem(item.id),
                               })
                             }
-                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-medium hover:bg-rose-100 cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/25 cursor-pointer"
                           >
                             {t('purge')}
                           </button>
