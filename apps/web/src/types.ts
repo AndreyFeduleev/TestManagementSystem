@@ -240,6 +240,26 @@ export interface RunItemSnapshot {
   }[];
 }
 
+export type RunResultSource = 'manual' | 'automation';
+
+export interface RunItemAutomationSummary {
+  resultId: string;
+  automationRunId: string;
+  ciProvider: CiProvider;
+  runTitle: string;
+  branch: string | null;
+  commitSha: string | null;
+  buildNumber: string | null;
+  buildUrl: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  stackTrace: string | null;
+  attachments: AutomationAttachmentRecord[];
+  createdAt: string;
+}
+
 export interface RunItem {
   id: string;
   runId: string;
@@ -251,6 +271,9 @@ export interface RunItem {
   comment: string | null;
   executedBy: string | null;
   executedAt: string | null;
+  resultSource: RunResultSource | null;
+  automationResultId: string | null;
+  lastAutomation?: RunItemAutomationSummary | null;
   issueLinks: IssueLink[];
   attachments?: Attachment[];
 }

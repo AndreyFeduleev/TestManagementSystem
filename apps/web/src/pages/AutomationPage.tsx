@@ -448,17 +448,29 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                     </div>
                   </div>
 
-                  {selectedRun.buildUrl && (
-                    <a
-                      href={selectedRun.buildUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shrink-0"
-                    >
-                      <span>{t('automationOpenBuild')}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {selectedRun.linkedRunId && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => onNavigate(`/runs/${selectedRun.linkedRunId}`)}
+                      >
+                        <span>{t('automationOpenLinkedRun')}</span>
+                      </Button>
+                    )}
+                    {selectedRun.buildUrl && (
+                      <a
+                        href={selectedRun.buildUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shrink-0"
+                      >
+                        <span>{t('automationOpenBuild')}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
 
                 {/* Result filter pills */}

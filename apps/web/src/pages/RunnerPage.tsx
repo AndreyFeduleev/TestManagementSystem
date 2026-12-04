@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bot, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Image as ImageIcon, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, User, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Button, Card, Dialog, Input } from '../components/ui';
@@ -67,6 +67,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [includeNotesInStatus, setIncludeNotesInStatus] = useState(true);
   const [pushingStatus, setPushingStatus] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
+  const [copiedRunId, setCopiedRunId] = useState(false);
+  const [expandedAutoTrace, setExpandedAutoTrace] = useState(false);
+  const [autoLightboxUrl, setAutoLightboxUrl] = useState<{ url: string; name: string } | null>(null);
 
   const canWrite = can(user.role, 'runs.write');
 
@@ -371,6 +374,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
     }
     if (actualDraft.trim()) lines.push('', `Actual result: ${actualDraft.trim()}`);
     if (commentDraft.trim()) lines.push(`Comment: ${commentDraft.trim()}`);
+    if (runItem.lastAutomation) {
+      const la = runItem.lastAutomation;
+      lines.push('', `Automation (CI): ${la.ciProvider.toUpperCase()} — ${la.runTitle}`);
+      if (la.buildUrl) lines.push(`Build URL: ${la.buildUrl}`);
+      if (la.errorMessage) lines.push(`Error: ${la.errorMessage}`);
+      if (la.stackTrace) lines.push(`Stack trace:\n${la.stackTrace.slice(0, 1500)}`);
+    }
 
     setBugDesc(lines.join('\n'));
     setBugError(null);
@@ -597,6 +607,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
               {progressPct}% {t('progressCompleted')}
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(run.id);
+                setCopiedRunId(true);
+                setTimeout(() => setCopiedRunId(false), 2000);
+              }}
+              title={run.id}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              {copiedRunId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedRunId ? t('runnerRunIdCopied') : t('runnerCopyRunId')}</span>
+            </button>
             {canWrite && (run.stats.failed > 0 || run.stats.blocked > 0) && (
               <button
                 type="button"
@@ -759,13 +782,33 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                   {it.snapshot.code}
                 </span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                    STATUS_STYLE[it.status]
-                  }`}
-                >
-                  {t(it.status)}
-                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  {it.resultSource === 'automation' && (
+                    <span
+                      title={t('resultSourceAuto')}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold"
+                    >
+                      <Bot className="w-2.5 h-2.5" />
+                      <span>{t('resultSourceAuto')}</span>
+                    </span>
+                  )}
+                  {it.resultSource === 'manual' && (
+                    <span
+                      title={t('resultSourceManual')}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-medium"
+                    >
+                      <User className="w-2.5 h-2.5" />
+                      <span>{t('resultSourceManual')}</span>
+                    </span>
+                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                      STATUS_STYLE[it.status]
+                    }`}
+                  >
+                    {t(it.status)}
+                  </span>
+                </div>
               </div>
               <div className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">
                 {it.snapshot.title}
@@ -793,6 +836,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   >
                     {t(selectedItem.status)}
                   </span>
+                  {selectedItem.resultSource === 'automation' && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+                      <Bot className="w-3 h-3" />
+                      <span>{t('resultSourceAuto')}</span>
+                    </span>
+                  )}
+                  {selectedItem.resultSource === 'manual' && (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      <User className="w-3 h-3" />
+                      <span>{t('resultSourceManual')}</span>
+                    </span>
+                  )}
                 </div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                   {selectedItem.snapshot.title}
@@ -821,6 +876,120 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 {selectedItem.snapshot.preconditions}
               </div>
             )}
+
+            {/* Last Automation Run (CI) */}
+            {selectedItem.lastAutomation && (() => {
+              const la = selectedItem.lastAutomation;
+              const hasTrace = Boolean(la.errorMessage || la.stackTrace);
+              return (
+                <div className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-950/30 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <Bot className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <span className="font-semibold text-indigo-950 dark:text-indigo-200">
+                        {t('runnerLastAutoTitle')}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 uppercase">
+                        {la.ciProvider}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                          la.status === 'passed' || la.status === 'flaky'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                            : la.status === 'skipped'
+                              ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                        }`}
+                      >
+                        {la.status}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {la.buildUrl && (
+                        <a
+                          href={la.buildUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                        >
+                          <span>{t('automationOpenBuild')}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(`/projects/${run.projectId}/automation`)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <span>{t('runnerOpenAutoRun')}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="font-medium text-slate-800 dark:text-slate-200">{la.runTitle}</span>
+                    {la.branch && <span>{la.branch}</span>}
+                    {la.commitSha && <span className="font-mono">{la.commitSha.slice(0, 7)}</span>}
+                    <span>{la.durationMs}ms</span>
+                    {la.retryCount > 0 && (
+                      <span className="text-amber-700 dark:text-amber-400 font-medium">
+                        {t('automationRetries')}: {la.retryCount}
+                      </span>
+                    )}
+                  </div>
+
+                  {hasTrace && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAutoTrace((v) => !v)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400 hover:text-rose-900 dark:hover:text-rose-300 cursor-pointer"
+                      >
+                        {expandedAutoTrace ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                        <span>{t('automationStackTrace')}</span>
+                      </button>
+                      {expandedAutoTrace && (
+                        <pre className="mt-1.5 p-2.5 rounded-lg bg-slate-900 dark:bg-slate-950 border border-slate-800 text-rose-200 font-mono text-[11px] overflow-x-auto max-h-56 overflow-y-auto whitespace-pre-wrap break-words">
+                          {[la.errorMessage, la.stackTrace].filter(Boolean).join('\n\n')}
+                        </pre>
+                      )}
+                    </div>
+                  )}
+
+                  {la.attachments.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                        <ImageIcon className="w-3 h-3" />
+                        <span>{t('automationScreenshots')}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {la.attachments.map((att) => {
+                          const url = api.automationAttachmentUrl(att.id);
+                          return (
+                            <button
+                              key={att.id}
+                              type="button"
+                              onClick={() => setAutoLightboxUrl({ url, name: att.fileName })}
+                              className="rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 cursor-pointer"
+                            >
+                              <img
+                                src={url}
+                                alt={att.fileName}
+                                className="h-16 w-28 object-cover"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Touch-friendly status buttons */}
             {canInteractiveMark && (
@@ -1515,6 +1684,31 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             </form>
           </div>
         </Dialog>
+      )}
+      {autoLightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/75 dark:bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setAutoLightboxUrl(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl max-h-[90vh] overflow-auto p-3 space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+                {autoLightboxUrl.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAutoLightboxUrl(null)}
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img src={autoLightboxUrl.url} alt={autoLightboxUrl.name} className="max-w-full rounded" />
+          </div>
+        </div>
       )}
     </div>
   );
