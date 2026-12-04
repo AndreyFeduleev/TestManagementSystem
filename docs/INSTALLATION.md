@@ -1,6 +1,6 @@
 # Установка, настройка и эксплуатация Testfed
 
-> **Актуально для версии:** `v0.6.0`
+> **Актуально для версии:** `v0.7.0`
 > Документ обновляется при каждом изменении параметров запуска, переменных окружения или инфраструктуры.
 
 ---
@@ -227,7 +227,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 ### Проверка работоспособности и тесты
 ```bash
 curl http://127.0.0.1:3000/api/v1/health
-# Ответ: {"status":"ok","version":"0.6.0","dbDialect":"sqlite","authMode":"single-user"}
+# Ответ: {"status":"ok","version":"0.7.0","dbDialect":"sqlite","authMode":"single-user"}
 
 pnpm typecheck          # проверка TypeScript
 pnpm test               # все unit- и интеграционные тесты
