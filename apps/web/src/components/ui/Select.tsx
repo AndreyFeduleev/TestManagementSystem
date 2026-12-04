@@ -33,6 +33,7 @@ export function AppSelect({
 }: AppSelectProps) {
   const internalValue = value === '' ? EMPTY_SENTINEL : value;
   const hasEmptyOption = options.some((o) => o.value === '');
+  const selectedOption = options.find((o) => o.value === value);
 
   return (
     <SelectPrimitive.Root
@@ -42,7 +43,8 @@ export function AppSelect({
     >
       <SelectPrimitive.Trigger
         aria-label={ariaLabel}
-        className={`inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white text-slate-900 transition-colors hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer min-w-0 ${
+        title={selectedOption?.label}
+        className={`inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors hover:border-slate-400 dark:hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-800/60 disabled:text-slate-400 dark:disabled:text-slate-500 cursor-pointer min-w-0 ${
           size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm'
         } ${className}`}
       >
@@ -50,15 +52,17 @@ export function AppSelect({
           <SelectPrimitive.Value placeholder={placeholder} />
         </span>
         <SelectPrimitive.Icon asChild>
-          <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronDown className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
+          align="start"
           sideOffset={4}
-          className="z-[80] min-w-[var(--radix-select-trigger-width)] max-h-72 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+          collisionPadding={12}
+          className="z-[90] min-w-[var(--radix-select-trigger-width)] max-w-[min(24rem,calc(100vw-24px))] max-h-72 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg dark:shadow-black/50"
         >
           <SelectPrimitive.Viewport className="p-1 max-h-72 overflow-y-auto">
             {options.map((opt) => {
@@ -68,11 +72,11 @@ export function AppSelect({
                   key={itemVal}
                   value={itemVal}
                   disabled={opt.disabled}
-                  className="relative flex items-center gap-2 rounded-lg py-1.5 pl-7 pr-3 text-xs sm:text-sm text-slate-800 outline-none select-none cursor-pointer data-[highlighted]:bg-indigo-50 data-[highlighted]:text-indigo-800 data-[disabled]:opacity-40 data-[disabled]:pointer-events-none"
+                  className="relative flex items-start gap-2 rounded-lg py-1.5 pl-7 pr-3 text-xs sm:text-sm text-slate-800 dark:text-slate-100 outline-none select-none cursor-pointer data-[highlighted]:bg-indigo-50 dark:data-[highlighted]:bg-indigo-500/20 data-[highlighted]:text-indigo-800 dark:data-[highlighted]:text-indigo-200 data-[disabled]:opacity-40 data-[disabled]:pointer-events-none whitespace-normal break-words leading-snug"
                 >
-                  <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+                  <span className="absolute left-2 top-2 flex h-3.5 w-3.5 items-center justify-center">
                     <SelectPrimitive.ItemIndicator>
-                      <Check className="w-3.5 h-3.5 text-indigo-600" />
+                      <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                     </SelectPrimitive.ItemIndicator>
                   </span>
                   <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>

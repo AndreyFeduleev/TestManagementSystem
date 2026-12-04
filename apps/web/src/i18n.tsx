@@ -501,6 +501,10 @@ export const DICT = {
     apiTokenNeverUsed: 'Не использовался',
     ciSnippetsTitle: 'Готовые сниппеты подключения для CI',
     ciSnippetsHint: 'Добавьте TESTFED_API_TOKEN в Secrets вашего CI. Скрипт scripts/testfed-playwright-upload.mjs автоматически соберёт метаданные CI и скриншоты упавших тестов.',
+    themeLabel: 'Тема оформления',
+    themeLight: 'Светлая',
+    themeDark: 'Тёмная',
+    themeSystem: 'Системная',
   },
   en: {
     brand: 'Testfed',
@@ -991,6 +995,10 @@ export const DICT = {
     apiTokenNeverUsed: 'Never used',
     ciSnippetsTitle: 'Ready-to-use CI Snippets',
     ciSnippetsHint: 'Store TESTFED_API_TOKEN in your CI Secrets. scripts/testfed-playwright-upload.mjs automatically detects CI metadata and attaches failure screenshots.',
+    themeLabel: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
   },
 } as const;
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { Layout } from './components/Layout';
 import { I18nProvider, useI18n } from './i18n';
+import { ThemeProvider } from './theme';
 import { AuthPage } from './pages/AuthPage';
 import { AutomationPage } from './pages/AutomationPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -120,8 +121,10 @@ function AppInner() {
 
 export function App() {
   return (
-    <I18nProvider>
-      <AppInner />
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <AppInner />
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
