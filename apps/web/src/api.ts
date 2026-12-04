@@ -664,4 +664,41 @@ export const api = {
     }),
 
   backupDownloadUrl: () => '/api/v1/admin/backup',
+
+  listApiTokens: (projectId: string) =>
+    apiFetch<{ tokens: import('./types').ProjectApiTokenSummary[] }>(
+      `/api/v1/projects/${projectId}/api-tokens`,
+    ),
+  createApiToken: (projectId: string, payload: { name: string; expiresInDays?: number }) =>
+    apiFetch<{
+      token: import('./types').ProjectApiTokenSummary;
+      plainTextToken: string;
+    }>(`/api/v1/projects/${projectId}/api-tokens`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  revokeApiToken: (projectId: string, tokenId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/projects/${projectId}/api-tokens/${tokenId}`, {
+      method: 'DELETE',
+    }),
+  listAutomationRuns: (
+    projectId: string,
+    filters?: { branch?: string; status?: string; ciProvider?: string; limit?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (filters?.branch) qs.set('branch', filters.branch);
+    if (filters?.status) qs.set('status', filters.status);
+    if (filters?.ciProvider) qs.set('ciProvider', filters.ciProvider);
+    if (filters?.limit) qs.set('limit', String(filters.limit));
+    const q = qs.toString();
+    return apiFetch<{ runs: import('./types').AutomationRunSummary[] }>(
+      `/api/v1/projects/${projectId}/automation/runs${q ? `?${q}` : ''}`,
+    );
+  },
+  getAutomationRun: (automationRunId: string) =>
+    apiFetch<{ run: import('./types').AutomationRunDetail }>(
+      `/api/v1/automation/runs/${automationRunId}`,
+    ),
+  automationAttachmentUrl: (attachmentId: string) =>
+    `/api/v1/automation/attachments/${attachmentId}`,
 };

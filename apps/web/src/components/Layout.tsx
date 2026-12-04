@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Play, Settings } from 'lucide-react';
+import { Activity, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Play, Settings } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { AuthMode, PublicUser } from '../types';
 
@@ -26,6 +26,7 @@ export function Layout({
   const activeProjectId = projMatch?.[1] ?? null;
   const isRepoTab = Boolean(activeProjectId && currentPath.includes('/repository'));
   const isRunsTab = Boolean(activeProjectId && currentPath.includes('/runs'));
+  const isAutomationTab = Boolean(activeProjectId && currentPath.includes('/automation'));
   const isProjects = currentPath === '/' || currentPath.startsWith('/projects') || currentPath.startsWith('/runs');
   const isSettings = currentPath.startsWith('/settings');
 
@@ -118,14 +119,14 @@ export function Layout({
         <nav
           aria-label="Mobile navigation"
           className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 h-14 grid ${
-            activeProjectId ? 'grid-cols-4' : 'grid-cols-2'
+            activeProjectId ? 'grid-cols-5' : 'grid-cols-2'
           }`}
         >
           <button
             type="button"
             onClick={() => onNavigate('/projects')}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-              isProjects && !isRepoTab && !isRunsTab
+              isProjects && !isRepoTab && !isRunsTab && !isAutomationTab
                 ? 'text-indigo-600'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
@@ -155,6 +156,16 @@ export function Layout({
               >
                 <Play className="w-5 h-5" />
                 <span>{t('testRuns')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate(`/projects/${activeProjectId}/automation`)}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                  isAutomationTab ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Activity className="w-5 h-5" />
+                <span>{t('navAutomationShort')}</span>
               </button>
             </>
           )}

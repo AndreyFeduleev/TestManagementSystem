@@ -668,3 +668,172 @@ export const RerunFailedInputSchema = z.object({
     .default(['failed', 'blocked']),
 });
 export type RerunFailedInput = z.infer<typeof RerunFailedInputSchema>;
+
+// v0.6.0 Automation Monitoring & Playwright Ingest (Stage 1A)
+export const CiProviderSchema = z.enum(['github', 'gitlab', 'jenkins', 'generic']);
+export type CiProvider = z.infer<typeof CiProviderSchema>;
+
+export const AutomationRunStatusSchema = z.enum([
+  'passed',
+  'failed',
+  'running',
+  'queued',
+  'canceled',
+  'timed_out',
+]);
+export type AutomationRunStatus = z.infer<typeof AutomationRunStatusSchema>;
+
+export const AutomationResultStatusSchema = z.enum([
+  'passed',
+  'failed',
+  'flaky',
+  'skipped',
+  'timed_out',
+  'interrupted',
+]);
+export type AutomationResultStatus = z.infer<typeof AutomationResultStatusSchema>;
+
+export const CreateProjectApiTokenInputSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  expiresInDays: z.number().int().min(1).max(3650).optional(),
+});
+export type CreateProjectApiTokenInput = z.infer<typeof CreateProjectApiTokenInputSchema>;
+
+export const AutomationAttachmentInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(120),
+  dataBase64: z.string().min(1),
+});
+export type AutomationAttachmentInput = z.infer<typeof AutomationAttachmentInputSchema>;
+
+export const NormalizedAutomationResultInputSchema = z.object({
+  title: z.string().trim().min(1).max(500),
+  fullTitle: z.string().trim().max(1000).nullable().optional(),
+  filePath: z.string().trim().max(500).nullable().optional(),
+  projectName: z.string().trim().max(120).nullable().optional(),
+  status: AutomationResultStatusSchema,
+  durationMs: z.number().int().min(0).max(86_400_000).default(0),
+  retryCount: z.number().int().min(0).max(50).default(0),
+  tags: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+  matchedCode: z.string().trim().max(60).nullable().optional(),
+  errorMessage: z.string().max(10_000).nullable().optional(),
+  stackTrace: z.string().max(50_000).nullable().optional(),
+  attachments: z.array(AutomationAttachmentInputSchema).max(5).optional(),
+});
+export type NormalizedAutomationResultInput = z.infer<
+  typeof NormalizedAutomationResultInputSchema
+>;
+
+function isSafeHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export const AutomationIngestInputSchema = z
+  .object({
+    ciProvider: CiProviderSchema.default('generic'),
+    title: z.string().trim().max(240).optional(),
+    branch: z.string().trim().max(200).nullable().optional(),
+    commitSha: z.string().trim().max(80).nullable().optional(),
+    buildNumber: z.string().trim().max(80).nullable().optional(),
+    buildUrl: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => v === '' || isSafeHttpUrl(v), {
+        message: 'buildUrl must be a valid http(s) URL',
+      })
+      .nullable()
+      .optional(),
+    environment: z.string().trim().max(120).nullable().optional(),
+    durationMs: z.number().int().min(0).max(86_400_000).optional(),
+    startedAt: z.string().trim().max(60).nullable().optional(),
+    finishedAt: z.string().trim().max(60).nullable().optional(),
+    linkedRunId: z.string().trim().min(1).max(80).nullable().optional(),
+    autoMarkAutomated: z.boolean().default(false),
+    results: z.array(NormalizedAutomationResultInputSchema).max(5000).optional(),
+    playwrightReport: z.record(z.unknown()).optional(),
+  })
+  .refine(
+    (d) => Boolean(d.playwrightReport) || (Array.isArray(d.results) && d.results.length > 0),
+    {
+      message: 'Either playwrightReport or non-empty results array is required',
+    },
+  );
+export type AutomationIngestInput = z.infer<typeof AutomationIngestInputSchema>;
+
+export interface ProjectApiTokenSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  tokenPrefix: string;
+  createdBy: string | null;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface AutomationAttachmentRecord {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface AutomationResultRecord {
+  id: string;
+  automationRunId: string;
+  testItemId: string | null;
+  matchedCode: string | null;
+  title: string;
+  fullTitle: string | null;
+  filePath: string | null;
+  projectName: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  stackTrace: string | null;
+  attachments: AutomationAttachmentRecord[];
+  createdAt: string;
+}
+
+export interface AutomationRunSummary {
+  id: string;
+  projectId: string;
+  linkedRunId: string | null;
+  ciProvider: CiProvider;
+  title: string;
+  branch: string | null;
+  commitSha: string | null;
+  buildNumber: string | null;
+  buildUrl: string | null;
+  environment: string | null;
+  status: AutomationRunStatus;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  flakyCount: number;
+  skippedCount: number;
+  matchedCount: number;
+  durationMs: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export interface AutomationRunDetail extends AutomationRunSummary {
+  results: AutomationResultRecord[];
+}
+
+export interface AutomationIngestResponse {
+  run: AutomationRunSummary;
+  matchedCodes: string[];
+  unmatchedCount: number;
+}

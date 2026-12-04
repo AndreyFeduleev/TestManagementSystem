@@ -338,3 +338,85 @@ export interface RemoteTrackerFieldMeta {
   type: TrackerCustomFieldType;
   options: string[];
 }
+
+export type CiProvider = 'github' | 'gitlab' | 'jenkins' | 'generic';
+export type AutomationRunStatus =
+  | 'passed'
+  | 'failed'
+  | 'running'
+  | 'queued'
+  | 'canceled'
+  | 'timed_out';
+export type AutomationResultStatus =
+  | 'passed'
+  | 'failed'
+  | 'flaky'
+  | 'skipped'
+  | 'timed_out'
+  | 'interrupted';
+
+export interface ProjectApiTokenSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  tokenPrefix: string;
+  createdBy: string | null;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface AutomationAttachmentRecord {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface AutomationResultRecord {
+  id: string;
+  automationRunId: string;
+  testItemId: string | null;
+  matchedCode: string | null;
+  title: string;
+  fullTitle: string | null;
+  filePath: string | null;
+  projectName: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  stackTrace: string | null;
+  attachments: AutomationAttachmentRecord[];
+  createdAt: string;
+}
+
+export interface AutomationRunSummary {
+  id: string;
+  projectId: string;
+  linkedRunId: string | null;
+  ciProvider: CiProvider;
+  title: string;
+  branch: string | null;
+  commitSha: string | null;
+  buildNumber: string | null;
+  buildUrl: string | null;
+  environment: string | null;
+  status: AutomationRunStatus;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  flakyCount: number;
+  skippedCount: number;
+  matchedCount: number;
+  durationMs: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export interface AutomationRunDetail extends AutomationRunSummary {
+  results: AutomationResultRecord[];
+}

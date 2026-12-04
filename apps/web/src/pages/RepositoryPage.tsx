@@ -797,6 +797,13 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           >
             {t('testRuns')}
           </button>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/projects/${projectId}/automation`)}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+          >
+            {t('navAutomation')}
+          </button>
         </div>
       </div>
 

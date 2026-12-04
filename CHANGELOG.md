@@ -8,6 +8,12 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Changed)
+- **Мониторинг авто-тестов Playwright и интеграция с CI (GitHub Actions / GitLab CI / Jenkins):**
+  - Добавлена миграция [`005_automation.ts`](apps/server/src/db/migrations/005_automation.ts) (таблицы `project_api_tokens`, `automation_runs`, `automation_results`, `automation_attachments`) и сервис [`automationService.ts`](apps/server/src/services/automationService.ts).
+  - Реализованы эндпоинты [`automation.ts`](apps/server/src/routes/automation.ts): управление проектными API-токенами (`tf_...`), приём нативных JSON-отчётов Playwright и нормализованных результатов (`POST /api/v1/projects/:projectId/automation/ingest`) с авто-матчингом по `[CODE]` / `@CODE`, очисткой ANSI-кодов, сохранением скриншотов падений и выдачей ленты/деталей прогонов.
+  - Создан автономный скрипт без внешних зависимостей [`testfed-playwright-upload.mjs`](scripts/testfed-playwright-upload.mjs) для запуска на стороне CI-раннеров с авто-определением GitHub Actions / GitLab CI / Jenkins и прикреплением скриншотов упавших тестов.
+  - В [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлен блок **«CI / Авто-тесты (API-токены Playwright)»** с созданием/отзывом токенов и готовыми сниппетами для GitHub Actions, GitLab CI и Jenkins.
+  - Добавлена вкладка проекта **«Авто-тесты»** ([`AutomationPage.tsx`](apps/web/src/pages/AutomationPage.tsx)) с лентой CI-прогонов, фильтрами (ветка, статус, CI), pass-rate прогресс-баром, раскрываемыми stack trace, просмотром скриншотов и переходом к связанному тест-кейсу в `ItemDetailSheet`.
 - **UI Kit на базе Radix UI (`@radix-ui/react-select`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-dialog`):**
   - Созданы единые компоненты [`Select.tsx`](apps/web/src/components/ui/Select.tsx) (`AppSelect`), [`DropdownMenu.tsx`](apps/web/src/components/ui/DropdownMenu.tsx), [`Sheet.tsx`](apps/web/src/components/ui/Sheet.tsx) и [`Textarea.tsx`](apps/web/src/components/ui/Textarea.tsx) (`AutoTextarea`).
   - Все выпадающие списки переведены на портальный рендеринг Radix UI (без обрезания ширины справа), а многострочные поля (`AutoTextarea`) защищены от ручного сжатия и имеют ограничение максимальной высоты с внутренним вертикальным скроллом.

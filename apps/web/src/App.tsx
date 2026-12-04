@@ -3,6 +3,7 @@ import { api } from './api';
 import { Layout } from './components/Layout';
 import { I18nProvider, useI18n } from './i18n';
 import { AuthPage } from './pages/AuthPage';
+import { AutomationPage } from './pages/AutomationPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RepositoryPage } from './pages/RepositoryPage';
 import { RunnerPage } from './pages/RunnerPage';
@@ -85,6 +86,11 @@ function AppInner() {
     const runsMatch = path.match(/^\/projects\/([^/]+)\/runs$/);
     if (runsMatch) {
       return <RunsPage projectId={runsMatch[1]!} user={user} onNavigate={navigate} />;
+    }
+
+    const automationMatch = path.match(/^\/projects\/([^/]+)\/automation$/);
+    if (automationMatch) {
+      return <AutomationPage projectId={automationMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
     const runnerMatch = path.match(/^\/runs\/([^/]+)$/);

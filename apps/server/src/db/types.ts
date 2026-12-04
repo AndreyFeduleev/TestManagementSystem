@@ -1,6 +1,9 @@
 import type {
   AuthTokenPurpose,
+  AutomationResultStatus,
+  AutomationRunStatus,
   AutomationStatus,
+  CiProvider,
   IssueProvider,
   Priority,
   RunItemStatus,
@@ -206,6 +209,72 @@ export interface AuthTokensTable {
   created_at: string;
 }
 
+export interface ProjectApiTokensTable {
+  id: string;
+  project_id: string;
+  name: string;
+  token_prefix: string;
+  token_hash: string;
+  created_by: string | null;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface AutomationRunsTable {
+  id: string;
+  project_id: string;
+  linked_run_id: string | null;
+  token_id: string | null;
+  ci_provider: CiProvider;
+  title: string;
+  branch: string | null;
+  commit_sha: string | null;
+  build_number: string | null;
+  build_url: string | null;
+  environment: string | null;
+  status: AutomationRunStatus;
+  total_count: number;
+  passed_count: number;
+  failed_count: number;
+  flaky_count: number;
+  skipped_count: number;
+  matched_count: number;
+  duration_ms: number;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+}
+
+export interface AutomationResultsTable {
+  id: string;
+  automation_run_id: string;
+  test_item_id: string | null;
+  matched_code: string | null;
+  title: string;
+  full_title: string | null;
+  file_path: string | null;
+  project_name: string | null;
+  status: AutomationResultStatus;
+  duration_ms: number;
+  retry_count: number;
+  error_message: string | null;
+  stack_trace: string | null;
+  created_at: string;
+}
+
+export interface AutomationAttachmentsTable {
+  id: string;
+  project_id: string;
+  automation_result_id: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_key: string;
+  created_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -225,4 +294,8 @@ export interface Database {
   issue_links: IssueLinksTable;
   attachments: AttachmentsTable;
   test_item_revisions: TestItemRevisionsTable;
+  project_api_tokens: ProjectApiTokensTable;
+  automation_runs: AutomationRunsTable;
+  automation_results: AutomationResultsTable;
+  automation_attachments: AutomationAttachmentsTable;
 }
