@@ -14,6 +14,7 @@ const EXPECTED_TABLES = [
   'attachments',
   'audit_events',
   'auth_tokens',
+  'automation_alert_webhooks',
   'automation_attachments',
   'automation_results',
   'automation_runs',

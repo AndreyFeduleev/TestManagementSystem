@@ -3,8 +3,10 @@ import {
   AutomationIngestInputSchema,
   AutomationRunStatusSchema,
   CiProviderSchema,
+  CreateAutomationAlertWebhookInputSchema,
   CreateProjectApiTokenInputSchema,
   hasPermission,
+  UpdateAutomationAlertWebhookInputSchema,
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
@@ -21,6 +23,18 @@ import {
   revokeProjectApiToken,
   verifyProjectApiToken,
 } from '../services/automationService.js';
+import {
+  getAutomationAnalytics,
+  getTestItemAutomationHistory,
+} from '../services/automationAnalyticsService.js';
+import {
+  createAutomationAlert,
+  deleteAutomationAlert,
+  dispatchAutomationAlerts,
+  listAutomationAlerts,
+  sendTestAutomationAlert,
+  updateAutomationAlert,
+} from '../services/automationAlertsService.js';
 import type { StorageAdapter } from '../storage/storageAdapter.js';
 
 const SAFE_INLINE_IMAGES = new Set([
@@ -165,6 +179,12 @@ export async function registerAutomationRoutes(
         },
       });
 
+      try {
+        await dispatchAutomationAlerts(dbHandle.db, config, projectId, result.run);
+      } catch (err) {
+        request.log.warn({ err, projectId }, 'Failed to dispatch automation alerts');
+      }
+
       return reply.code(201).send(result);
     },
   );
@@ -238,6 +258,118 @@ export async function registerAutomationRoutes(
         .header('Content-Type', att.mime_type)
         .header('Content-Disposition', `${disposition}; filename="${safeName}"`)
         .send(buffer);
+    },
+  );
+
+  app.get<{
+    Params: { projectId: string };
+    Querystring: { branch?: string; limit?: string };
+  }>(
+    '/api/v1/projects/:projectId/automation/analytics',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const limit = request.query.limit ? Number(request.query.limit) : undefined;
+      const analytics = await getAutomationAnalytics(dbHandle.db, projectId, {
+        branch: request.query.branch?.trim() || undefined,
+        limit: Number.isFinite(limit) ? limit : undefined,
+      });
+      return reply.send(analytics);
+    },
+  );
+
+  app.get<{ Params: { itemId: string }; Querystring: { limit?: string } }>(
+    '/api/v1/items/:itemId/automation-history',
+    { preHandler: requirePermission('items.read') },
+    async (request, reply) => {
+      const { itemId } = request.params;
+      const item = await dbHandle.db
+        .selectFrom('test_items')
+        .select(['id', 'project_id'])
+        .where('id', '=', itemId)
+        .executeTakeFirst();
+      if (!item) {
+        return reply.code(404).send({ error: 'Test item not found' });
+      }
+      await assertProjectAccess(dbHandle.db, request.currentUser, item.project_id);
+      const limit = request.query.limit ? Number(request.query.limit) : undefined;
+      const history = await getTestItemAutomationHistory(
+        dbHandle.db,
+        itemId,
+        Number.isFinite(limit) ? limit : undefined,
+      );
+      return reply.send({ history });
+    },
+  );
+
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/alerts',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const alerts = await listAutomationAlerts(dbHandle.db, projectId);
+      return reply.send({ alerts });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/alerts',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = CreateAutomationAlertWebhookInputSchema.parse(request.body);
+      const alert = await createAutomationAlert(
+        dbHandle.db,
+        config,
+        projectId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'automation_alert.created',
+        entityType: 'automation_alert_webhook',
+        entityId: alert.id,
+        metadata: { projectId, channel: alert.channel, name: alert.name },
+      });
+      return reply.code(201).send({ alert });
+    },
+  );
+
+  app.patch<{ Params: { projectId: string; alertId: string } }>(
+    '/api/v1/projects/:projectId/automation/alerts/:alertId',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId, alertId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = UpdateAutomationAlertWebhookInputSchema.parse(request.body);
+      const alert = await updateAutomationAlert(dbHandle.db, config, projectId, alertId, input);
+      return reply.send({ alert });
+    },
+  );
+
+  app.delete<{ Params: { projectId: string; alertId: string } }>(
+    '/api/v1/projects/:projectId/automation/alerts/:alertId',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId, alertId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      await deleteAutomationAlert(dbHandle.db, projectId, alertId);
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.post<{ Params: { projectId: string; alertId: string } }>(
+    '/api/v1/projects/:projectId/automation/alerts/:alertId/test',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId, alertId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const res = await sendTestAutomationAlert(dbHandle.db, config, projectId, alertId);
+      return reply.send(res);
     },
   );
 }

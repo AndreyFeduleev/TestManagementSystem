@@ -1,5 +1,6 @@
 import type {
   AuthTokenPurpose,
+  AutomationAlertChannel,
   AutomationResultStatus,
   AutomationRunStatus,
   AutomationStatus,
@@ -278,6 +279,26 @@ export interface AutomationAttachmentsTable {
   created_at: string;
 }
 
+export interface AutomationAlertWebhooksTable {
+  id: string;
+  project_id: string;
+  name: string;
+  channel: AutomationAlertChannel;
+  target_url_encrypted: string;
+  target_preview: string;
+  telegram_chat_id: string | null;
+  trigger_on_failure: number;
+  min_pass_rate_pct: number | null;
+  branch_filter: string | null;
+  is_enabled: number;
+  last_triggered_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Database {
   users: UsersTable;
   sessions: SessionsTable;
@@ -301,4 +322,5 @@ export interface Database {
   automation_runs: AutomationRunsTable;
   automation_results: AutomationResultsTable;
   automation_attachments: AutomationAttachmentsTable;
+  automation_alert_webhooks: AutomationAlertWebhooksTable;
 }

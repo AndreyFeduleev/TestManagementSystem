@@ -867,3 +867,128 @@ export interface AutomationIngestResponse {
   unmatchedCount: number;
   linkedRunSync?: LinkedRunSyncSummary;
 }
+
+export const AutomationAlertChannelSchema = z.enum(['generic', 'slack', 'telegram']);
+export type AutomationAlertChannel = z.infer<typeof AutomationAlertChannelSchema>;
+
+export const CreateAutomationAlertWebhookInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    channel: AutomationAlertChannelSchema,
+    targetUrl: z.string().trim().min(1).max(2000),
+    telegramChatId: z.string().trim().max(120).nullable().optional(),
+    triggerOnFailure: z.boolean().default(true),
+    minPassRatePct: z.number().int().min(1).max(100).nullable().optional(),
+    branchFilter: z.string().trim().max(200).nullable().optional(),
+    isEnabled: z.boolean().default(true),
+  })
+  .superRefine((d, ctx) => {
+    if (d.channel === 'telegram') {
+      if (!d.telegramChatId || !d.telegramChatId.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['telegramChatId'],
+          message: 'Telegram chat ID is required',
+        });
+      }
+    } else if (!isSafeHttpUrl(d.targetUrl)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetUrl'],
+        message: 'targetUrl must be a valid http(s) URL',
+      });
+    }
+  });
+export type CreateAutomationAlertWebhookInput = z.infer<
+  typeof CreateAutomationAlertWebhookInputSchema
+>;
+
+export const UpdateAutomationAlertWebhookInputSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  channel: AutomationAlertChannelSchema.optional(),
+  targetUrl: z.string().trim().min(1).max(2000).optional(),
+  telegramChatId: z.string().trim().max(120).nullable().optional(),
+  triggerOnFailure: z.boolean().optional(),
+  minPassRatePct: z.number().int().min(1).max(100).nullable().optional(),
+  branchFilter: z.string().trim().max(200).nullable().optional(),
+  isEnabled: z.boolean().optional(),
+});
+export type UpdateAutomationAlertWebhookInput = z.infer<
+  typeof UpdateAutomationAlertWebhookInputSchema
+>;
+
+export interface AutomationAlertWebhookSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  channel: AutomationAlertChannel;
+  targetPreview: string;
+  telegramChatId: string | null;
+  triggerOnFailure: boolean;
+  minPassRatePct: number | null;
+  branchFilter: string | null;
+  isEnabled: boolean;
+  lastTriggeredAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AutomationTrendPoint {
+  runId: string;
+  title: string;
+  branch: string | null;
+  ciProvider: CiProvider;
+  status: AutomationRunStatus;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  flakyCount: number;
+  passRatePct: number;
+  durationMs: number;
+  createdAt: string;
+}
+
+export interface FlakyTestSummary {
+  key: string;
+  testItemId: string | null;
+  matchedCode: string | null;
+  title: string;
+  filePath: string | null;
+  totalRuns: number;
+  failCount: number;
+  flakyCount: number;
+  flipCount: number;
+  totalRetries: number;
+  flakinessScore: number;
+  lastStatus: AutomationResultStatus;
+  lastSeenAt: string;
+}
+
+export interface AutomationAnalyticsResponse {
+  summary: {
+    totalRuns: number;
+    avgPassRatePct: number;
+    avgDurationMs: number;
+    failedRunsCount: number;
+    flakyTestsCount: number;
+  };
+  trend: AutomationTrendPoint[];
+  flakyTests: FlakyTestSummary[];
+}
+
+export interface TestItemAutomationHistoryEntry {
+  resultId: string;
+  automationRunId: string;
+  runTitle: string;
+  ciProvider: CiProvider;
+  branch: string | null;
+  commitSha: string | null;
+  buildUrl: string | null;
+  status: AutomationResultStatus;
+  durationMs: number;
+  retryCount: number;
+  errorMessage: string | null;
+  createdAt: string;
+}

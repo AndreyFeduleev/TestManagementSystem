@@ -6,6 +6,7 @@ import * as m003 from './migrations/003_item_revisions.js';
 import * as m004 from './migrations/004_auth_tokens.js';
 import * as m005 from './migrations/005_automation.js';
 import * as m006 from './migrations/006_run_automation_sync.js';
+import * as m007 from './migrations/007_automation_alerts.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
@@ -15,6 +16,7 @@ const migrations: Record<string, Migration> = {
   '004_auth_tokens': m004,
   '005_automation': m005,
   '006_run_automation_sync': m006,
+  '007_automation_alerts': m007,
 };
 
 const staticProvider: MigrationProvider = {
