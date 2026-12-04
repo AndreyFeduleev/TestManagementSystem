@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowUpLeft,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -12,6 +13,7 @@ import {
   Inbox,
   Layers,
   Menu,
+  MoreVertical,
   Play,
   Plus,
   RotateCcw,
@@ -23,8 +25,17 @@ import {
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { ItemEditorModal } from '../components/ItemEditorModal';
 import { PromptModal } from '../components/PromptModal';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/ui/DropdownMenu';
+import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -95,6 +106,13 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   const [bulkBusy, setBulkBusy] = useState(false);
   const [draggingIds, setDraggingIds] = useState<string[]>([]);
   const [dropTargetSuite, setDropTargetSuite] = useState<string | null>(null);
+  const [detailItem, setDetailItem] = useState<TestItemDetail | null>(null);
+  const [draggingSuiteId, setDraggingSuiteId] = useState<string | null>(null);
+  const [suiteDropTarget, setSuiteDropTarget] = useState<
+    | { suiteId: string; zone: 'before' | 'inside' | 'after' }
+    | { root: true }
+    | null
+  >(null);
 
   const canWrite = can(user.role, 'items.write');
   const canPurge = can(user.role, 'items.purge');
@@ -353,6 +371,54 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
     });
   };
 
+  const handleOpenDetail = async (itemId: string) => {
+    try {
+      const res = await api.getItem(itemId);
+      setDetailItem(res.item);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleSuiteDrop = async (
+    draggedId: string,
+    targetSuite: Suite | null,
+    zone: 'before' | 'inside' | 'after',
+  ) => {
+    setActionError(null);
+    let targetParentId: string | null = null;
+    let position = 0;
+
+    if (!targetSuite) {
+      targetParentId = null;
+      position = suites.filter((s) => s.parentId === null && s.id !== draggedId).length;
+    } else if (zone === 'inside') {
+      targetParentId = targetSuite.id;
+      position = suites.filter((s) => s.parentId === targetSuite.id && s.id !== draggedId).length;
+    } else {
+      targetParentId = targetSuite.parentId;
+      const siblings = suites.filter(
+        (s) => s.parentId === targetParentId && s.id !== draggedId,
+      );
+      const targetIdx = siblings.findIndex((s) => s.id === targetSuite.id);
+      position = targetIdx === -1 ? siblings.length : zone === 'before' ? targetIdx : targetIdx + 1;
+    }
+
+    try {
+      await api.reorderSuite(projectId, {
+        suiteId: draggedId,
+        targetParentId,
+        position,
+      });
+      if (targetParentId) {
+        setExpandedSuites((prev) => new Set(prev).add(targetParentId!));
+      }
+      await loadData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to move folder');
+    }
+  };
+
   const toggleExpand = (id: string) => {
     setExpandedSuites((prev) => {
       const next = new Set(prev);
@@ -372,33 +438,79 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
       const hasChildren = suites.some((c) => c.parentId === s.id);
       const isExpanded = expandedSuites.has(s.id);
       const isSelected = !trashMode && selectedSuite === s.id;
+      const isSuiteDrop =
+        suiteDropTarget && 'suiteId' in suiteDropTarget && suiteDropTarget.suiteId === s.id
+          ? suiteDropTarget.zone
+          : null;
 
       return (
         <div key={s.id}>
           <div
+            draggable={canWrite && !trashMode}
+            onDragStart={(e) => {
+              if (!canWrite || trashMode) return;
+              e.stopPropagation();
+              setDraggingSuiteId(s.id);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('application/x-testfed-suite', s.id);
+            }}
+            onDragEnd={() => {
+              setDraggingSuiteId(null);
+              setSuiteDropTarget(null);
+            }}
             className={`group flex items-center justify-between gap-1 px-2 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
-              dropTargetSuite === s.id
+              dropTargetSuite === s.id || isSuiteDrop === 'inside'
                 ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
-                : isSelected
-                  ? 'bg-indigo-50 text-indigo-700 font-medium'
-                  : 'text-slate-700 hover:bg-slate-100'
+                : isSuiteDrop === 'before'
+                  ? 'border-t-2 border-indigo-600 bg-indigo-50/50'
+                  : isSuiteDrop === 'after'
+                    ? 'border-b-2 border-indigo-600 bg-indigo-50/50'
+                    : isSelected
+                      ? 'bg-indigo-50 text-indigo-700 font-medium'
+                      : 'text-slate-700 hover:bg-slate-100'
             }`}
             style={{ paddingLeft: `${8 + depth * 12}px` }}
             onDragOver={(e) => {
-              if (!canWrite || trashMode || draggingIds.length === 0) return;
-              e.preventDefault();
-              setDropTargetSuite(s.id);
+              if (!canWrite || trashMode) return;
+              if (draggingIds.length > 0) {
+                e.preventDefault();
+                setDropTargetSuite(s.id);
+              } else if (draggingSuiteId && draggingSuiteId !== s.id) {
+                e.preventDefault();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const ratio = (e.clientY - rect.top) / Math.max(rect.height, 1);
+                const zone = ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
+                setSuiteDropTarget({ suiteId: s.id, zone });
+              }
             }}
             onDragLeave={() => {
               if (dropTargetSuite === s.id) setDropTargetSuite(null);
+              if (
+                suiteDropTarget &&
+                'suiteId' in suiteDropTarget &&
+                suiteDropTarget.suiteId === s.id
+              ) {
+                setSuiteDropTarget(null);
+              }
             }}
             onDrop={(e) => {
               e.preventDefault();
               setDropTargetSuite(null);
-              if (!canWrite || trashMode || draggingIds.length === 0) return;
-              const ids = [...draggingIds];
-              setDraggingIds([]);
-              void handleBulkMove(s.id, ids);
+              const activeZone =
+                suiteDropTarget && 'suiteId' in suiteDropTarget && suiteDropTarget.suiteId === s.id
+                  ? suiteDropTarget.zone
+                  : 'inside';
+              setSuiteDropTarget(null);
+              if (!canWrite || trashMode) return;
+              if (draggingIds.length > 0) {
+                const ids = [...draggingIds];
+                setDraggingIds([]);
+                void handleBulkMove(s.id, ids);
+              } else if (draggingSuiteId && draggingSuiteId !== s.id) {
+                const dragged = draggingSuiteId;
+                setDraggingSuiteId(null);
+                void handleSuiteDrop(dragged, s, activeZone);
+              }
             }}
             onClick={() => {
               setTrashMode(false);
@@ -406,7 +518,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               setMobileDrawerOpen(false);
             }}
           >
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {hasChildren ? (
                 <button
                   type="button"
@@ -423,7 +535,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                   )}
                 </button>
               ) : (
-                <span className="w-4" />
+                <span className="w-4 shrink-0" />
               )}
               {isSelected || isExpanded ? (
                 <FolderOpen className="w-3.5 h-3.5 shrink-0 text-amber-500" />
@@ -431,52 +543,64 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                 <Folder className="w-3.5 h-3.5 shrink-0 text-amber-500/80" />
               )}
               <span className="truncate">{s.title}</span>
-              <span className="text-[11px] text-slate-400">({s.itemCount})</span>
+              <span className="text-[11px] text-slate-400 shrink-0">({s.itemCount})</span>
             </div>
 
             {canWrite && (
               <div
-                className={`${isSelected ? 'flex' : 'hidden lg:flex lg:opacity-60 lg:group-hover:opacity-100'} items-center gap-0.5 shrink-0 transition-opacity`}
+                className={`${
+                  isSelected
+                    ? 'flex'
+                    : 'flex lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100'
+                } items-center shrink-0 transition-opacity`}
                 onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  title={t('newSuite')}
-                  onClick={() => openCreateSuitePrompt(s.id)}
-                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title={t('copySuite')}
-                  onClick={() => handleCopySuite(s.id)}
-                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title={t('renameSuite')}
-                  onClick={() => openRenameSuitePrompt(s)}
-                  className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title={t('delete')}
-                  onClick={() =>
-                    setConfirmAction({
-                      title: t('confirmDeleteTitle'),
-                      message: `${s.title}: ${t('confirmDeleteSuite')}`,
-                      run: () => handleDeleteSuite(s.id),
-                    })
-                  }
-                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t('suiteActions')}
+                      title={t('suiteActions')}
+                      className="p-1 rounded-md text-slate-400 hover:text-indigo-700 hover:bg-indigo-100/70 cursor-pointer"
+                    >
+                      <MoreVertical className="w-3.5 h-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => openCreateSuitePrompt(s.id)}>
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      <span>{t('newSuite')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void handleCopySuite(s.id)}>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{t('copySuite')}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => openRenameSuitePrompt(s)}>
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>{t('renameSuite')}</span>
+                    </DropdownMenuItem>
+                    {s.parentId !== null && (
+                      <DropdownMenuItem onSelect={() => void handleSuiteDrop(s.id, null, 'after')}>
+                        <ArrowUpLeft className="w-3.5 h-3.5" />
+                        <span>{t('moveToRoot')}</span>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      destructive
+                      onSelect={() =>
+                        setConfirmAction({
+                          title: t('confirmDeleteTitle'),
+                          message: `${s.title}: ${t('confirmDeleteSuite')}`,
+                          run: () => handleDeleteSuite(s.id),
+                        })
+                      }
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{t('delete')}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             )}
           </div>
@@ -515,20 +639,33 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         <button
           type="button"
           onDragOver={(e) => {
-            if (!canWrite || trashMode || draggingIds.length === 0) return;
-            e.preventDefault();
-            setDropTargetSuite('root');
+            if (!canWrite || trashMode) return;
+            if (draggingIds.length > 0) {
+              e.preventDefault();
+              setDropTargetSuite('root');
+            } else if (draggingSuiteId) {
+              e.preventDefault();
+              setSuiteDropTarget({ root: true });
+            }
           }}
           onDragLeave={() => {
             if (dropTargetSuite === 'root') setDropTargetSuite(null);
+            if (suiteDropTarget && 'root' in suiteDropTarget) setSuiteDropTarget(null);
           }}
           onDrop={(e) => {
             e.preventDefault();
             setDropTargetSuite(null);
-            if (!canWrite || trashMode || draggingIds.length === 0) return;
-            const ids = [...draggingIds];
-            setDraggingIds([]);
-            void handleBulkMove(null, ids);
+            setSuiteDropTarget(null);
+            if (!canWrite || trashMode) return;
+            if (draggingIds.length > 0) {
+              const ids = [...draggingIds];
+              setDraggingIds([]);
+              void handleBulkMove(null, ids);
+            } else if (draggingSuiteId) {
+              const dragged = draggingSuiteId;
+              setDraggingSuiteId(null);
+              void handleSuiteDrop(dragged, null, 'after');
+            }
           }}
           onClick={() => {
             setTrashMode(false);
@@ -536,7 +673,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             setMobileDrawerOpen(false);
           }}
           className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-md text-sm cursor-pointer transition-colors ${
-            dropTargetSuite === 'root'
+            dropTargetSuite === 'root' || (suiteDropTarget && 'root' in suiteDropTarget)
               ? 'ring-2 ring-indigo-400 bg-indigo-50 text-indigo-800 font-medium'
               : !trashMode && selectedSuite === 'root'
                 ? 'bg-indigo-50 text-indigo-700 font-medium'
@@ -548,7 +685,24 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         </button>
       </div>
 
-      <div className="pt-3 border-t border-slate-200 space-y-1.5">
+      <div
+        className={`pt-3 border-t border-slate-200 space-y-1.5 rounded-lg transition-colors ${
+          suiteDropTarget && 'root' in suiteDropTarget ? 'bg-indigo-50/40' : ''
+        }`}
+        onDragOver={(e) => {
+          if (!canWrite || trashMode || !draggingSuiteId) return;
+          e.preventDefault();
+          setSuiteDropTarget({ root: true });
+        }}
+        onDrop={(e) => {
+          if (!canWrite || trashMode || !draggingSuiteId) return;
+          e.preventDefault();
+          setSuiteDropTarget(null);
+          const dragged = draggingSuiteId;
+          setDraggingSuiteId(null);
+          void handleSuiteDrop(dragged, null, 'after');
+        }}
+      >
         <div className="flex items-center justify-between px-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             {t('sidebarFoldersHeader')}
@@ -685,39 +839,53 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
             </button>
           </>
         )}
-        <div className="hidden md:inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
-          <span className="px-2.5 py-2 text-xs font-medium text-slate-500 bg-slate-50 border-r border-slate-200 inline-flex items-center gap-1">
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t('exportLabel')}</span>
-          </span>
-          <a
-            href={api.exportCsvUrl(projectId, selectedSuite)}
-            title="Export CSV"
-            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
-          >
-            {t('exportCsv')}
-          </a>
-          <a
-            href={api.exportJsonUrl(projectId, selectedSuite)}
-            title="Export JSON"
-            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
-          >
-            {t('exportJson')}
-          </a>
-          <a
-            href={api.exportMarkdownUrl(projectId, selectedSuite)}
-            title="Export Markdown"
-            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 border-r border-slate-200"
-          >
-            {t('exportMd')}
-          </a>
-          <a
-            href={api.exportXlsxUrl(projectId, selectedSuite)}
-            title="Export Excel (.xlsx)"
-            className="px-2.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            {t('exportXlsx')}
-          </a>
+        <div className="hidden md:inline-block">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t('exportBtn')}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {(() => {
+                const exportFilters = {
+                  kind: kindFilter || undefined,
+                  priority: priorityFilter || undefined,
+                  tag: tagFilter || undefined,
+                  q: searchQ || undefined,
+                };
+                return (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <a href={api.exportCsvUrl(projectId, selectedSuite, exportFilters)}>
+                        {t('exportCsv')} (.csv)
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={api.exportXlsxUrl(projectId, selectedSuite, exportFilters)}>
+                        {t('exportXlsx')} (.xlsx)
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={api.exportJsonUrl(projectId, selectedSuite, exportFilters)}>
+                        {t('exportJson')} (.json)
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={api.exportMarkdownUrl(projectId, selectedSuite, exportFilters)}>
+                        {t('exportMd')} (.md)
+                      </a>
+                    </DropdownMenuItem>
+                  </>
+                );
+              })()}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {canRun && (
           <button
@@ -799,40 +967,41 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                 <span>{t('filtersBtn')}</span>
               </button>
             </div>
-            <select
-              value={kindFilter}
-              onChange={(e) => setKindFilter(e.target.value)}
-              className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm`}
-            >
-              <option value="">{t('allKinds')}</option>
-              <option value="case">{t('kindCase')}</option>
-              <option value="checklist">{t('kindChecklist')}</option>
-            </select>
+            <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block`}>
+              <AppSelect
+                value={kindFilter}
+                onValueChange={setKindFilter}
+                className="w-full"
+                options={[
+                  { value: '', label: t('allKinds') },
+                  { value: 'case', label: t('kindCase') },
+                  { value: 'checklist', label: t('kindChecklist') },
+                ]}
+              />
+            </div>
             <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2`}>
-              <select
+              <AppSelect
                 value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-                className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
-              >
-                <option value="">{t('allPriorities')}</option>
-                <option value="critical">{tPriority('critical')}</option>
-                <option value="high">{tPriority('high')}</option>
-                <option value="medium">{tPriority('medium')}</option>
-                <option value="low">{tPriority('low')}</option>
-              </select>
+                onValueChange={setPriorityFilter}
+                className="w-full"
+                options={[
+                  { value: '', label: t('allPriorities') },
+                  { value: 'critical', label: tPriority('critical') },
+                  { value: 'high', label: tPriority('high') },
+                  { value: 'medium', label: tPriority('medium') },
+                  { value: 'low', label: tPriority('low') },
+                ]}
+              />
               {tags.length > 0 && (
-                <select
+                <AppSelect
                   value={tagFilter}
-                  onChange={(e) => setTagFilter(e.target.value)}
-                  className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm"
-                >
-                  <option value="">{t('allTags')}</option>
-                  {tags.map((tg) => (
-                    <option key={tg.id} value={tg.name}>
-                      #{tg.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setTagFilter}
+                  className="w-full"
+                  options={[
+                    { value: '', label: t('allTags') },
+                    ...tags.map((tg) => ({ value: tg.name, label: `#${tg.name}` })),
+                  ]}
+                />
               )}
             </div>
           </div>
@@ -907,40 +1076,38 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                   </span>
                   {canWrite && (
                     <>
-                      <select
+                      <AppSelect
                         disabled={bulkBusy}
+                        size="sm"
                         value=""
-                        onChange={(e) => {
-                          const v = e.target.value;
+                        placeholder={t('bulkMoveTo')}
+                        onValueChange={(v) => {
                           if (!v) return;
                           void handleBulkMove(v === '__root__' ? null : v);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-800 font-medium"
-                      >
-                        <option value="">{t('bulkMoveTo')}</option>
-                        <option value="__root__">{t('rootItems')}</option>
-                        {suites.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.title}
-                          </option>
-                        ))}
-                      </select>
-                      <select
+                        className="border-indigo-200 font-medium min-w-[160px]"
+                        options={[
+                          { value: '__root__', label: t('rootItems') },
+                          ...suites.map((s) => ({ value: s.id, label: s.title })),
+                        ]}
+                      />
+                      <AppSelect
                         disabled={bulkBusy}
+                        size="sm"
                         value=""
-                        onChange={(e) => {
-                          const v = e.target.value as Priority | '';
+                        placeholder={t('bulkSetPriority')}
+                        onValueChange={(v) => {
                           if (!v) return;
-                          void handleBulkPriority(v);
+                          void handleBulkPriority(v as Priority);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-slate-800 font-medium"
-                      >
-                        <option value="">{t('bulkSetPriority')}</option>
-                        <option value="critical">{tPriority('critical')}</option>
-                        <option value="high">{tPriority('high')}</option>
-                        <option value="medium">{tPriority('medium')}</option>
-                        <option value="low">{tPriority('low')}</option>
-                      </select>
+                        className="border-indigo-200 font-medium min-w-[130px]"
+                        options={[
+                          { value: 'critical', label: tPriority('critical') },
+                          { value: 'high', label: tPriority('high') },
+                          { value: 'medium', label: tPriority('medium') },
+                          { value: 'low', label: tPriority('low') },
+                        ]}
+                      />
                       <button
                         type="button"
                         disabled={bulkBusy}
@@ -1031,7 +1198,18 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                         />
                       </div>
                     )}
-                    <div className="space-y-1 min-w-0 flex-1">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => void handleOpenDetail(item.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void handleOpenDetail(item.id);
+                        }
+                      }}
+                      className="space-y-1 min-w-0 flex-1 cursor-pointer group/card"
+                    >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
                         {item.code}
@@ -1059,7 +1237,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
                       </span>
                     </div>
 
-                    <div className="font-medium text-sm text-slate-900 truncate">
+                    <div className="font-medium text-sm text-slate-900 truncate group-hover/card:text-indigo-700 transition-colors">
                       {item.title}
                     </div>
 
@@ -1155,6 +1333,17 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         </section>
       </div>
 
+      <ItemDetailSheet
+        item={detailItem}
+        suites={suites}
+        canWrite={canWrite}
+        onClose={() => setDetailItem(null)}
+        onEdit={(item) => {
+          setDetailItem(null);
+          setEditorState({ open: true, kind: item.kind, editing: item });
+        }}
+      />
+
       {editorState.open && (
         <ItemEditorModal
           projectId={projectId}
@@ -1175,6 +1364,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
       {csvOpen && (
         <CsvImportModal
           projectId={projectId}
+          suites={suites}
           onClose={() => setCsvOpen(false)}
           onImported={() => void loadData()}
         />

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, ListChecks, FileText } from 'lucide-react';
 import { useI18n, type TranslationKey } from '../i18n';
 import type { ImportRowMode, Priority, TestItemKind } from '../types';
+import { AppSelect } from './ui/Select';
 
 const CASE_CORE_FIELDS = [
   'title',
@@ -88,6 +89,7 @@ export function ImportMappingStep({
 }: ImportMappingStepProps) {
   const { t, tPriority } = useI18n();
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
+  const [showParsingAdvanced, setShowParsingAdvanced] = useState(false);
 
   const isChecklistPreset = rowMode === 'single_checklist';
   const coreFields: readonly string[] = isChecklistPreset
@@ -183,112 +185,137 @@ export function ImportMappingStep({
       </div>
 
       {/* Format & default settings */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3">
-        {format === 'xlsx' && sheetNames && sheetNames.length > 1 && (
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              {t('importSheetLabel')}
-            </label>
-            <select
-              value={selectedSheet ?? sheetNames[0] ?? ''}
-              onChange={(e) => onChangeSheet(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-            >
-              {sheetNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {format === 'xlsx' && sheetNames && sheetNames.length > 1 && (
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('importSheetLabel')}
+              </label>
+              <AppSelect
+                size="sm"
+                value={selectedSheet ?? sheetNames[0] ?? ''}
+                onValueChange={onChangeSheet}
+                options={sheetNames.map((name) => ({ value: name, label: name }))}
+                className="w-full"
+              />
+            </div>
+          )}
 
-        {format === 'csv' && (
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              {t('csvDelimiterLabel')}
-            </label>
-            <select
-              value={delimiter}
-              onChange={(e) => onChangeDelimiter(e.target.value as ',' | ';')}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-            >
-              <option value=",">Comma (,)</option>
-              <option value=";">Semicolon (;)</option>
-            </select>
-          </div>
-        )}
+          {isChecklistPreset && (
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t('importChecklistTitleLabel')} *
+              </label>
+              <input
+                type="text"
+                value={defaultChecklistTitle}
+                onChange={(e) => onChangeChecklistTitle(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+              />
+            </div>
+          )}
 
-        {isChecklistPreset ? (
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              {t('importChecklistTitleLabel')} *
+              {t('importDefaultPriorityLabel')}
             </label>
-            <input
-              type="text"
-              value={defaultChecklistTitle}
-              onChange={(e) => onChangeChecklistTitle(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+            <AppSelect
+              size="sm"
+              value={defaultPriority}
+              onValueChange={(val) => onChangeDefaultPriority(val as Priority)}
+              options={[
+                { value: 'critical', label: tPriority('critical') },
+                { value: 'high', label: tPriority('high') },
+                { value: 'medium', label: tPriority('medium') },
+                { value: 'low', label: tPriority('low') },
+              ]}
+              className="w-full"
             />
           </div>
-        ) : (
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              {t('importDefaultKindLabel')}
-            </label>
-            <select
-              value={defaultKind}
-              onChange={(e) => onChangeDefaultKind(e.target.value as TestItemKind)}
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-            >
-              <option value="case">{t('kindCase')}</option>
-              <option value="checklist">{t('kindChecklist')}</option>
-            </select>
-          </div>
-        )}
+        </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            {t('importDefaultPriorityLabel')}
-          </label>
-          <select
-            value={defaultPriority}
-            onChange={(e) => onChangeDefaultPriority(e.target.value as Priority)}
-            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+        <div className="border-t border-slate-200/80 pt-2">
+          <button
+            type="button"
+            onClick={() => setShowParsingAdvanced((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-indigo-700 cursor-pointer"
           >
-            <option value="critical">{tPriority('critical')}</option>
-            <option value="high">{tPriority('high')}</option>
-            <option value="medium">{tPriority('medium')}</option>
-            <option value="low">{tPriority('low')}</option>
-          </select>
-        </div>
+            {showParsingAdvanced ? (
+              <ChevronDown className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5" />
+            )}
+            <span>{t('importParsingAdvanced')}</span>
+          </button>
 
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            {t('importDefaultSuiteLabel')}
-          </label>
-          <input
-            type="text"
-            value={defaultSuitePath}
-            placeholder={t('importDefaultSuitePlaceholder')}
-            onChange={(e) => onChangeDefaultSuitePath(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-          />
-        </div>
+          {showParsingAdvanced && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-2.5">
+              {format === 'csv' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {t('csvDelimiterLabel')}
+                  </label>
+                  <AppSelect
+                    size="sm"
+                    value={delimiter}
+                    onValueChange={(val) => onChangeDelimiter(val as ',' | ';')}
+                    options={[
+                      { value: ',', label: 'Comma (,)' },
+                      { value: ';', label: 'Semicolon (;)' },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              )}
 
-        {!isChecklistPreset && (
-          <div className="sm:col-span-2 flex items-end pb-1">
-            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={splitMultilineSteps}
-                onChange={(e) => onChangeSplitMultilineSteps(e.target.checked)}
-                className="rounded border-slate-300"
-              />
-              <span>{t('importSplitMultilineLabel')}</span>
-            </label>
-          </div>
-        )}
+              {!isChecklistPreset && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {t('importDefaultKindLabel')}
+                  </label>
+                  <AppSelect
+                    size="sm"
+                    value={defaultKind}
+                    onValueChange={(val) => onChangeDefaultKind(val as TestItemKind)}
+                    options={[
+                      { value: 'case', label: t('kindCase') },
+                      { value: 'checklist', label: t('kindChecklist') },
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t('importDefaultSuiteLabel')}
+                </label>
+                <input
+                  type="text"
+                  value={defaultSuitePath}
+                  placeholder={t('importDefaultSuitePlaceholder')}
+                  onChange={(e) => onChangeDefaultSuitePath(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                />
+              </div>
+
+              {!isChecklistPreset && (
+                <div className="sm:col-span-2 lg:col-span-3 flex items-center pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={splitMultilineSteps}
+                      onChange={(e) => onChangeSplitMultilineSteps(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>{t('importSplitMultilineLabel')}</span>
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Minimal column mapping table + expandable advanced fields */}
@@ -339,20 +366,18 @@ export function ImportMappingStep({
                       {isRequired && <span className="text-rose-600 ml-0.5">*</span>}
                     </td>
                     <td className="py-1.5 px-3">
-                      <select
+                      <AppSelect
+                        size="sm"
                         value={selectedHeader}
-                        onChange={(e) =>
-                          onChangeColumnMap({ ...columnMap, [field]: e.target.value })
+                        onValueChange={(val) =>
+                          onChangeColumnMap({ ...columnMap, [field]: val })
                         }
-                        className="w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs"
-                      >
-                        <option value="">{t('importIgnoreCol')}</option>
-                        {headers.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: t('importIgnoreCol') },
+                          ...headers.map((h) => ({ value: h, label: h })),
+                        ]}
+                        className="w-full"
+                      />
                     </td>
                     <td className="py-1.5 px-3 text-slate-500 truncate max-w-xs">
                       {samplePreviewForHeader(selectedHeader)}

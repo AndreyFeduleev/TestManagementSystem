@@ -445,6 +445,25 @@ export const XlsxImportInputSchema = z.object({
 });
 export type XlsxImportInput = z.infer<typeof XlsxImportInputSchema>;
 
+export const MarkdownPreviewInputSchema = z.object({
+  markdownText: z.string().min(1),
+});
+export type MarkdownPreviewInput = z.infer<typeof MarkdownPreviewInputSchema>;
+
+export const MarkdownImportInputSchema = z.object({
+  mode: CsvImportModeSchema.default('create'),
+  markdownText: z.string().optional(),
+  items: z.array(JsonImportItemSchema).optional(),
+});
+export type MarkdownImportInput = z.infer<typeof MarkdownImportInputSchema>;
+
+export const ReorderSuitesInputSchema = z.object({
+  suiteId: z.string().min(1),
+  targetParentId: z.string().nullable(),
+  position: z.number().int().min(0),
+});
+export type ReorderSuitesInput = z.infer<typeof ReorderSuitesInputSchema>;
+
 export const LdapLoginInputSchema = z.object({
   username: z.string().trim().min(1).max(200),
   password: z.string().min(1).max(200),

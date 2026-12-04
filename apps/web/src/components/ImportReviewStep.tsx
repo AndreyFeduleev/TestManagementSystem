@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import type { EditableImportItem, Priority, TestItemKind } from '../types';
+import type { EditableImportItem, Priority, Suite, TestItemKind } from '../types';
+import { AppSelect } from './ui/Select';
 
 interface ImportReviewStepProps {
   items: EditableImportItem[];
   totalParsedCount: number;
   warnings: string[];
+  existingSuites?: Suite[];
   onChangeItems: (next: EditableImportItem[]) => void;
 }
 
@@ -14,10 +16,20 @@ export function ImportReviewStep({
   items,
   totalParsedCount,
   warnings,
+  existingSuites = [],
   onChangeItems,
 }: ImportReviewStepProps) {
   const { t, tPriority } = useI18n();
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const isSingleChecklistMode = items.length === 1 && items[0]?.kind === 'checklist';
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(
+    isSingleChecklistMode ? 0 : null,
+  );
+
+  useEffect(() => {
+    if (isSingleChecklistMode) {
+      setExpandedIdx(0);
+    }
+  }, [isSingleChecklistMode]);
 
   const casesCount = items.filter((i) => i.kind === 'case').length;
   const checklistsCount = items.filter((i) => i.kind === 'checklist').length;
@@ -57,12 +69,20 @@ export function ImportReviewStep({
         </div>
       )}
 
+      <datalist id="testfed-import-suites">
+        {existingSuites.map((s) => (
+          <option key={s.id} value={s.title} />
+        ))}
+      </datalist>
+
       <div className="border border-slate-200 rounded-lg overflow-hidden max-h-80 overflow-y-auto">
         <table className="w-full text-xs text-left">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0 z-10">
             <tr>
               <th className="py-2 px-2 w-8">#</th>
-              <th className="py-2 px-2 w-28">{t('importField_kind')}</th>
+              {!isSingleChecklistMode && (
+                <th className="py-2 px-2 w-28">{t('importField_kind')}</th>
+              )}
               <th className="py-2 px-2">{t('importField_title')} *</th>
               <th className="py-2 px-2 w-44">{t('importField_suite_path')}</th>
               <th className="py-2 px-2 w-28">{t('importField_priority')}</th>
@@ -81,40 +101,44 @@ export function ImportReviewStep({
                 <React.Fragment key={idx}>
                   <tr className="hover:bg-slate-50/70">
                     <td className="py-1.5 px-2 text-slate-400">{idx + 1}</td>
-                    <td className="py-1.5 px-2">
-                      <select
-                        value={item.kind}
-                        onChange={(e) => {
-                          const nextKind = e.target.value as TestItemKind;
-                          if (nextKind === 'checklist' && item.checklistItems.length === 0 && item.steps.length > 0) {
-                            updateItem(idx, {
-                              kind: 'checklist',
-                              checklistItems: item.steps.map((s) => ({
-                                section: null,
-                                title: s.action,
-                                expectedHint: s.expectedResult || null,
-                              })),
-                              steps: [],
-                            });
-                          } else if (nextKind === 'case' && item.steps.length === 0 && item.checklistItems.length > 0) {
-                            updateItem(idx, {
-                              kind: 'case',
-                              steps: item.checklistItems.map((c) => ({
-                                action: c.title,
-                                expectedResult: c.expectedHint ?? '',
-                              })),
-                              checklistItems: [],
-                            });
-                          } else {
-                            updateItem(idx, { kind: nextKind });
-                          }
-                        }}
-                        className="w-full px-1.5 py-1 rounded border border-slate-300 bg-white"
-                      >
-                        <option value="case">{t('kindCase')}</option>
-                        <option value="checklist">{t('kindChecklist')}</option>
-                      </select>
-                    </td>
+                    {!isSingleChecklistMode && (
+                      <td className="py-1.5 px-2">
+                        <AppSelect
+                          size="sm"
+                          value={item.kind}
+                          onValueChange={(val) => {
+                            const nextKind = val as TestItemKind;
+                            if (nextKind === 'checklist' && item.checklistItems.length === 0 && item.steps.length > 0) {
+                              updateItem(idx, {
+                                kind: 'checklist',
+                                checklistItems: item.steps.map((s) => ({
+                                  section: null,
+                                  title: s.action,
+                                  expectedHint: s.expectedResult || null,
+                                })),
+                                steps: [],
+                              });
+                            } else if (nextKind === 'case' && item.steps.length === 0 && item.checklistItems.length > 0) {
+                              updateItem(idx, {
+                                kind: 'case',
+                                steps: item.checklistItems.map((c) => ({
+                                  action: c.title,
+                                  expectedResult: c.expectedHint ?? '',
+                                })),
+                                checklistItems: [],
+                              });
+                            } else {
+                              updateItem(idx, { kind: nextKind });
+                            }
+                          }}
+                          options={[
+                            { value: 'case', label: t('kindCase') },
+                            { value: 'checklist', label: t('kindChecklist') },
+                          ]}
+                          className="w-full"
+                        />
+                      </td>
+                    )}
                     <td className="py-1.5 px-2">
                       <input
                         type="text"
@@ -128,6 +152,7 @@ export function ImportReviewStep({
                     <td className="py-1.5 px-2">
                       <input
                         type="text"
+                        list="testfed-import-suites"
                         value={item.suitePath ?? ''}
                         placeholder="—"
                         onChange={(e) =>
@@ -137,18 +162,20 @@ export function ImportReviewStep({
                       />
                     </td>
                     <td className="py-1.5 px-2">
-                      <select
+                      <AppSelect
+                        size="sm"
                         value={item.priority}
-                        onChange={(e) =>
-                          updateItem(idx, { priority: e.target.value as Priority })
+                        onValueChange={(val) =>
+                          updateItem(idx, { priority: val as Priority })
                         }
-                        className="w-full px-1.5 py-1 rounded border border-slate-300 bg-white"
-                      >
-                        <option value="critical">{tPriority('critical')}</option>
-                        <option value="high">{tPriority('high')}</option>
-                        <option value="medium">{tPriority('medium')}</option>
-                        <option value="low">{tPriority('low')}</option>
-                      </select>
+                        options={[
+                          { value: 'critical', label: tPriority('critical') },
+                          { value: 'high', label: tPriority('high') },
+                          { value: 'medium', label: tPriority('medium') },
+                          { value: 'low', label: tPriority('low') },
+                        ]}
+                        className="w-full"
+                      />
                     </td>
                     <td className="py-1.5 px-2">
                       <button
@@ -177,7 +204,7 @@ export function ImportReviewStep({
 
                   {isExpanded && (
                     <tr className="bg-slate-50/90">
-                      <td colSpan={7} className="p-3 space-y-2">
+                      <td colSpan={isSingleChecklistMode ? 6 : 7} className="p-3 space-y-2">
                         {item.kind === 'case' ? (
                           <>
                             {item.steps.map((s, sIdx) => (

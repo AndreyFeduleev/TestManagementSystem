@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, FileText, GripVertical, History, Paperclip, Plus, R
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { ConfirmModal } from './ConfirmModal';
+import { AppSelect } from './ui/Select';
+import { AutoTextarea } from './ui/Textarea';
 import type {
   Attachment,
   AutomationStatus,
@@ -280,9 +282,9 @@ export function ItemEditorModal({
       : t('createChecklist');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col">
-        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-stretch justify-center sm:p-3 md:p-5">
+      <div className="bg-white sm:rounded-2xl shadow-2xl border border-slate-200 w-full h-full flex flex-col overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
           <h2 className="text-base sm:text-lg font-semibold text-slate-900">{modalTitle}</h2>
           <button
             type="button"
@@ -414,7 +416,9 @@ export function ItemEditorModal({
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto space-y-4">
+          <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="max-w-5xl mx-auto space-y-4">
           {error && (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
               {error}
@@ -436,61 +440,61 @@ export function ItemEditorModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">{t('suite')}</label>
-              <select
+              <AppSelect
                 value={suiteId}
-                onChange={(e) => setSuiteId(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="">{t('rootItems')}</option>
-                {suites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSuiteId}
+                className="w-full"
+                options={[
+                  { value: '', label: t('rootItems') },
+                  ...suites.map((s) => ({ value: s.id, label: s.title })),
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 {t('priority')}
               </label>
-              <select
+              <AppSelect
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as Priority)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="critical">{tPriority('critical')}</option>
-                <option value="high">{tPriority('high')}</option>
-                <option value="medium">{tPriority('medium')}</option>
-                <option value="low">{tPriority('low')}</option>
-              </select>
+                onValueChange={(v) => setPriority(v as Priority)}
+                className="w-full"
+                options={[
+                  { value: 'critical', label: tPriority('critical') },
+                  { value: 'high', label: tPriority('high') },
+                  { value: 'medium', label: tPriority('medium') },
+                  { value: 'low', label: tPriority('low') },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">{t('status')}</label>
-              <select
+              <AppSelect
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TestItemStatus)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="active">{tItemStatus('active')}</option>
-                <option value="draft">{tItemStatus('draft')}</option>
-                <option value="deprecated">{tItemStatus('deprecated')}</option>
-              </select>
+                onValueChange={(v) => setStatus(v as TestItemStatus)}
+                className="w-full"
+                options={[
+                  { value: 'active', label: tItemStatus('active') },
+                  { value: 'draft', label: tItemStatus('draft') },
+                  { value: 'deprecated', label: tItemStatus('deprecated') },
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 {t('automation')}
               </label>
-              <select
+              <AppSelect
                 value={automationStatus}
-                onChange={(e) => setAutomationStatus(e.target.value as AutomationStatus)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-              >
-                <option value="manual">{tAutomation('manual')}</option>
-                <option value="automated">{tAutomation('automated')}</option>
-              </select>
+                onValueChange={(v) => setAutomationStatus(v as AutomationStatus)}
+                className="w-full"
+                options={[
+                  { value: 'manual', label: tAutomation('manual') },
+                  { value: 'automated', label: tAutomation('automated') },
+                ]}
+              />
             </div>
           </div>
 
@@ -527,12 +531,12 @@ export function ItemEditorModal({
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {t('preconditions')}
                 </label>
-                <textarea
-                  rows={2}
+                <AutoTextarea
+                  minHeightPx={68}
+                  maxHeightPx={180}
                   placeholder={t('preconditionsPlaceholder')}
                   value={preconditions}
                   onChange={(e) => setPreconditions(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                 />
               </div>
 
@@ -682,12 +686,13 @@ export function ItemEditorModal({
 
               {bulkOpen && (
                 <div className="p-3 rounded-lg bg-indigo-50/60 border border-indigo-200 space-y-2">
-                  <textarea
-                    rows={4}
+                  <AutoTextarea
+                    minHeightPx={96}
+                    maxHeightPx={220}
                     value={bulkText}
                     onChange={(e) => setBulkText(e.target.value)}
                     placeholder={t('bulkPastePlaceholder')}
-                    className="w-full px-3 py-2 rounded border border-indigo-200 bg-white text-sm"
+                    className="border-indigo-200"
                   />
                   <button
                     type="button"
@@ -875,19 +880,21 @@ export function ItemEditorModal({
               )}
             </div>
           )}
+          </div>
+          </div>
 
-          <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <div className="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50/80 flex justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
             >
               {saving ? '...' : t('save')}
             </button>

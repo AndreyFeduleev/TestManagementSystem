@@ -7,6 +7,22 @@
 
 ## [Unreleased]
 
+### Добавлено и улучшено (Added & Changed)
+- **UI Kit на базе Radix UI (`@radix-ui/react-select`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-dialog`):**
+  - Созданы единые компоненты [`Select.tsx`](apps/web/src/components/ui/Select.tsx) (`AppSelect`), [`DropdownMenu.tsx`](apps/web/src/components/ui/DropdownMenu.tsx), [`Sheet.tsx`](apps/web/src/components/ui/Sheet.tsx) и [`Textarea.tsx`](apps/web/src/components/ui/Textarea.tsx) (`AutoTextarea`).
+  - Все выпадающие списки переведены на портальный рендеринг Radix UI (без обрезания ширины справа), а многострочные поля (`AutoTextarea`) защищены от ручного сжатия и имеют ограничение максимальной высоты с внутренним вертикальным скроллом.
+- **Просмотр без редактирования и полноэкранный редактор:**
+  - Клик по карточке теста в [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) открывает правый drawer чтения [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx); кнопка **«Изменить»** переводит в полноэкранный редактор [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx).
+- **Чистое дерево папок и вложенный Drag & Drop (`suites/reorder`):**
+  - Действия с папками (создать подраздел, копировать, переименовать, вынести на верхний уровень, удалить) перенесены в контекстное меню `⋮` по наведению на десктопе.
+  - Добавлен эндпоинт `POST /api/v1/projects/:projectId/suites/reorder` ([`suites.ts`](apps/server/src/routes/suites.ts)) и Drag & Drop папок для перемещения выше/ниже, вложения в другой раздел или выноса на верхний уровень с проверкой циклов.
+- **Полноценный импорт Markdown (`.md`), компактный экспорт и паритет фильтров:**
+  - Добавлены серверные эндпоинты `POST /api/v1/projects/:projectId/import/markdown/preview` и `.../import/markdown` ([`formatsService.ts`](apps/server/src/services/formatsService.ts), [`formats.ts`](apps/server/src/routes/formats.ts)), а также вкладка **MD** в [`CsvImportModal.tsx`](apps/web/src/components/CsvImportModal.tsx).
+  - Кнопки экспорта объединены в компактное выпадающее меню **«Экспорт ▾»**, а в URL экспорта прокидываются все активные фильтры (`suiteId`, `kind`, `priority`, `tag`, `q`) для всех 4 форматов (`CSV`, `JSON`, `MD`, `XLSX`).
+- **Компактные чек-листы в Runner и упрощённый мастер импорта:**
+  - В [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) длинные подсказки/комментарии пунктов чек-листа скрыты за кнопкой **«Детали ▾»** и раскрываются по клику.
+  - В [`ImportMappingStep.tsx`](apps/web/src/components/ImportMappingStep.tsx) технические настройки парсинга свёрнуты в аккордеон, а в [`ImportReviewStep.tsx`](apps/web/src/components/ImportReviewStep.tsx) добавлены подсказки существующих разделов (`<datalist>`) и компактный режим при импорте одного чек-листа.
+
 ### Улучшено (Changed)
 - **Мобильная и планшетная адаптация (`390px` iPhone + `768px` iPad):**
   - **Навигация и хэдер ([`Layout.tsx`](apps/web/src/components/Layout.tsx)):** на телефонах (`< 768px`) верхний хэдер упрощён до `48px` (логотип + `RU`), а навигация вынесена в фиксированный нижний таббар (`Проекты`, `Библиотека`, `Прогоны`, `Настройки`); на планшетах (`768px+`) кнопки хэдера приведены к единой высоте `36px` с иконками и подписями.

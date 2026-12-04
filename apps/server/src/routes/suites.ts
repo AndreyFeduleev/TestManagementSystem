@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   CopySuiteInputSchema,
   CreateSuiteInputSchema,
+  ReorderSuitesInputSchema,
   UpdateSuiteInputSchema,
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
@@ -237,6 +238,80 @@ export async function registerSuiteRoutes(
         copiedSuiteCount: result.copiedSuiteCount,
         copiedItemCount: result.copiedItemCount,
       });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/suites/reorder',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = ReorderSuitesInputSchema.parse(request.body);
+
+      const suite = await dbHandle.db
+        .selectFrom('suites')
+        .selectAll()
+        .where('id', '=', input.suiteId)
+        .where('project_id', '=', projectId)
+        .executeTakeFirst();
+
+      if (!suite) {
+        return reply.code(404).send({ error: 'Suite not found in project' });
+      }
+
+      if (input.targetParentId !== null) {
+        if (input.targetParentId === input.suiteId) {
+          return reply.code(400).send({ error: 'Cannot move suite into itself' });
+        }
+        const parent = await dbHandle.db
+          .selectFrom('suites')
+          .select('id')
+          .where('id', '=', input.targetParentId)
+          .where('project_id', '=', projectId)
+          .executeTakeFirst();
+        if (!parent) {
+          return reply.code(400).send({ error: 'Target parent suite not found in project' });
+        }
+        if (await wouldCreateSuiteCycle(dbHandle.db, projectId, input.suiteId, input.targetParentId)) {
+          return reply.code(400).send({ error: 'Cannot move suite into its own descendant' });
+        }
+      }
+
+      const now = new Date().toISOString();
+      await dbHandle.db.transaction().execute(async (trx) => {
+        let siblingsQuery = trx
+          .selectFrom('suites')
+          .select(['id', 'position'])
+          .where('project_id', '=', projectId)
+          .where('id', '!=', input.suiteId)
+          .orderBy('position', 'asc')
+          .orderBy('created_at', 'asc');
+
+        siblingsQuery = input.targetParentId
+          ? siblingsQuery.where('parent_id', '=', input.targetParentId)
+          : siblingsQuery.where('parent_id', 'is', null);
+
+        const siblings = await siblingsQuery.execute();
+        const orderedIds = siblings.map((s) => s.id);
+        const clampedPos = Math.min(Math.max(input.position, 0), orderedIds.length);
+        orderedIds.splice(clampedPos, 0, input.suiteId);
+
+        for (let idx = 0; idx < orderedIds.length; idx++) {
+          const id = orderedIds[idx]!;
+          await trx
+            .updateTable('suites')
+            .set({
+              ...(id === input.suiteId ? { parent_id: input.targetParentId } : {}),
+              position: idx,
+              updated_at: now,
+            })
+            .where('id', '=', id)
+            .execute();
+        }
+      });
+
+      return reply.send({ ok: true });
     },
   );
 

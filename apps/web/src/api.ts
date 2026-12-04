@@ -123,6 +123,22 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+function buildExportUrl(
+  projectId: string,
+  format: 'csv' | 'json' | 'markdown' | 'xlsx',
+  suiteId?: string,
+  filters?: { kind?: string; priority?: string; tag?: string; q?: string },
+): string {
+  const qs = new URLSearchParams();
+  if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
+  if (filters?.kind) qs.set('kind', filters.kind);
+  if (filters?.priority) qs.set('priority', filters.priority);
+  if (filters?.tag) qs.set('tag', filters.tag);
+  if (filters?.q) qs.set('q', filters.q);
+  const query = qs.toString();
+  return `/api/v1/projects/${projectId}/export/${format}${query ? `?${query}` : ''}`;
+}
+
 export const api = {
   getHealth: () => apiFetch<HealthResponse>('/api/v1/health'),
   getAuthMe: () => apiFetch<AuthMeResponse>('/api/v1/auth/me'),
@@ -353,30 +369,55 @@ export const api = {
       { method: 'POST', body: JSON.stringify({}) },
     ),
 
-  exportCsvUrl: (projectId: string, suiteId?: string) => {
-    const qs = new URLSearchParams();
-    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
-    const query = qs.toString();
-    return `/api/v1/projects/${projectId}/export/csv${query ? `?${query}` : ''}`;
-  },
-  exportJsonUrl: (projectId: string, suiteId?: string) => {
-    const qs = new URLSearchParams();
-    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
-    const query = qs.toString();
-    return `/api/v1/projects/${projectId}/export/json${query ? `?${query}` : ''}`;
-  },
-  exportMarkdownUrl: (projectId: string, suiteId?: string) => {
-    const qs = new URLSearchParams();
-    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
-    const query = qs.toString();
-    return `/api/v1/projects/${projectId}/export/markdown${query ? `?${query}` : ''}`;
-  },
-  exportXlsxUrl: (projectId: string, suiteId?: string) => {
-    const qs = new URLSearchParams();
-    if (suiteId && suiteId !== 'all') qs.set('suiteId', suiteId);
-    const query = qs.toString();
-    return `/api/v1/projects/${projectId}/export/xlsx${query ? `?${query}` : ''}`;
-  },
+  exportCsvUrl: (
+    projectId: string,
+    suiteId?: string,
+    filters?: { kind?: string; priority?: string; tag?: string; q?: string },
+  ) => buildExportUrl(projectId, 'csv', suiteId, filters),
+  exportJsonUrl: (
+    projectId: string,
+    suiteId?: string,
+    filters?: { kind?: string; priority?: string; tag?: string; q?: string },
+  ) => buildExportUrl(projectId, 'json', suiteId, filters),
+  exportMarkdownUrl: (
+    projectId: string,
+    suiteId?: string,
+    filters?: { kind?: string; priority?: string; tag?: string; q?: string },
+  ) => buildExportUrl(projectId, 'markdown', suiteId, filters),
+  exportXlsxUrl: (
+    projectId: string,
+    suiteId?: string,
+    filters?: { kind?: string; priority?: string; tag?: string; q?: string },
+  ) => buildExportUrl(projectId, 'xlsx', suiteId, filters),
+  previewMarkdown: (projectId: string, markdownText: string) =>
+    apiFetch<{
+      items: import('./types').EditableImportItem[];
+      totalParsedCount: number;
+      warnings: string[];
+    }>(`/api/v1/projects/${projectId}/import/markdown/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ markdownText }),
+    }),
+  importMarkdown: (
+    projectId: string,
+    payload: {
+      mode: 'create' | 'upsert';
+      markdownText?: string;
+      items?: import('./types').EditableImportItem[];
+    },
+  ) =>
+    apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/markdown`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reorderSuite: (
+    projectId: string,
+    payload: { suiteId: string; targetParentId: string | null; position: number },
+  ) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/projects/${projectId}/suites/reorder`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   importJson: (projectId: string, bundle: unknown, mode: 'create' | 'upsert') =>
     apiFetch<CsvImportSummary>(`/api/v1/projects/${projectId}/import/json`, {
       method: 'POST',

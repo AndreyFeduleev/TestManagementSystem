@@ -9,25 +9,53 @@ import type {
   EditableImportItem,
   ImportRowMode,
   Priority,
+  Suite,
   TabularImportOptions,
   TestItemKind,
 } from '../types';
 import { ImportMappingStep } from './ImportMappingStep';
 import { ImportReviewStep } from './ImportReviewStep';
+import { AppSelect } from './ui/Select';
+import { AutoTextarea } from './ui/Textarea';
+
+const SAMPLE_MD = `# Auth & Login
+
+## Login works
+
+- Priority: high
+
+### Preconditions
+User has a registered account.
+
+### Steps
+1. Open login page -> Form is visible
+2. Submit valid credentials -> Dashboard opens
+
+## Smoke Checklist
+
+- Kind: checklist
+- Priority: medium
+
+### Checklist
+- [ ] [Auth] Sign in with email -> Redirects to projects
+- [ ] [Auth] Sign out -> Returns to login screen
+`;
 
 interface CsvImportModalProps {
   projectId: string;
+  suites?: Suite[];
   onClose: () => void;
   onImported: () => void;
 }
 
-export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModalProps) {
+export function CsvImportModal({ projectId, suites = [], onClose, onImported }: CsvImportModalProps) {
   const { t, formatError } = useI18n();
-  const [formatTab, setFormatTab] = useState<'csv' | 'json' | 'xlsx'>('csv');
+  const [formatTab, setFormatTab] = useState<'csv' | 'json' | 'xlsx' | 'md'>('csv');
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
 
   const [csvText, setCsvText] = useState('');
   const [jsonText, setJsonText] = useState('');
+  const [mdText, setMdText] = useState('');
   const [xlsxBase64, setXlsxBase64] = useState('');
   const [xlsxFileName, setXlsxFileName] = useState('');
   const [xlsxSizeBytes, setXlsxSizeBytes] = useState(0);
@@ -130,6 +158,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
     const text = await file.text();
     if (formatTab === 'json') {
       setJsonText(text);
+    } else if (formatTab === 'md') {
+      setMdText(text);
+      resetWizardState();
     } else {
       setCsvText(text);
       resetWizardState();
@@ -141,6 +172,44 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
     resetWizardState();
     setSummary(null);
     setError(null);
+  };
+
+  const handleInsertSampleMd = () => {
+    setMdText(SAMPLE_MD);
+    resetWizardState();
+    setSummary(null);
+    setError(null);
+  };
+
+  const handlePreviewMd = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await api.previewMarkdown(projectId, mdText);
+      if (res.items.length === 0) {
+        setError(res.warnings.join('; ') || 'No test items found in Markdown');
+        return;
+      }
+      setPreview({
+        headers: [],
+        sampleRows: [],
+        suggestedMapping: {},
+        totalRows: res.totalParsedCount,
+        parsedItemsCount: res.totalParsedCount,
+        caseCount: res.items.filter((i) => i.kind === 'case').length,
+        checklistCount: res.items.filter((i) => i.kind === 'checklist').length,
+        previewItems: res.items,
+        warnings: res.warnings,
+        errors: [],
+      });
+      setEditableItems(res.items);
+      setItemsEdited(false);
+      setWizardStep(3);
+    } catch (err) {
+      setError(formatError(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleGoToMapping = async () => {
@@ -215,6 +284,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
         }));
         const res = await api.importJson(projectId, { items: sanitized }, mode);
         setSummary(res);
+      } else if (formatTab === 'md') {
+        const res = await api.importMarkdown(projectId, { mode, markdownText: mdText });
+        setSummary(res);
       } else if (formatTab === 'xlsx') {
         const res = await api.importXlsx(projectId, xlsxBase64, mode, buildTabularOptions());
         setSummary(res);
@@ -231,15 +303,22 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
   };
 
   const isTabular = formatTab === 'csv' || formatTab === 'xlsx';
+  const isMd = formatTab === 'md';
+  const hasStep3 = isTabular || isMd;
   const hasEmptyEditableTitle =
     wizardStep === 3 && editableItems.some((i) => i.title.trim().length === 0);
-  const canStep1Proceed = formatTab === 'csv' ? Boolean(csvText.trim()) : Boolean(xlsxBase64);
+  const canStep1Proceed =
+    formatTab === 'csv'
+      ? Boolean(csvText.trim())
+      : formatTab === 'md'
+        ? Boolean(mdText.trim())
+        : Boolean(xlsxBase64);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
       <div
         className={`bg-white rounded-xl shadow-xl border border-slate-200 w-full max-h-[92vh] flex flex-col ${
-          isTabular && wizardStep >= 2 ? 'max-w-5xl' : 'max-w-2xl'
+          hasStep3 && wizardStep >= 2 ? 'max-w-5xl' : 'max-w-2xl'
         }`}
       >
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
@@ -319,10 +398,10 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
             </div>
           ) : (
             <>
-              {(wizardStep === 1 || !isTabular) && (
+              {(wizardStep === 1 || !hasStep3) && (
                 <>
                   <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
-                    {(['csv', 'xlsx', 'json'] as const).map((tab) => (
+                    {(['csv', 'xlsx', 'md', 'json'] as const).map((tab) => (
                       <button
                         key={tab}
                         type="button"
@@ -342,7 +421,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                             ? 'importTabCsv'
                             : tab === 'xlsx'
                               ? 'importTabXlsx'
-                              : 'importTabJson',
+                              : tab === 'md'
+                                ? 'mdTabLabel'
+                                : 'importTabJson',
                         )}
                       </button>
                     ))}
@@ -376,7 +457,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                                 ? '.json'
                                 : formatTab === 'xlsx'
                                   ? '.xlsx'
-                                  : '.csv'}
+                                  : formatTab === 'md'
+                                    ? '.md'
+                                    : '.csv'}
                               )
                             </div>
                             <div className="text-xs text-indigo-700/80">
@@ -396,7 +479,9 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                               ? '.json,application/json'
                               : formatTab === 'xlsx'
                                 ? '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                                : '.csv,text/csv'
+                                : formatTab === 'md'
+                                  ? '.md,.markdown,text/markdown,text/plain'
+                                  : '.csv,text/csv'
                           }
                           onChange={handleFile}
                           className="hidden"
@@ -408,14 +493,15 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         {t('csvMode')}
                       </label>
-                      <select
+                      <AppSelect
                         value={mode}
-                        onChange={(e) => setMode(e.target.value as 'create' | 'upsert')}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                      >
-                        <option value="create">{t('csvModeCreate')}</option>
-                        <option value="upsert">{t('csvModeUpsert')}</option>
-                      </select>
+                        onValueChange={(val) => setMode(val as 'create' | 'upsert')}
+                        options={[
+                          { value: 'create', label: t('csvModeCreate') },
+                          { value: 'upsert', label: t('csvModeUpsert') },
+                        ]}
+                        className="w-full"
+                      />
                     </div>
                   </div>
 
@@ -434,15 +520,43 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                           <span>{t('csvInsertSample')}</span>
                         </button>
                       </div>
-                      <textarea
-                        rows={6}
+                      <AutoTextarea
+                        minHeightPx={130}
+                        maxHeightPx={240}
                         value={csvText}
                         onChange={(e) => {
                           setCsvText(e.target.value);
                           setPreview(null);
                         }}
                         placeholder="code,kind,suite_path,title,priority,step_action,step_expected"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
+                        className="font-mono text-xs"
+                      />
+                    </div>
+                  ) : formatTab === 'md' ? (
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-medium text-slate-700">
+                          {t('mdPasteLabel')}
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleInsertSampleMd}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>{t('insertSampleMd')}</span>
+                        </button>
+                      </div>
+                      <AutoTextarea
+                        minHeightPx={140}
+                        maxHeightPx={260}
+                        value={mdText}
+                        onChange={(e) => {
+                          setMdText(e.target.value);
+                          setPreview(null);
+                        }}
+                        placeholder="# Suite&#10;&#10;## Test Case Title&#10;1. Action -> Expected"
+                        className="font-mono text-xs"
                       />
                     </div>
                   ) : formatTab === 'json' ? (
@@ -450,12 +564,13 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         {t('jsonOrPaste')}
                       </label>
-                      <textarea
-                        rows={6}
+                      <AutoTextarea
+                        minHeightPx={130}
+                        maxHeightPx={240}
                         value={jsonText}
                         onChange={(e) => setJsonText(e.target.value)}
                         placeholder='{"format":"testfed-json","version":1,"items":[{"kind":"case","title":"Login works"}]}'
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-xs"
+                        className="font-mono text-xs"
                       />
                     </div>
                   ) : (
@@ -507,11 +622,12 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                 />
               )}
 
-              {isTabular && wizardStep === 3 && preview && (
+              {hasStep3 && wizardStep === 3 && preview && (
                 <ImportReviewStep
                   items={editableItems}
                   totalParsedCount={preview.parsedItemsCount}
                   warnings={preview.warnings}
+                  existingSuites={suites}
                   onChangeItems={(next) => {
                     setEditableItems(next);
                     setItemsEdited(true);
@@ -521,13 +637,13 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
 
               <div className="pt-2 flex flex-wrap justify-between gap-2 border-t border-slate-100">
                 <div>
-                  {isTabular && wizardStep > 1 && (
+                  {hasStep3 && wizardStep > 1 && (
                     <button
                       type="button"
                       disabled={loading}
                       onClick={() => {
                         setError(null);
-                        setWizardStep(wizardStep === 3 ? 2 : 1);
+                        setWizardStep(wizardStep === 3 ? (isMd ? 1 : 2) : 1);
                       }}
                       className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
@@ -549,11 +665,11 @@ export function CsvImportModal({ projectId, onClose, onImported }: CsvImportModa
                   ) : wizardStep === 1 ? (
                     <button
                       type="button"
-                      onClick={handleGoToMapping}
+                      onClick={isMd ? handlePreviewMd : handleGoToMapping}
                       disabled={loading || !canStep1Proceed}
                       className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                     >
-                      {loading ? '...' : t('importNextMapping')}
+                      {loading ? '...' : t(isMd ? 'importNextReview' : 'importNextMapping')}
                     </button>
                   ) : wizardStep === 2 ? (
                     <button

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -372,17 +373,16 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               <span>{t('integrationsTitle')}</span>
             </div>
             {projects.length > 0 && (
-              <select
+              <AppSelect
+                size="sm"
                 value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium"
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.key} — {p.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSelectedProjectId}
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.key} — ${p.name}`,
+                }))}
+                className="w-56"
+              />
             )}
           </div>
 
@@ -430,18 +430,19 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     {t('integrationProvider')}
                   </label>
-                  <select
+                  <AppSelect
                     value={provider}
-                    onChange={(e) => {
-                      const next = e.target.value as 'youtrack' | 'jira';
+                    onValueChange={(val) => {
+                      const next = val as 'youtrack' | 'jira';
                       setProvider(next);
                       if (next === 'youtrack') setIntAuthType('bearer');
                     }}
-                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                  >
-                    <option value="youtrack">YouTrack</option>
-                    <option value="jira">Jira (Server / Cloud)</option>
-                  </select>
+                    options={[
+                      { value: 'youtrack', label: 'YouTrack' },
+                      { value: 'jira', label: 'Jira (Server / Cloud)' },
+                    ]}
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -473,14 +474,15 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     {t('integrationAuthType')}
                   </label>
-                  <select
+                  <AppSelect
                     value={intAuthType}
-                    onChange={(e) => setIntAuthType(e.target.value as 'bearer' | 'basic')}
-                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                  >
-                    <option value="bearer">Bearer Token (YouTrack / Jira PAT)</option>
-                    <option value="basic">Basic email:token (Jira Cloud)</option>
-                  </select>
+                    onValueChange={(val) => setIntAuthType(val as 'bearer' | 'basic')}
+                    options={[
+                      { value: 'bearer', label: 'Bearer Token (YouTrack / Jira PAT)' },
+                      { value: 'basic', label: 'Basic email:token (Jira Cloud)' },
+                    ]}
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -715,16 +717,17 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             )}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">{t('role')}</label>
-              <select
+              <AppSelect
                 value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-              >
-                <option value="admin">{tRole('admin')}</option>
-                <option value="lead">{tRole('lead')}</option>
-                <option value="tester">{tRole('tester')}</option>
-                <option value="viewer">{tRole('viewer')}</option>
-              </select>
+                onValueChange={(val) => setRole(val as UserRole)}
+                options={[
+                  { value: 'admin', label: tRole('admin') },
+                  { value: 'lead', label: tRole('lead') },
+                  { value: 'tester', label: tRole('tester') },
+                  { value: 'viewer', label: tRole('viewer') },
+                ]}
+                className="w-full"
+              />
             </div>
             <button
               type="submit"

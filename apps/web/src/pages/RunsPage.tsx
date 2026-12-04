@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bug, Play, Plus, RotateCw, Search, Trash2, X } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -650,23 +651,20 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                     <label className="block text-xs font-medium text-slate-700 mb-1">
                       {t('integrationProvider')}
                     </label>
-                    <select
+                    <AppSelect
                       value={retestIntId}
-                      onChange={(e) => {
-                        const nextId = e.target.value;
+                      onValueChange={(nextId) => {
                         setRetestIntId(nextId);
                         const found = integrations.find((i) => i.id === nextId);
                         setRetestQuery(defaultQueryForIntegration(found));
                         setRetestResults(null);
                       }}
-                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                    >
-                      {integrations.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.name} ({i.provider})
-                        </option>
-                      ))}
-                    </select>
+                      options={integrations.map((i) => ({
+                        value: i.id,
+                        label: `${i.name} (${i.provider})`,
+                      }))}
+                      className="w-full"
+                    />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-700 mb-1">

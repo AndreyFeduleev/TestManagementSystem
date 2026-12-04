@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Bug, Check, ChevronLeft, ChevronRight, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { AppSelect } from '../components/ui/Select';
+import { AutoTextarea } from '../components/ui/Textarea';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -414,6 +416,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
   const [rerunning, setRerunning] = useState(false);
   const [mobileTab, setMobileTab] = useState<'test' | 'list'>('test');
+  const [expandedChecklistIds, setExpandedChecklistIds] = useState<Set<string>>(new Set());
+
+  const toggleChecklistHint = (ciId: string) => {
+    setExpandedChecklistIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(ciId)) next.delete(ciId);
+      else next.add(ciId);
+      return next;
+    });
+  };
 
   const handleRerunFailed = async () => {
     if (!run || rerunning) return;
@@ -874,10 +886,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       selectedItem.itemResults.find((r) => r.itemId === ci.id)?.status ??
                       'untested';
                     const isPassed = subStatus === 'passed';
+                    const hasHint = Boolean(ci.expectedHint?.trim());
+                    const isHintExpanded = expandedChecklistIds.has(ci.id);
                     return (
                       <div
                         key={ci.id}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
                       >
                         <div className="flex items-start gap-3 min-w-0 flex-1">
                           {canInteractiveMark && (
@@ -902,14 +916,41 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                             </button>
                           )}
                           <div className="min-w-0 flex-1 pt-0.5">
-                            {ci.section && (
-                              <span className="text-[11px] font-semibold text-indigo-600 uppercase mr-1.5">
-                                [{ci.section}]
-                              </span>
-                            )}
-                            <span className="text-sm font-medium text-slate-900">{ci.title}</span>
-                            {ci.expectedHint && (
-                              <div className="text-xs text-slate-500 mt-0.5">{ci.expectedHint}</div>
+                            <div className="flex flex-wrap items-baseline gap-1.5">
+                              {ci.section && (
+                                <span className="text-[11px] font-semibold text-indigo-600 uppercase">
+                                  [{ci.section}]
+                                </span>
+                              )}
+                              {hasHint ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleChecklistHint(ci.id)}
+                                  className="text-left text-sm font-medium text-slate-900 hover:text-indigo-700 cursor-pointer"
+                                >
+                                  {ci.title}
+                                </button>
+                              ) : (
+                                <span className="text-sm font-medium text-slate-900">{ci.title}</span>
+                              )}
+                              {hasHint && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleChecklistHint(ci.id)}
+                                  aria-expanded={isHintExpanded}
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                                >
+                                  <span>{isHintExpanded ? t('detailsHide') : t('detailsShow')}</span>
+                                  <ChevronDown
+                                    className={`w-3 h-3 transition-transform ${isHintExpanded ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+                              )}
+                            </div>
+                            {hasHint && isHintExpanded && (
+                              <div className="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-200/80 whitespace-pre-wrap break-words">
+                                {ci.expectedHint}
+                              </div>
                             )}
                           </div>
                         </div>
@@ -952,21 +993,21 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             {/* Actual result & comment */}
             <div className="space-y-2 pt-2 border-t border-slate-200">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <textarea
-                  rows={2}
+                <AutoTextarea
+                  minHeightPx={72}
+                  maxHeightPx={200}
                   disabled={!editable}
                   value={actualDraft}
                   onChange={(e) => setActualDraft(e.target.value)}
                   placeholder={t('actualResultPlaceholder')}
-                  className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
                 />
-                <textarea
-                  rows={2}
+                <AutoTextarea
+                  minHeightPx={72}
+                  maxHeightPx={200}
                   disabled={!editable}
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
                   placeholder={t('commentPlaceholder')}
-                  className="px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50"
                 />
               </div>
               {editable && (
@@ -1214,15 +1255,17 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   className="flex flex-col sm:flex-row sm:flex-wrap gap-2"
                 >
                   <div className="flex gap-2">
-                    <select
+                    <AppSelect
+                      size="sm"
                       value={issueProvider}
-                      onChange={(e) => setIssueProvider(e.target.value as IssueProvider)}
-                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
-                    >
-                      <option value="youtrack">YouTrack</option>
-                      <option value="jira">Jira</option>
-                      <option value="generic">URL</option>
-                    </select>
+                      onValueChange={(val) => setIssueProvider(val as IssueProvider)}
+                      options={[
+                        { value: 'youtrack', label: 'YouTrack' },
+                        { value: 'jira', label: 'Jira' },
+                        { value: 'generic', label: 'URL' },
+                      ]}
+                      className="w-28 shrink-0"
+                    />
                     <input
                       type="text"
                       value={issueKey}
@@ -1310,20 +1353,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             )}
             <form onSubmit={(e) => handleCreateBugSubmit(e, selectedItem)} className="space-y-3">
               {integrations.length > 1 && (
-                <select
+                <AppSelect
                   value={bugIntegrationId}
-                  onChange={(e) => {
-                    setBugIntegrationId(e.target.value);
-                    void loadBugFields(e.target.value);
+                  onValueChange={(val) => {
+                    setBugIntegrationId(val);
+                    void loadBugFields(val);
                   }}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
-                >
-                  {integrations.map((intItem) => (
-                    <option key={intItem.id} value={intItem.id}>
-                      {intItem.provider.toUpperCase()} — {intItem.name}
-                    </option>
-                  ))}
-                </select>
+                  options={integrations.map((intItem) => ({
+                    value: intItem.id,
+                    label: `${intItem.provider.toUpperCase()} — ${intItem.name}`,
+                  }))}
+                  className="w-full"
+                />
               )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -1341,11 +1382,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {t('bugDescLabel')}
                 </label>
-                <textarea
-                  rows={5}
+                <AutoTextarea
+                  minHeightPx={100}
+                  maxHeightPx={200}
                   value={bugDesc}
                   onChange={(e) => setBugDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
+                  className="font-mono"
                 />
               </div>
 
@@ -1387,24 +1429,20 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         className="col-span-4 px-2 py-1.5 rounded border border-slate-300 text-xs"
                       />
                       {meta && meta.options.length > 0 ? (
-                        <select
+                        <AppSelect
+                          size="sm"
                           value={cf.value}
-                          onChange={(e) =>
+                          onValueChange={(val) =>
                             setBugCustomFields((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, value: e.target.value } : row,
-                              ),
+                              prev.map((row, i) => (i === idx ? { ...row, value: val } : row)),
                             )
                           }
-                          className="col-span-5 px-2 py-1.5 rounded border border-slate-300 bg-white text-xs"
-                        >
-                          <option value="">—</option>
-                          {meta.options.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
+                          options={[
+                            { value: '', label: '—' },
+                            ...meta.options.map((opt) => ({ value: opt, label: opt })),
+                          ]}
+                          className="col-span-5"
+                        />
                       ) : (
                         <input
                           type="text"
@@ -1420,25 +1458,27 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           className="col-span-5 px-2 py-1.5 rounded border border-slate-300 text-xs"
                         />
                       )}
-                      <select
+                      <AppSelect
+                        size="sm"
                         value={cf.type}
-                        onChange={(e) =>
+                        onValueChange={(val) =>
                           setBugCustomFields((prev) =>
                             prev.map((row, i) =>
                               i === idx
-                                ? { ...row, type: e.target.value as TrackerCustomFieldType }
+                                ? { ...row, type: val as TrackerCustomFieldType }
                                 : row,
                             ),
                           )
                         }
-                        className="col-span-2 px-1.5 py-1.5 rounded border border-slate-300 bg-white text-[11px]"
-                      >
-                        <option value="enum">Enum</option>
-                        <option value="state">State</option>
-                        <option value="owned">Owned</option>
-                        <option value="text">Text</option>
-                        <option value="multi_enum">Multi</option>
-                      </select>
+                        options={[
+                          { value: 'enum', label: 'Enum' },
+                          { value: 'state', label: 'State' },
+                          { value: 'owned', label: 'Owned' },
+                          { value: 'text', label: 'Text' },
+                          { value: 'multi_enum', label: 'Multi' },
+                        ]}
+                        className="col-span-2"
+                      />
                       <button
                         type="button"
                         onClick={() =>
