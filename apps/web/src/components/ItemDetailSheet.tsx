@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Edit2, FileText } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { Priority, Suite, TestItemDetail } from '../types';
-import { Sheet } from './ui/Sheet';
+import { Button, Sheet } from './ui';
 
 interface ItemDetailSheetProps {
   item: TestItemDetail | null;
@@ -13,10 +13,10 @@ interface ItemDetailSheetProps {
 }
 
 const PRIORITY_BADGE: Record<Priority, string> = {
-  critical: 'bg-rose-100 text-rose-800',
-  high: 'bg-amber-100 text-amber-800',
-  medium: 'bg-sky-100 text-sky-800',
-  low: 'bg-slate-100 text-slate-700',
+  critical: 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300',
+  high: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  medium: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  low: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
 export function ItemDetailSheet({
@@ -53,14 +53,14 @@ export function ItemDetailSheet({
       title={item.title}
       subtitle={
         <>
-          <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+          <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 rounded">
             {item.code}
           </span>
           <span
             className={`text-xs font-medium px-2 py-0.5 rounded ${
               item.kind === 'checklist'
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-slate-100 text-slate-700'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
             }`}
           >
             {item.kind === 'checklist' ? t('kindChecklist') : t('kindCase')}
@@ -72,51 +72,39 @@ export function ItemDetailSheet({
       }
       headerActions={
         canWrite ? (
-          <button
-            type="button"
-            onClick={() => onEdit(item)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
-          >
+          <Button size="sm" variant="primary" onClick={() => onEdit(item)}>
             <Edit2 className="w-3.5 h-3.5" />
             <span>{t('edit')}</span>
-          </button>
+          </Button>
         ) : null
       }
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-          >
+          <Button size="sm" variant="outline" onClick={onClose}>
             {t('close')}
-          </button>
+          </Button>
           {canWrite && (
-            <button
-              type="button"
-              onClick={() => onEdit(item)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
+            <Button size="sm" variant="primary" onClick={() => onEdit(item)}>
               <Edit2 className="w-3.5 h-3.5" />
               <span>{t('edit')}</span>
-            </button>
+            </Button>
           )}
         </>
       }
     >
       {/* Metadata grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
         <div>
-          <div className="text-slate-400">{t('suite')}</div>
-          <div className="font-medium text-slate-800 truncate">{suiteTitle}</div>
+          <div className="text-slate-400 dark:text-slate-400">{t('suite')}</div>
+          <div className="font-medium text-slate-800 dark:text-slate-100 truncate">{suiteTitle}</div>
         </div>
         <div>
-          <div className="text-slate-400">{t('status')}</div>
-          <div className="font-medium text-slate-800">{tItemStatus(item.status)}</div>
+          <div className="text-slate-400 dark:text-slate-400">{t('status')}</div>
+          <div className="font-medium text-slate-800 dark:text-slate-100">{tItemStatus(item.status)}</div>
         </div>
         <div>
-          <div className="text-slate-400">{t('automation')}</div>
-          <div className="font-medium text-slate-800">{tAutomation(item.automationStatus)}</div>
+          <div className="text-slate-400 dark:text-slate-400">{t('automation')}</div>
+          <div className="font-medium text-slate-800 dark:text-slate-100">{tAutomation(item.automationStatus)}</div>
         </div>
       </div>
 
@@ -125,7 +113,7 @@ export function ItemDetailSheet({
           {item.tags.map((tag) => (
             <span
               key={tag}
-              className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium"
+              className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium"
             >
               #{tag}
             </span>
@@ -135,10 +123,10 @@ export function ItemDetailSheet({
 
       {item.description && (
         <div className="space-y-1">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('importField_description')}
           </div>
-          <div className="text-sm text-slate-800 whitespace-pre-wrap bg-slate-50/70 p-3 rounded-xl border border-slate-200">
+          <div className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap bg-slate-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
             {item.description}
           </div>
         </div>
@@ -146,10 +134,10 @@ export function ItemDetailSheet({
 
       {item.preconditions && (
         <div className="space-y-1">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('preconditions')}
           </div>
-          <div className="text-sm text-slate-800 whitespace-pre-wrap bg-slate-50/70 p-3 rounded-xl border border-slate-200">
+          <div className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap bg-slate-50/70 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
             {item.preconditions}
           </div>
         </div>
@@ -157,23 +145,23 @@ export function ItemDetailSheet({
 
       {item.kind === 'case' && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('steps')} ({item.steps.length})
           </div>
           {item.steps.length === 0 ? (
-            <div className="text-xs text-slate-400">—</div>
+            <div className="text-xs text-slate-400 dark:text-slate-500">—</div>
           ) : (
             <div className="space-y-2">
               {item.steps.map((step, idx) => (
                 <div
                   key={step.id}
-                  className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1"
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm space-y-1"
                 >
-                  <div className="font-medium text-slate-900">
+                  <div className="font-medium text-slate-900 dark:text-slate-100">
                     {idx + 1}. {step.action}
                   </div>
                   {step.expectedResult && (
-                    <div className="text-xs text-slate-600">→ {step.expectedResult}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-300">→ {step.expectedResult}</div>
                   )}
                 </div>
               ))}
@@ -184,11 +172,11 @@ export function ItemDetailSheet({
 
       {item.kind === 'checklist' && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('checklistItems')} ({item.checklistItems.length})
           </div>
           {item.checklistItems.length === 0 ? (
-            <div className="text-xs text-slate-400">—</div>
+            <div className="text-xs text-slate-400 dark:text-slate-500">—</div>
           ) : (
             <div className="space-y-1.5">
               {item.checklistItems.map((ci) => {
@@ -197,22 +185,22 @@ export function ItemDetailSheet({
                 return (
                   <div
                     key={ci.id}
-                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1 text-sm">
                         {ci.section && (
-                          <span className="text-[11px] font-semibold text-indigo-600 uppercase mr-1.5">
+                          <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase mr-1.5">
                             [{ci.section}]
                           </span>
                         )}
-                        <span className="font-medium text-slate-900">{ci.title}</span>
+                        <span className="font-medium text-slate-900 dark:text-slate-100">{ci.title}</span>
                       </div>
                       {hasHint && (
                         <button
                           type="button"
                           onClick={() => toggleHint(ci.id)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-600 hover:bg-slate-100 shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
                         >
                           {isOpen ? (
                             <ChevronDown className="w-3 h-3" />
@@ -224,7 +212,7 @@ export function ItemDetailSheet({
                       )}
                     </div>
                     {hasHint && isOpen && (
-                      <div className="text-xs text-slate-600 bg-white p-2 rounded-lg border border-slate-200 whitespace-pre-wrap">
+                      <div className="text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 whitespace-pre-wrap">
                         {ci.expectedHint}
                       </div>
                     )}
@@ -238,7 +226,7 @@ export function ItemDetailSheet({
 
       {item.attachments && item.attachments.length > 0 && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t('attachments')} ({item.attachments.length})
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -248,18 +236,18 @@ export function ItemDetailSheet({
                 href={att.url}
                 target="_blank"
                 rel="noreferrer"
-                className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center gap-2 hover:border-indigo-300"
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center gap-2 hover:border-indigo-300 dark:hover:border-indigo-500/60"
               >
                 {att.mimeType.startsWith('image/') ? (
                   <img
                     src={att.url}
                     alt={att.fileName}
-                    className="w-9 h-9 object-cover rounded border border-slate-200 shrink-0 bg-white"
+                    className="w-9 h-9 object-cover rounded border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
                   />
                 ) : (
-                  <FileText className="w-5 h-5 text-slate-500 shrink-0" />
+                  <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
                 )}
-                <span className="text-xs font-medium text-slate-800 truncate">{att.fileName}</span>
+                <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">{att.fileName}</span>
               </a>
             ))}
           </div>
