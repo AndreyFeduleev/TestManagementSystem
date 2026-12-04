@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bug, Play, Plus, RotateCw, Search, Trash2, X } from 'lucide-react';
+import { Bug, Play, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { Button, Card, Dialog, Input } from '../components/ui';
 import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
@@ -189,11 +190,11 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
   return (
     <div className="space-y-4">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-indigo-600 cursor-pointer"
+          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
         >
           {t('projects')}
         </button>
@@ -201,43 +202,43 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
         <button
           type="button"
           onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-          className="hover:text-indigo-600 cursor-pointer truncate"
+          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer truncate"
         >
           {project?.name ?? '...'}
         </button>
         <span>/</span>
-        <span className="font-medium text-slate-700">{t('testRuns')}</span>
+        <span className="font-medium text-slate-700 dark:text-slate-300">{t('testRuns')}</span>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
+          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-mono text-xs font-semibold">
             {project?.key ?? '...'}
           </span>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
             {project?.name} — {t('testRuns')}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('repository')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
           >
             {t('testRuns')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('navAutomation')}
           </button>
@@ -245,21 +246,22 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
             <button
               type="button"
               onClick={openRetestModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/25 cursor-pointer"
             >
               <Bug className="w-3.5 h-3.5" />
               <span>{t('retestFromTracker')}</span>
             </button>
           )}
           {canWrite && !showCreate && (
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="xs"
               onClick={() => setShowCreate(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('newRun')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -267,41 +269,39 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="bg-white rounded-xl border border-slate-200 p-4 space-y-3"
+          className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3"
         >
           {error && (
-            <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{error}</div>
+            <div className="p-2.5 rounded bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">{error}</div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('runTitle')} *
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 placeholder={t('runTitlePlaceholder')}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('environment')}
               </label>
-              <input
+              <Input
                 type="text"
                 placeholder={t('environmentPlaceholder')}
                 value={environment}
                 onChange={(e) => setEnvironment(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
           </div>
 
           <div className="space-y-2.5">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-0.5 text-xs font-medium">
               {(['all', 'suites', 'manual'] as const).map((m) => (
                 <button
                   key={m}
@@ -309,8 +309,8 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                   onClick={() => setScopeMode(m)}
                   className={`px-3 py-1 rounded-md cursor-pointer ${
                     scopeMode === m
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
                   {t(
@@ -326,7 +326,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
 
             {scopeMode === 'suites' && suites.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-xs font-medium text-slate-600">
+                <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   {selectedSuites.length === 0 ? t('runScopeAll') : t('runScopeSuites')}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -338,7 +338,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                       className={`px-2.5 py-1 rounded-full text-xs border cursor-pointer ${
                         selectedSuites.includes(s.id)
                           ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                       }`}
                     >
                       {s.title}
@@ -349,16 +349,17 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
             )}
 
             {scopeMode === 'manual' && (
-              <div className="border border-slate-200 rounded-lg p-3 space-y-2.5 bg-slate-50/60">
+              <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-2.5 bg-slate-50/60 dark:bg-slate-800/40">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <input
+                  <Input
                     type="text"
+                    uiSize="sm"
                     value={manualSearch}
                     onChange={(e) => setManualSearch(e.target.value)}
                     placeholder={t('runManualSearchPlaceholder')}
-                    className="flex-1 min-w-48 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    className="flex-1 min-w-48"
                   />
-                  <span className="text-xs font-semibold text-indigo-700">
+                  <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                     {t('runManualSelectedCount')}: {selectedItemIds.length}
                   </span>
                 </div>
@@ -389,10 +390,10 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                       return (
                         <div
                           key={groupName}
-                          className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden"
                         >
-                          <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
-                            <span className="font-semibold text-slate-700">
+                          <div className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
                               {groupName} ({groupItems.length})
                             </span>
                             <button
@@ -405,18 +406,18 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                                     : Array.from(new Set([...prev, ...ids])),
                                 );
                               }}
-                              className="text-indigo-600 hover:underline font-medium cursor-pointer"
+                              className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium cursor-pointer"
                             >
                               {t('runManualSelectSuiteAll')}
                             </button>
                           </div>
-                          <div className="divide-y divide-slate-100">
+                          <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {groupItems.map((it) => {
                               const checked = selectedItemIds.includes(it.id);
                               return (
                                 <label
                                   key={it.id}
-                                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs hover:bg-slate-50 cursor-pointer"
+                                  className="flex items-center gap-2 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
                                 >
                                   <input
                                     type="checkbox"
@@ -429,13 +430,13 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                                       )
                                     }
                                   />
-                                  <span className="font-mono text-[11px] text-indigo-700 font-semibold shrink-0">
+                                  <span className="font-mono text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold shrink-0">
                                     {it.code}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] shrink-0">
                                     {it.kind === 'checklist' ? t('kindChecklist') : t('kindCase')}
                                   </span>
-                                  <span className="truncate text-slate-800">{it.title}</span>
+                                  <span className="truncate text-slate-800 dark:text-slate-200">{it.title}</span>
                                 </label>
                               );
                             })}
@@ -450,52 +451,51 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
           </div>
 
           <div className="flex justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => setShowCreate(false)}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm cursor-pointer"
             >
               {t('cancel')}
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium cursor-pointer"
-            >
+            </Button>
+            <Button type="submit" variant="primary" size="sm">
               {t('create')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
 
       {loading ? (
-        <div className="text-sm text-slate-500">{t('loading')}</div>
+        <div className="text-sm text-slate-500 dark:text-slate-400">{t('loading')}</div>
       ) : runs.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 text-center space-y-3">
-          <h2 className="text-base font-semibold text-slate-900">{t('runsEmptyTitle')}</h2>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto">
+        <Card className="p-6 sm:p-8 text-center space-y-3">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('runsEmptyTitle')}</h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
             {t('runsEmptyHint')}
           </p>
           {canWrite && integrations.length > 0 && (
             <button
               type="button"
               onClick={openRetestModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/25 cursor-pointer"
             >
               <Bug className="w-3.5 h-3.5" />
               <span>{t('retestFromTracker')}</span>
             </button>
           )}
           {canWrite && !showCreate && (
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t('newRun')}</span>
-            </button>
+            </Button>
           )}
-        </div>
+        </Card>
       ) : (
         <div className="space-y-2.5">
           {runs.map((r) => {
@@ -503,7 +503,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
             return (
               <div
                 key={r.id}
-                className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300"
+                className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-500/60 transition-colors"
               >
                 <div
                   className="space-y-2 flex-1 cursor-pointer"
@@ -513,23 +513,23 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
                         r.status === 'open'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                       }`}
                     >
                       {r.status === 'open' ? t('open') : t('closed')}
                     </span>
-                    <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                    <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
                       {r.title}
                     </h2>
                     {r.environment && (
-                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                         {r.environment}
                       </span>
                     )}
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
                     <div
                       className="bg-emerald-500"
                       style={{ width: `${(r.stats.passed / total) * 100}%` }}
@@ -548,17 +548,17 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                     />
                   </div>
 
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
                     <span>
                       {t('statTotal')}: {r.stats.total}
                     </span>
-                    <span className="text-emerald-700">
+                    <span className="text-emerald-700 dark:text-emerald-400">
                       {t('statPassed')}: {r.stats.passed}
                     </span>
-                    <span className="text-rose-700">
+                    <span className="text-rose-700 dark:text-rose-400">
                       {t('statFailed')}: {r.stats.failed}
                     </span>
-                    <span className="text-amber-700">
+                    <span className="text-amber-700 dark:text-amber-400">
                       {t('statBlocked')}: {r.stats.blocked}
                     </span>
                     <span>
@@ -567,7 +567,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {canWrite && (r.stats.failed > 0 || r.stats.blocked > 0) && (
                     <button
                       type="button"
@@ -579,7 +579,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                           setError(formatError(err));
                         }
                       }}
-                      className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/25 cursor-pointer flex items-center gap-1"
                     >
                       <RotateCw className="w-3.5 h-3.5" />
                       <span>{t('rerunFailed')}</span>
@@ -589,24 +589,25 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                     href={api.runReportHtmlUrl(r.id)}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     {t('htmlReport')}
                   </a>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="xs"
                     onClick={() => onNavigate(`/runs/${r.id}`)}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer flex items-center gap-1"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>{t('openRunner')}</span>
-                  </button>
+                  </Button>
                   {canWrite && (
                     <button
                       type="button"
                       onClick={() => setConfirmRun(r)}
                       title={t('delete')}
-                      className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -631,165 +632,157 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
         }}
       />
 
-      {retestOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">{t('retestModalTitle')}</h2>
-              <button
-                type="button"
-                onClick={() => setRetestOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <Dialog
+        open={retestOpen}
+        onOpenChange={setRetestOpen}
+        title={t('retestModalTitle')}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-4">
+          {retestError && (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+              {retestError}
             </div>
+          )}
 
-            <div className="p-5 overflow-y-auto space-y-4">
-              {retestError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                  {retestError}
+          <form onSubmit={handleRetestSearch} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('integrationProvider')}
+                </label>
+                <AppSelect
+                  value={retestIntId}
+                  onValueChange={(nextId) => {
+                    setRetestIntId(nextId);
+                    const found = integrations.find((i) => i.id === nextId);
+                    setRetestQuery(defaultQueryForIntegration(found));
+                    setRetestResults(null);
+                  }}
+                  options={integrations.map((i) => ({
+                    value: i.id,
+                    label: `${i.name} (${i.provider})`,
+                  }))}
+                  className="w-full"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('retestSearchQuery')}
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    type="text"
+                    value={retestQuery}
+                    onChange={(e) => setRetestQuery(e.target.value)}
+                    className="flex-1 font-mono"
+                  />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    disabled={retestSearching}
+                    className="shrink-0"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>{retestSearching ? '...' : t('retestSearchBtn')}</span>
+                  </Button>
                 </div>
-              )}
+              </div>
+            </div>
+          </form>
 
-              <form onSubmit={handleRetestSearch} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      {t('integrationProvider')}
-                    </label>
-                    <AppSelect
-                      value={retestIntId}
-                      onValueChange={(nextId) => {
-                        setRetestIntId(nextId);
-                        const found = integrations.find((i) => i.id === nextId);
-                        setRetestQuery(defaultQueryForIntegration(found));
-                        setRetestResults(null);
-                      }}
-                      options={integrations.map((i) => ({
-                        value: i.id,
-                        label: `${i.name} (${i.provider})`,
-                      }))}
-                      className="w-full"
-                    />
+          {retestResults !== null && (
+            <form onSubmit={handleCreateRetestRun} className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              {retestResults.length === 0 ? (
+                <div className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                  {t('retestNoResults')}
+                </div>
+              ) : (
+                <>
+                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    {t('retestSelectedCount')}: {retestSelectedKeys.length} / {retestResults.length}
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      {t('retestSearchQuery')}
-                    </label>
-                    <div className="flex gap-2">
-                      <input
+                  <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                    {retestResults.map((issue) => {
+                      const checked = retestSelectedKeys.includes(issue.key);
+                      return (
+                        <label
+                          key={issue.key}
+                          className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setRetestSelectedKeys((prev) =>
+                                checked
+                                  ? prev.filter((k) => k !== issue.key)
+                                  : [...prev, issue.key],
+                              )
+                            }
+                          />
+                          <span className="font-mono font-semibold text-indigo-700 dark:text-indigo-300 shrink-0">
+                            {issue.key}
+                          </span>
+                          <span className="text-slate-800 dark:text-slate-200 truncate flex-1">{issue.title}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                            {issue.status}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('runTitle')} *
+                      </label>
+                      <Input
                         type="text"
-                        value={retestQuery}
-                        onChange={(e) => setRetestQuery(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
+                        required
+                        value={retestTitle}
+                        onChange={(e) => setRetestTitle(e.target.value)}
                       />
-                      <button
-                        type="submit"
-                        disabled={retestSearching}
-                        className="px-3.5 py-2 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5 shrink-0"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        <span>{retestSearching ? '...' : t('retestSearchBtn')}</span>
-                      </button>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('environment')}
+                      </label>
+                      <Input
+                        type="text"
+                        placeholder={t('environmentPlaceholder')}
+                        value={retestEnv}
+                        onChange={(e) => setRetestEnv(e.target.value)}
+                      />
                     </div>
                   </div>
-                </div>
-              </form>
 
-              {retestResults !== null && (
-                <form onSubmit={handleCreateRetestRun} className="space-y-3 pt-2 border-t border-slate-200">
-                  {retestResults.length === 0 ? (
-                    <div className="text-xs text-slate-500 py-4 text-center">
-                      {t('retestNoResults')}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="text-xs font-medium text-slate-700">
-                        {t('retestSelectedCount')}: {retestSelectedKeys.length} / {retestResults.length}
-                      </div>
-                      <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
-                        {retestResults.map((issue) => {
-                          const checked = retestSelectedKeys.includes(issue.key);
-                          return (
-                            <label
-                              key={issue.key}
-                              className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 cursor-pointer"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  setRetestSelectedKeys((prev) =>
-                                    checked
-                                      ? prev.filter((k) => k !== issue.key)
-                                      : [...prev, issue.key],
-                                  )
-                                }
-                              />
-                              <span className="font-mono font-semibold text-indigo-700 shrink-0">
-                                {issue.key}
-                              </span>
-                              <span className="text-slate-800 truncate flex-1">{issue.title}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                                {issue.status}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">
-                            {t('runTitle')} *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={retestTitle}
-                            onChange={(e) => setRetestTitle(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">
-                            {t('environment')}
-                          </label>
-                          <input
-                            type="text"
-                            placeholder={t('environmentPlaceholder')}
-                            value={retestEnv}
-                            onChange={(e) => setRetestEnv(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setRetestOpen(false)}
-                          className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                        >
-                          {t('cancel')}
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={retestCreating || retestSelectedKeys.length === 0}
-                          className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                        >
-                          {retestCreating ? '...' : t('retestCreateRunBtn')}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </form>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setRetestOpen(false)}
+                    >
+                      {t('cancel')}
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={retestCreating || retestSelectedKeys.length === 0}
+                    >
+                      {retestCreating ? '...' : t('retestCreateRunBtn')}
+                    </Button>
+                  </div>
+                </>
               )}
-            </div>
-          </div>
+            </form>
+          )}
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { ItemDetailSheet } from '../components/ItemDetailSheet';
+import { Button, Card, Input } from '../components/ui';
 import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
 import {
@@ -38,21 +39,21 @@ interface AutomationPageProps {
 }
 
 const RUN_STATUS_BADGE: Record<AutomationRunStatus, string> = {
-  passed: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  failed: 'bg-rose-100 text-rose-800 border-rose-200',
-  running: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-  queued: 'bg-slate-100 text-slate-700 border-slate-200',
-  canceled: 'bg-slate-100 text-slate-600 border-slate-200',
-  timed_out: 'bg-amber-100 text-amber-800 border-amber-200',
+  passed: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+  failed: 'bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+  running: 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+  queued: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  canceled: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
+  timed_out: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
 };
 
 const RESULT_STATUS_BADGE: Record<AutomationResultStatus, string> = {
-  passed: 'bg-emerald-100 text-emerald-800',
-  failed: 'bg-rose-100 text-rose-800',
-  flaky: 'bg-amber-100 text-amber-800',
-  skipped: 'bg-slate-100 text-slate-600',
-  timed_out: 'bg-amber-100 text-amber-800',
-  interrupted: 'bg-slate-100 text-slate-700',
+  passed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+  failed: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+  flaky: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+  skipped: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+  timed_out: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+  interrupted: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
 const CI_LABELS: Record<CiProvider, string> = {
@@ -182,10 +183,10 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-mono text-xs font-semibold shrink-0">
+          <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-xs font-semibold shrink-0">
             {project?.key ?? '...'}
           </span>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 truncate">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
             {project?.name ?? t('loading')} — {t('navAutomation')}
           </h1>
         </div>
@@ -194,21 +195,21 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('repository')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             {t('testRuns')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
           >
             {t('navAutomation')}
           </button>
@@ -216,13 +217,14 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
-        <input
+      <Card className="p-3 flex flex-wrap items-center gap-2">
+        <Input
           type="text"
+          uiSize="sm"
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
           placeholder={t('automationBranchPlaceholder')}
-          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-[160px]"
+          className="flex-1 min-w-[160px] text-xs"
         />
         <AppSelect
           size="sm"
@@ -233,7 +235,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
             { value: 'passed', label: t('automationPassed') },
             { value: 'failed', label: t('automationFailed') },
           ]}
-          className="w-36"
+          className="w-full sm:w-44"
         />
         <AppSelect
           size="sm"
@@ -246,53 +248,55 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
             { value: 'jenkins', label: 'Jenkins' },
             { value: 'generic', label: 'Generic CI' },
           ]}
-          className="w-36"
+          className="w-full sm:w-44"
         />
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="xs"
           onClick={() => void loadRuns()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>{lang === 'ru' ? 'Обновить' : 'Refresh'}</span>
-        </button>
+        </Button>
         {canManageIntegrations && (
           <button
             type="button"
             onClick={() => onNavigate('/settings')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-medium hover:bg-indigo-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>{t('automationSetupHint')}</span>
           </button>
         )}
-      </div>
+      </Card>
 
       {error && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+        <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
           {t('loading')}
-        </div>
+        </Card>
       ) : runs.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-3">
-          <Activity className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm text-slate-600">{t('automationEmpty')}</p>
+        <Card className="p-8 text-center space-y-3">
+          <Activity className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('automationEmpty')}</p>
           {canManageIntegrations && (
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => onNavigate('/settings')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
             >
               <Terminal className="w-3.5 h-3.5" />
               <span>{t('automationSetupHint')}</span>
-            </button>
+            </Button>
           )}
-        </div>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Left: CI Runs Feed */}
@@ -315,8 +319,8 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                   }}
                   className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer space-y-2 ${
                     isSelected
-                      ? 'bg-indigo-50/60 border-indigo-400 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
+                      ? 'bg-indigo-50/60 dark:bg-indigo-500/15 border-indigo-400 dark:border-indigo-500 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -333,18 +337,18 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                         )}
                         <span>{r.status === 'passed' ? t('automationPassed') : t('automationFailed')}</span>
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-medium">
                         {CI_LABELS[r.ciProvider]}
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-400 shrink-0">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
                       {new Date(r.createdAt).toLocaleString()}
                     </span>
                   </div>
 
-                  <div className="text-sm font-semibold text-slate-900 truncate">{r.title}</div>
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{r.title}</div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                     {r.branch && (
                       <span className="inline-flex items-center gap-1">
                         <GitBranch className="w-3 h-3" />
@@ -365,7 +369,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
 
                   {/* Pass rate bar */}
                   <div className="space-y-1">
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
                       {r.passedCount > 0 && (
                         <div
                           className="bg-emerald-500 h-full"
@@ -385,13 +389,13 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                         />
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
                       <span>
                         {passPct}% ({r.passedCount}/{r.totalCount})
                         {r.failedCount > 0 ? ` · ${r.failedCount} ${t('automationFailed').toLowerCase()}` : ''}
                         {r.flakyCount > 0 ? ` · ${r.flakyCount} flaky` : ''}
                       </span>
-                      <span className="text-indigo-600 font-medium">
+                      <span className="text-indigo-600 dark:text-indigo-400 font-medium">
                         {t('automationMatched')}: {r.matchedCount}
                       </span>
                     </div>
@@ -402,8 +406,8 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           </div>
 
           {/* Right: Run Detail */}
-          <div
-            className={`lg:col-span-7 bg-white rounded-xl border border-slate-200 p-4 space-y-4 ${
+          <Card
+            className={`lg:col-span-7 p-4 space-y-4 ${
               mobileShowDetail ? 'block' : 'hidden lg:block'
             }`}
           >
@@ -411,7 +415,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
               <button
                 type="button"
                 onClick={() => setMobileShowDetail(false)}
-                className="lg:hidden inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                className="lg:hidden inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{t('navAutomation')}</span>
@@ -419,16 +423,16 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
             )}
 
             {detailLoading || !selectedRun ? (
-              <div className="py-12 text-center text-sm text-slate-500">{t('loading')}</div>
+              <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">{t('loading')}</div>
             ) : (
               <>
-                <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="min-w-0 space-y-1">
-                    <h2 className="text-base font-bold text-slate-900 break-words">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 break-words">
                       {selectedRun.title}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
                         {CI_LABELS[selectedRun.ciProvider]}
                       </span>
                       {selectedRun.branch && (
@@ -449,7 +453,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                       href={selectedRun.buildUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-indigo-700 hover:bg-indigo-50 shrink-0"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shrink-0"
                     >
                       <span>{t('automationOpenBuild')}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -467,7 +471,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
                         resultFilter === f
                           ? 'bg-indigo-600 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
                       {f === 'all'
@@ -481,7 +485,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
 
                 {/* Results list */}
                 {filteredResults.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">{t('automationNoResults')}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t('automationNoResults')}</p>
                 ) : (
                   <div className="space-y-2">
                     {filteredResults.map((res) => {
@@ -490,7 +494,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                       return (
                         <div
                           key={res.id}
-                          className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2"
+                          className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0 flex-1 space-y-1">
@@ -506,36 +510,36 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                                   <button
                                     type="button"
                                     onClick={() => void openLinkedCase(res.testItemId!)}
-                                    className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono text-[11px] font-semibold hover:bg-indigo-200 cursor-pointer"
+                                    className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 font-mono text-[11px] font-semibold hover:bg-indigo-200 dark:hover:bg-indigo-500/30 cursor-pointer"
                                   >
                                     {res.matchedCode}
                                   </button>
                                 ) : (
-                                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px]">
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
                                     {t('automationUnmatched')}
                                   </span>
                                 )}
                                 {res.projectName && (
-                                  <span className="text-[11px] text-slate-500">
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                                     [{res.projectName}]
                                   </span>
                                 )}
                                 {res.retryCount > 0 && (
-                                  <span className="text-[11px] text-amber-700 font-medium">
+                                  <span className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
                                     {t('automationRetries')}: {res.retryCount}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-sm font-medium text-slate-900 break-words">
+                              <div className="text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                                 {res.title}
                               </div>
                               {res.filePath && (
-                                <div className="text-[11px] text-slate-500 font-mono truncate">
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
                                   {res.filePath}
                                 </div>
                               )}
                             </div>
-                            <span className="text-xs text-slate-500 shrink-0">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
                               {formatDuration(res.durationMs)}
                             </span>
                           </div>
@@ -545,7 +549,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                               <button
                                 type="button"
                                 onClick={() => toggleTrace(res.id)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:text-rose-900 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400 hover:text-rose-900 dark:hover:text-rose-300 cursor-pointer"
                               >
                                 {isTraceOpen ? (
                                   <ChevronDown className="w-3.5 h-3.5" />
@@ -555,7 +559,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                                 <span>{t('automationStackTrace')}</span>
                               </button>
                               {isTraceOpen && (
-                                <pre className="mt-1.5 p-2.5 rounded-lg bg-slate-900 text-rose-200 font-mono text-[11px] overflow-x-auto max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
+                                <pre className="mt-1.5 p-2.5 rounded-lg bg-slate-900 dark:bg-slate-950 border border-slate-800 text-rose-200 font-mono text-[11px] overflow-x-auto max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
                                   {[res.errorMessage, res.stackTrace].filter(Boolean).join('\n\n')}
                                 </pre>
                               )}
@@ -564,7 +568,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
 
                           {res.attachments.length > 0 && (
                             <div className="space-y-1">
-                              <div className="text-[11px] font-medium text-slate-600 flex items-center gap-1">
+                              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
                                 <ImageIcon className="w-3 h-3" />
                                 <span>{t('automationScreenshots')}</span>
                               </div>
@@ -576,7 +580,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                                       key={att.id}
                                       type="button"
                                       onClick={() => setLightboxUrl({ url, name: att.fileName })}
-                                      className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white hover:border-indigo-400 cursor-pointer"
+                                      className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 cursor-pointer"
                                     >
                                       <img
                                         src={url}
@@ -596,7 +600,7 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
                 )}
               </>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
@@ -610,21 +614,21 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
 
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/75 dark:bg-black/80 flex items-center justify-center p-4"
           onClick={() => setLightboxUrl(null)}
         >
           <div
-            className="bg-white rounded-xl max-w-4xl max-h-[90vh] overflow-auto p-3 space-y-2"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl max-h-[90vh] overflow-auto p-3 space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-700 truncate">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
                 {lightboxUrl.name}
               </span>
               <button
                 type="button"
                 onClick={() => setLightboxUrl(null)}
-                className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
