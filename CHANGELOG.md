@@ -8,6 +8,10 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Changed)
+- **Полноценная тёмная тема (Light / Dark / System) и завершение UI Kit (Фазы A и B):**
+  - Внедрена система токенов поверхности и границ в [`index.css`](apps/web/src/index.css) (`@custom-variant dark (&:where(.dark, .dark *));`, `:root` / `.dark`), CSP-безопасный анти-FOUC скрипт [`theme-init.js`](apps/web/public/theme-init.js), провайдер [`theme.tsx`](apps/web/src/theme.tsx) и переключатель темы в [`Layout.tsx`](apps/web/src/components/Layout.tsx) (`Светлая` / `Тёмная` / `Системная`).
+  - Расширен UI Kit в [`apps/web/src/components/ui/`](apps/web/src/components/ui/index.ts): добавлены `Button`, `Input`, `Badge`, `Card`, `Dialog`; улучшен [`Select.tsx`](apps/web/src/components/ui/Select.tsx) (`collisionPadding={12}`, `max-w-[min(24rem,calc(100vw-24px))]`, перенос длинных пунктов и расширены узкие селекты в `SettingsPage`, `ImportReviewStep`, `AutomationPage`, `RunnerPage` против обрезания текста).
+  - Все страницы и модальные окна (`AuthPage`, `ProjectsPage`, `SettingsPage`, `RepositoryPage`, `RunsPage`, `AutomationPage`, `RunnerPage`, `ConfirmModal`, `PromptModal`, `ItemDetailSheet`, `ItemEditorModal`, `CsvImportModal`) переведены на единый UI Kit и тёмную тему с контрастным текстом.
 - **Мониторинг авто-тестов Playwright и интеграция с CI (GitHub Actions / GitLab CI / Jenkins):**
   - Добавлена миграция [`005_automation.ts`](apps/server/src/db/migrations/005_automation.ts) (таблицы `project_api_tokens`, `automation_runs`, `automation_results`, `automation_attachments`) и сервис [`automationService.ts`](apps/server/src/services/automationService.ts).
   - Реализованы эндпоинты [`automation.ts`](apps/server/src/routes/automation.ts): управление проектными API-токенами (`tf_...`), приём нативных JSON-отчётов Playwright и нормализованных результатов (`POST /api/v1/projects/:projectId/automation/ingest`) с авто-матчингом по `[CODE]` / `@CODE`, очисткой ANSI-кодов, сохранением скриншотов падений и выдачей ленты/деталей прогонов.
