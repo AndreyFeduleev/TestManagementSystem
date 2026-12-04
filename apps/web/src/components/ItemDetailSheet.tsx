@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Link2 } from 'lucide-react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import type { Priority, Suite, TestItemAutomationHistoryEntry, TestItemDetail } from '../types';
@@ -30,6 +30,7 @@ export function ItemDetailSheet({
   const { t, tPriority, tItemStatus, tAutomation } = useI18n();
   const [expandedHints, setExpandedHints] = useState<Set<string>>(new Set());
   const [ciHistory, setCiHistory] = useState<TestItemAutomationHistoryEntry[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -92,12 +93,27 @@ export function ItemDetailSheet({
         </>
       }
       headerActions={
-        canWrite ? (
-          <Button size="sm" variant="primary" onClick={() => onEdit(item)}>
-            <Edit2 className="w-3.5 h-3.5" />
-            <span>{t('edit')}</span>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const url = `${window.location.origin}/projects/${item.projectId}/repository?item=${item.id}`;
+              void navigator.clipboard?.writeText(url);
+              setCopiedLink(true);
+              setTimeout(() => setCopiedLink(false), 2000);
+            }}
+          >
+            {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Link2 className="w-3.5 h-3.5" />}
+            <span>{copiedLink ? t('linkCopied') : t('copyLink')}</span>
           </Button>
-        ) : null
+          {canWrite && (
+            <Button size="sm" variant="primary" onClick={() => onEdit(item)}>
+              <Edit2 className="w-3.5 h-3.5" />
+              <span>{t('edit')}</span>
+            </Button>
+          )}
+        </div>
       }
       footer={
         <>

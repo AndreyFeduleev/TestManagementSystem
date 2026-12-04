@@ -8,6 +8,7 @@ import * as m005 from './migrations/005_automation.js';
 import * as m006 from './migrations/006_run_automation_sync.js';
 import * as m007 from './migrations/007_automation_alerts.js';
 import * as m008 from './migrations/008_run_item_assignees.js';
+import * as m009 from './migrations/009_alert_run_closed.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
@@ -19,6 +20,7 @@ const migrations: Record<string, Migration> = {
   '006_run_automation_sync': m006,
   '007_automation_alerts': m007,
   '008_run_item_assignees': m008,
+  '009_alert_run_closed': m009,
 };
 
 const staticProvider: MigrationProvider = {

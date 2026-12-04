@@ -7,6 +7,7 @@ import type {
   CreateAutomationAlertWebhookInput,
   UpdateAutomationAlertWebhookInput,
 } from '@testfed/shared';
+import type { serializeRun } from './runsService.js';
 import type { AppConfig } from '../config.js';
 import type { AutomationAlertWebhooksTable, Database } from '../db/types.js';
 import { decryptSecret, encryptSecret, resolveMasterKey } from './cryptoService.js';
@@ -51,6 +52,7 @@ function serializeAlertWebhook(row: AutomationAlertWebhooksTable): AutomationAle
     targetPreview: row.target_preview,
     telegramChatId: row.telegram_chat_id,
     triggerOnFailure: row.trigger_on_failure === 1,
+    triggerOnRunClosed: row.trigger_on_run_closed === 1,
     minPassRatePct: row.min_pass_rate_pct,
     branchFilter: row.branch_filter,
     isEnabled: row.is_enabled === 1,
@@ -109,6 +111,7 @@ export async function createAutomationAlert(
     target_preview: targetPreview,
     telegram_chat_id: input.channel === 'telegram' ? (input.telegramChatId?.trim() || null) : null,
     trigger_on_failure: input.triggerOnFailure ? 1 : 0,
+    trigger_on_run_closed: input.triggerOnRunClosed ? 1 : 0,
     min_pass_rate_pct: input.minPassRatePct ?? null,
     branch_filter: input.branchFilter?.trim() || null,
     is_enabled: input.isEnabled ? 1 : 0,
@@ -181,6 +184,12 @@ export async function updateAutomationAlert(
             ? 1
             : 0
           : existing.trigger_on_failure,
+      trigger_on_run_closed:
+        input.triggerOnRunClosed !== undefined
+          ? input.triggerOnRunClosed
+            ? 1
+            : 0
+          : existing.trigger_on_run_closed,
       min_pass_rate_pct:
         input.minPassRatePct !== undefined ? input.minPassRatePct : existing.min_pass_rate_pct,
       branch_filter:
@@ -263,13 +272,14 @@ async function deliverWebhook(
   config: AppConfig,
   webhook: AutomationAlertWebhooksTable,
   payload: unknown,
+  fetchFn: typeof fetch = fetch,
 ): Promise<{ ok: boolean; error?: string }> {
   const nowIso = new Date().toISOString();
   try {
     const targetUrl = decryptSecret(webhook.target_url_encrypted, resolveMasterKey(config));
     validateTrackerBaseUrl(targetUrl, config.INTEGRATION_ALLOWED_HOSTS);
 
-    const res = await fetch(targetUrl, {
+    const res = await fetchFn(targetUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -348,6 +358,66 @@ export async function dispatchAutomationAlerts(
 
     const payload = buildAlertPayload(wh, projectName, run, passRatePct, reason);
     await deliverWebhook(db, config, wh, payload);
+  }
+}
+
+export async function dispatchRunClosedAlerts(
+  db: Kysely<Database>,
+  config: AppConfig,
+  run: ReturnType<typeof serializeRun>,
+  fetchFn: typeof fetch = fetch,
+): Promise<void> {
+  const webhooks = await db
+    .selectFrom('automation_alert_webhooks')
+    .selectAll()
+    .where('project_id', '=', run.projectId)
+    .where('is_enabled', '=', 1)
+    .where('trigger_on_run_closed', '=', 1)
+    .execute();
+
+  if (webhooks.length === 0) return;
+
+  const project = await db
+    .selectFrom('projects')
+    .select('name')
+    .where('id', '=', run.projectId)
+    .executeTakeFirst();
+  const projectName = project?.name ?? run.projectId;
+
+  const passRatePct =
+    run.stats.total > 0 ? Math.round((run.stats.passed / run.stats.total) * 100) : 0;
+  const baseUrl = config.APP_BASE_URL.trim().replace(/\/+$/, '');
+  const runUrl = baseUrl ? `${baseUrl}/runs/${run.id}` : null;
+
+  const summaryText = [
+    `[Testfed Run Closed] ${projectName}: ${run.title}`,
+    `Passed: ${run.stats.passed}/${run.stats.total} (${passRatePct}%), Failed: ${run.stats.failed}, Blocked: ${run.stats.blocked}, Skipped: ${run.stats.skipped}`,
+    run.environment ? `Environment: ${run.environment}` : null,
+    runUrl ? `Run URL: ${runUrl}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  for (const wh of webhooks) {
+    let payload: unknown;
+    if (wh.channel === 'slack') {
+      payload = { text: summaryText };
+    } else if (wh.channel === 'telegram') {
+      payload = {
+        chat_id: wh.telegram_chat_id,
+        text: summaryText,
+        disable_web_page_preview: true,
+      };
+    } else {
+      payload = {
+        event: 'run.closed',
+        project: { id: run.projectId, name: projectName },
+        passRatePct,
+        runUrl,
+        run,
+      };
+    }
+    await deliverWebhook(db, config, wh, payload, fetchFn);
   }
 }
 

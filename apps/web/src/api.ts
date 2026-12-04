@@ -730,6 +730,7 @@ export const api = {
       targetUrl: string;
       telegramChatId?: string | null;
       triggerOnFailure?: boolean;
+      triggerOnRunClosed?: boolean;
       minPassRatePct?: number | null;
       branchFilter?: string | null;
       isEnabled?: boolean;
@@ -745,7 +746,7 @@ export const api = {
   updateAutomationAlert: (
     projectId: string,
     alertId: string,
-    payload: { isEnabled?: boolean },
+    payload: { isEnabled?: boolean; triggerOnRunClosed?: boolean },
   ) =>
     apiFetch<{ alert: import('./types').AutomationAlertWebhookSummary }>(
       `/api/v1/projects/${projectId}/automation/alerts/${alertId}`,

@@ -289,6 +289,7 @@ export interface AutomationAlertWebhooksTable {
   target_preview: string;
   telegram_chat_id: string | null;
   trigger_on_failure: number;
+  trigger_on_run_closed: number;
   min_pass_rate_pct: number | null;
   branch_filter: string | null;
   is_enabled: number;

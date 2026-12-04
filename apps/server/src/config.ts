@@ -80,6 +80,9 @@ const EnvSchema = z.object({
     .transform((v) => v !== 'false'),
   INVITE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
   RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+  BACKUP_DIR: z.string().optional().default(''),
+  BACKUP_SCHEDULE_HOURS: z.coerce.number().int().min(0).max(720).default(0),
+  BACKUP_RETENTION_COUNT: z.coerce.number().int().min(1).max(365).default(14),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
@@ -131,6 +134,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     SMTP_TLS_REJECT_UNAUTHORIZED: env.SMTP_TLS_REJECT_UNAUTHORIZED,
     INVITE_TTL_HOURS: env.INVITE_TTL_HOURS,
     RESET_TTL_MINUTES: env.RESET_TTL_MINUTES,
+    BACKUP_DIR: env.BACKUP_DIR,
+    BACKUP_SCHEDULE_HOURS: env.BACKUP_SCHEDULE_HOURS,
+    BACKUP_RETENTION_COUNT: env.BACKUP_RETENTION_COUNT,
   });
 }
 

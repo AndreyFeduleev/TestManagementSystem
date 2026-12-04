@@ -1,8 +1,12 @@
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { APP_VERSION } from '@testfed/shared';
+
+const execFileAsync = promisify(execFile);
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { exportProjectJson } from './formatsService.js';
@@ -57,9 +61,10 @@ function formatBackupTimestamp(d: Date): string {
 export async function createBackupArchive(
   dbHandle: DbHandle,
   config: AppConfig,
+  now: Date = new Date(),
 ): Promise<{ filename: string; buffer: Buffer }> {
-  const now = new Date();
   const entries: ZipEntry[] = [];
+  let pgDumpIncluded = false;
 
   if (
     dbHandle.dialect === 'sqlite' &&
@@ -79,6 +84,22 @@ export async function createBackupArchive(
       await fs.rm(tmpFile, { force: true }).catch(() => {});
     }
   } else {
+    if (dbHandle.dialect === 'postgres' && config.DATABASE_URL) {
+      try {
+        const { stdout } = await execFileAsync(
+          'pg_dump',
+          ['--no-owner', '--no-privileges', config.DATABASE_URL],
+          { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 },
+        );
+        if (stdout && stdout.length > 0) {
+          entries.push({ name: 'database.sql', data: stdout });
+          pgDumpIncluded = true;
+        }
+      } catch {
+        // pg_dump may not be installed locally; JSON exports below still succeed
+      }
+    }
+
     const projects = await dbHandle.db
       .selectFrom('projects')
       .select(['id', 'key'])
@@ -102,6 +123,7 @@ export async function createBackupArchive(
     version: APP_VERSION,
     createdAt: now.toISOString(),
     dialect: dbHandle.dialect,
+    pgDumpIncluded,
     authMode: config.AUTH_MODE,
     files: entries.map((e) => ({ name: e.name, bytes: e.data.length })),
   };
@@ -113,4 +135,76 @@ export async function createBackupArchive(
   const buffer = buildZip(entries, now);
   const filename = `testfed-backup-${formatBackupTimestamp(now)}.zip`;
   return { filename, buffer };
+}
+
+export async function runScheduledBackupAndRotate(
+  dbHandle: DbHandle,
+  config: AppConfig,
+  opts?: { backupDir?: string; retentionCount?: number; now?: Date },
+): Promise<{
+  filePath: string;
+  filename: string;
+  bytes: number;
+  deletedFiles: string[];
+}> {
+  const dir = path.resolve(
+    opts?.backupDir || config.BACKUP_DIR || path.join(config.DATA_DIR, 'backups'),
+  );
+  const retention = Math.max(1, opts?.retentionCount ?? config.BACKUP_RETENTION_COUNT ?? 14);
+  const now = opts?.now ?? new Date();
+
+  await fs.mkdir(dir, { recursive: true });
+  const { filename: baseName, buffer } = await createBackupArchive(dbHandle, config, now);
+
+  let filename = baseName;
+  let filePath = path.join(dir, filename);
+  try {
+    await fs.access(filePath);
+    const suffix = crypto.randomBytes(2).toString('hex');
+    filename = baseName.replace(/\.zip$/i, `-${suffix}.zip`);
+    filePath = path.join(dir, filename);
+  } catch {
+    // file does not exist yet
+  }
+
+  await fs.writeFile(filePath, buffer);
+
+  const allFiles = (await fs.readdir(dir))
+    .filter((f) => /^testfed-backup-.*\.zip$/i.test(f))
+    .sort((a, b) => b.localeCompare(a));
+
+  const deletedFiles: string[] = [];
+  for (const oldFile of allFiles.slice(retention)) {
+    await fs.rm(path.join(dir, oldFile), { force: true });
+    deletedFiles.push(oldFile);
+  }
+
+  return { filePath, filename, bytes: buffer.length, deletedFiles };
+}
+
+export function startBackupScheduler(
+  dbHandle: DbHandle,
+  config: AppConfig,
+  logger?: { info: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void },
+): () => void {
+  if (!config.BACKUP_SCHEDULE_HOURS || config.BACKUP_SCHEDULE_HOURS <= 0) {
+    return () => {};
+  }
+
+  const intervalMs = config.BACKUP_SCHEDULE_HOURS * 3600 * 1000;
+  const timer = setInterval(() => {
+    void runScheduledBackupAndRotate(dbHandle, config)
+      .then((res) => {
+        logger?.info(
+          { filename: res.filename, bytes: res.bytes, rotated: res.deletedFiles.length },
+          'Scheduled backup completed',
+        );
+      })
+      .catch((err) => {
+        logger?.error(err, 'Scheduled backup failed');
+      });
+  }, intervalMs);
+
+  timer.unref();
+  return () => clearInterval(timer);
 }

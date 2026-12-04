@@ -73,6 +73,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
   const [alertBranch, setAlertBranch] = useState('');
   const [alertMinPass, setAlertMinPass] = useState('');
   const [alertTriggerFail, setAlertTriggerFail] = useState(true);
+  const [alertTriggerRunClosed, setAlertTriggerRunClosed] = useState(false);
   const [alertFeedback, setAlertFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [testingAlertId, setTestingAlertId] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
@@ -866,6 +867,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   targetUrl: alertTarget.trim(),
                   telegramChatId: alertChannel === 'telegram' ? alertChatId.trim() : null,
                   triggerOnFailure: alertTriggerFail,
+                  triggerOnRunClosed: alertTriggerRunClosed,
                   minPassRatePct:
                     parsedMin !== null && Number.isFinite(parsedMin) ? parsedMin : null,
                   branchFilter: alertBranch.trim() || null,
@@ -876,6 +878,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 setAlertChatId('');
                 setAlertBranch('');
                 setAlertMinPass('');
+                setAlertTriggerRunClosed(false);
                 await loadAlerts(selectedProjectId);
               } catch (err) {
                 setAlertFeedback({ ok: false, text: formatError(err) });
@@ -976,6 +979,14 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               />
               <span>{t('alertsTriggerFail')}</span>
             </label>
+            <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alertTriggerRunClosed}
+                onChange={(e) => setAlertTriggerRunClosed(e.target.checked)}
+              />
+              <span>{t('alertsTriggerRunClosed')}</span>
+            </label>
             <div className="sm:col-span-2 flex justify-end">
               <Button type="submit" variant="primary" size="sm">
                 {t('alertsAddBtn')}
@@ -998,6 +1009,11 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                       <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase text-[10px] font-medium">
                         {al.channel}
                       </span>
+                      {al.triggerOnRunClosed && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-medium">
+                          run.closed
+                        </span>
+                      )}
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                           al.isEnabled

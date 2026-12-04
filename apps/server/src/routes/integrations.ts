@@ -354,6 +354,7 @@ export async function registerIntegrationRoutes(
         .innerJoin('test_runs', 'test_runs.id', 'run_items.run_id')
         .select([
           'run_items.id as id',
+          'run_items.run_id as runId',
           'run_items.test_item_id as testItemId',
           'test_runs.project_id as projectId',
         ])
@@ -383,10 +384,18 @@ export async function registerIntegrationRoutes(
 
       const adapter = getTrackerAdapter(integration.provider, fetchFn);
       const trackerCfg = buildTrackerConfig(integration, masterKey);
+      const baseUrl = config.APP_BASE_URL.trim().replace(/\/+$/, '');
+      let finalDescription = input.description;
+      if (baseUrl && !finalDescription.includes(`/runs/${runItem.runId}`)) {
+        finalDescription =
+          `${finalDescription.trimEnd()}\n\n---\n` +
+          `Testfed Run Result: ${baseUrl}/runs/${runItem.runId}?item=${runItem.id}\n` +
+          `Testfed Case: ${baseUrl}/projects/${runItem.projectId}/repository?item=${runItem.testItemId}`;
+      }
       const created = await adapter.createIssue(trackerCfg, {
         projectKey: input.projectKey ?? integration.default_project_key ?? undefined,
         title: input.title,
-        description: input.description,
+        description: finalDescription,
         customFields: input.customFields,
         ...(integration.provider === 'jira' ? { issueType: input.issueType } : {}),
       });

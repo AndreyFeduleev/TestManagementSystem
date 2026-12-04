@@ -885,6 +885,7 @@ export const CreateAutomationAlertWebhookInputSchema = z
     targetUrl: z.string().trim().min(1).max(2000),
     telegramChatId: z.string().trim().max(120).nullable().optional(),
     triggerOnFailure: z.boolean().default(true),
+    triggerOnRunClosed: z.boolean().optional().default(false),
     minPassRatePct: z.number().int().min(1).max(100).nullable().optional(),
     branchFilter: z.string().trim().max(200).nullable().optional(),
     isEnabled: z.boolean().default(true),
@@ -916,6 +917,7 @@ export const UpdateAutomationAlertWebhookInputSchema = z.object({
   targetUrl: z.string().trim().min(1).max(2000).optional(),
   telegramChatId: z.string().trim().max(120).nullable().optional(),
   triggerOnFailure: z.boolean().optional(),
+  triggerOnRunClosed: z.boolean().optional(),
   minPassRatePct: z.number().int().min(1).max(100).nullable().optional(),
   branchFilter: z.string().trim().max(200).nullable().optional(),
   isEnabled: z.boolean().optional(),
@@ -932,6 +934,7 @@ export interface AutomationAlertWebhookSummary {
   targetPreview: string;
   telegramChatId: string | null;
   triggerOnFailure: boolean;
+  triggerOnRunClosed: boolean;
   minPassRatePct: number | null;
   branchFilter: string | null;
   isEnabled: boolean;

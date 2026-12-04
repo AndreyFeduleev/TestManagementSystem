@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { assertSafeProductionConfig, loadConfig } from './config.js';
 import { createDatabase } from './db/connection.js';
 import { runMigrations } from './db/migrate.js';
+import { startBackupScheduler } from './services/backupService.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -11,8 +12,10 @@ async function main(): Promise<void> {
   await runMigrations(dbHandle.db);
 
   const app = await buildApp({ config, dbHandle, logger: true });
+  const stopBackupScheduler = startBackupScheduler(dbHandle, config, app.log);
 
   const shutdown = async () => {
+    stopBackupScheduler();
     await app.close();
     await dbHandle.close();
     process.exit(0);

@@ -15,6 +15,7 @@ import type { DbHandle } from '../db/connection.js';
 import type { RunItemStatus } from '@testfed/shared';
 import type { AppConfig } from '../config.js';
 import { decryptSecret, resolveMasterKey } from '../services/cryptoService.js';
+import { dispatchRunClosedAlerts } from '../services/automationAlertsService.js';
 import { generateRunHtmlReport } from '../services/runReportService.js';
 import { getTrackerAdapter } from '../services/trackers/registry.js';
 import {
@@ -168,6 +169,11 @@ export async function registerRunRoutes(
       });
 
       const detail = await getRunDetail(dbHandle.db, runId);
+      if (existing.status !== 'closed' && input.status === 'closed' && config && detail) {
+        await dispatchRunClosedAlerts(dbHandle.db, config, detail.run, fetchFn).catch((err) =>
+          app.log.error(err, 'Run closed alert dispatch failed'),
+        );
+      }
       return reply.send(detail);
     },
   );

@@ -456,6 +456,7 @@ export interface AutomationAlertWebhookSummary {
   targetPreview: string;
   telegramChatId: string | null;
   triggerOnFailure: boolean;
+  triggerOnRunClosed: boolean;
   minPassRatePct: number | null;
   branchFilter: string | null;
   isEnabled: boolean;

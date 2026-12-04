@@ -28,7 +28,9 @@ const SettingsPage = lazy(() =>
 
 function AppInner() {
   const { t } = useI18n();
-  const [path, setPath] = useState(() => window.location.pathname || '/projects');
+  const [path, setPath] = useState(
+    () => (window.location.pathname || '/projects') + window.location.search,
+  );
   const [authMode, setAuthMode] = useState<AuthMode>('single-user');
   const [needsSetup, setNeedsSetup] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -51,7 +53,8 @@ function AppInner() {
   }, [loadAuth]);
 
   useEffect(() => {
-    const onPopState = () => setPath(window.location.pathname || '/projects');
+    const onPopState = () =>
+      setPath((window.location.pathname || '/projects') + window.location.search);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -74,9 +77,11 @@ function AppInner() {
       return <div className="text-sm text-slate-500 dark:text-slate-400 p-6">{t('loading')}</div>;
     }
 
+    const pathname = path.split('?')[0] || '/projects';
+
     if (!user) {
       const initialView =
-        path === '/activate' ? 'activate' : path === '/reset-password' ? 'reset' : 'login';
+        pathname === '/activate' ? 'activate' : pathname === '/reset-password' ? 'reset' : 'login';
       return (
         <AuthPage
           needsSetup={needsSetup}
@@ -85,7 +90,7 @@ function AppInner() {
           onAuthenticated={(u) => {
             setUser(u);
             setNeedsSetup(false);
-            if (path === '/activate' || path === '/reset-password') {
+            if (pathname === '/activate' || pathname === '/reset-password') {
               navigate('/projects');
             }
           }}
@@ -93,32 +98,32 @@ function AppInner() {
       );
     }
 
-    const dashMatch = path.match(/^\/projects\/([^/]+)\/dashboard$/);
+    const dashMatch = pathname.match(/^\/projects\/([^/]+)\/dashboard$/);
     if (dashMatch) {
       return <DashboardPage projectId={dashMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
-    const repoMatch = path.match(/^\/projects\/([^/]+)\/repository$/);
+    const repoMatch = pathname.match(/^\/projects\/([^/]+)\/repository$/);
     if (repoMatch) {
       return <RepositoryPage projectId={repoMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
-    const runsMatch = path.match(/^\/projects\/([^/]+)\/runs$/);
+    const runsMatch = pathname.match(/^\/projects\/([^/]+)\/runs$/);
     if (runsMatch) {
       return <RunsPage projectId={runsMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
-    const automationMatch = path.match(/^\/projects\/([^/]+)\/automation$/);
+    const automationMatch = pathname.match(/^\/projects\/([^/]+)\/automation$/);
     if (automationMatch) {
       return <AutomationPage projectId={automationMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
-    const runnerMatch = path.match(/^\/runs\/([^/]+)$/);
+    const runnerMatch = pathname.match(/^\/runs\/([^/]+)$/);
     if (runnerMatch) {
       return <RunnerPage runId={runnerMatch[1]!} user={user} onNavigate={navigate} />;
     }
 
-    if (path.startsWith('/settings')) {
+    if (pathname.startsWith('/settings')) {
       return <SettingsPage user={user} onNavigate={navigate} />;
     }
 

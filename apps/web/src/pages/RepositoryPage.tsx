@@ -154,6 +154,15 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const deepItemId = new URLSearchParams(window.location.search).get('item');
+    if (!deepItemId) return;
+    api
+      .getItem(deepItemId)
+      .then((res) => setDetailItem(res.item))
+      .catch(() => {});
+  }, [projectId]);
+
   const toggleSelectItem = (id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],

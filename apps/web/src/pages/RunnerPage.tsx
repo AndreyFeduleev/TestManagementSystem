@@ -69,6 +69,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [pushingStatus, setPushingStatus] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
   const [copiedRunId, setCopiedRunId] = useState(false);
+  const [copiedItemLink, setCopiedItemLink] = useState(false);
   const [expandedAutoTrace, setExpandedAutoTrace] = useState(false);
   const [autoLightboxUrl, setAutoLightboxUrl] = useState<{ url: string; name: string } | null>(null);
   const [assignees, setAssignees] = useState<AssignableUserSummary[]>([]);
@@ -90,15 +91,26 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       setIntegrations(intRes.integrations.filter((i) => i.isEnabled));
       setAssignees(assigneesRes.users);
       if (res.items.length > 0) {
-        setActiveId((prev) => {
-          if (prev && res.items.some((i) => i.id === prev)) {
-            return prev;
-          }
-          const first = res.items[0]!;
-          setActualDraft(first.actualResult ?? '');
-          setCommentDraft(first.comment ?? '');
-          return first.id;
-        });
+        const deepRunItemId = new URLSearchParams(window.location.search).get('item');
+        const deepMatch = deepRunItemId
+          ? res.items.find((i) => i.id === deepRunItemId)
+          : undefined;
+        if (deepMatch) {
+          setActiveId(deepMatch.id);
+          setActualDraft(deepMatch.actualResult ?? '');
+          setCommentDraft(deepMatch.comment ?? '');
+          setMobileTab('test');
+        } else {
+          setActiveId((prev) => {
+            if (prev && res.items.some((i) => i.id === prev)) {
+              return prev;
+            }
+            const first = res.items[0]!;
+            setActualDraft(first.actualResult ?? '');
+            setCommentDraft(first.comment ?? '');
+            return first.id;
+          });
+        }
       }
     } finally {
       setLoading(false);
@@ -388,6 +400,14 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       if (la.buildUrl) lines.push(`Build URL: ${la.buildUrl}`);
       if (la.errorMessage) lines.push(`Error: ${la.errorMessage}`);
       if (la.stackTrace) lines.push(`Stack trace:\n${la.stackTrace.slice(0, 1500)}`);
+    }
+    if (run) {
+      lines.push(
+        '',
+        '---',
+        `Testfed Run Result: ${window.location.origin}/runs/${run.id}?item=${runItem.id}`,
+        `Testfed Case: ${window.location.origin}/projects/${run.projectId}/repository?item=${runItem.testItemId}`,
+      );
     }
 
     setBugDesc(lines.join('\n'));
@@ -985,6 +1005,20 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     <span>{selectedItem.assignedToName}</span>
                   </span>
                 ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/runs/${run.id}?item=${selectedItem.id}`;
+                    void navigator.clipboard?.writeText(url);
+                    setCopiedItemLink(true);
+                    setTimeout(() => setCopiedItemLink(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {copiedItemLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>{copiedItemLink ? t('linkCopied') : t('copyLink')}</span>
+                </button>
 
                 {nextUntestedItem && (
                   <button
