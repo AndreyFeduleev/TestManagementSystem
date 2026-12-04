@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users, X } from 'lucide-react';
+import { Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { Button, Card, Dialog, Input } from '../components/ui';
 import { useI18n } from '../i18n';
 import {
   can,
@@ -256,153 +257,131 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-900">{t('projects')}</h1>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t('projects')}</h1>
         {canManage && !showCreate && projects.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-          >
+          <Button variant="primary" onClick={() => setShowCreate(true)}>
             <Plus className="w-4 h-4" />
             <span>{t('newProject')}</span>
-          </button>
+          </Button>
         )}
       </div>
 
       {showCreate && (
-        <form
-          onSubmit={handleCreate}
-          className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm"
-        >
-          <h2 className="text-sm font-semibold text-slate-900">{t('newProject')}</h2>
-          {error && (
-            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-              {error}
+        <Card className="p-4 sm:p-5 shadow-sm">
+          <form onSubmit={handleCreate} className="space-y-3.5">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('newProject')}</h2>
+            {error && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                {error}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('projectKey')} *
+                </label>
+                <Input
+                  type="text"
+                  required
+                  placeholder={t('projectKeyPlaceholder')}
+                  value={key}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase();
+                    setKey(next);
+                    if (keyError) setKeyError(validateProjectKey(next));
+                  }}
+                  className={`uppercase placeholder:normal-case ${
+                    keyError
+                      ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40 dark:bg-rose-500/10'
+                      : ''
+                  }`}
+                />
+                {keyError ? (
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-1">{keyError}</p>
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('projectKeyHint')}</p>
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('projectName')} *
+                </label>
+                <Input
+                  type="text"
+                  required
+                  placeholder={t('projectNamePlaceholder')}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
             </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                {t('projectKey')} *
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectDesc')}
               </label>
-              <input
+              <Input
                 type="text"
-                required
-                placeholder={t('projectKeyPlaceholder')}
-                value={key}
-                onChange={(e) => {
-                  const next = e.target.value.toUpperCase();
-                  setKey(next);
-                  if (keyError) setKeyError(validateProjectKey(next));
-                }}
-                className={`w-full px-3 py-2 rounded-lg border text-sm uppercase placeholder:normal-case focus:outline-none focus:ring-2 ${
-                  keyError
-                    ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40'
-                    : 'border-slate-300 focus:ring-indigo-500'
-                }`}
-              />
-              {keyError ? (
-                <p className="text-[11px] text-rose-600 font-medium mt-1">{keyError}</p>
-              ) : (
-                <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
-              )}
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                {t('projectName')} *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder={t('projectNamePlaceholder')}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder={t('projectDescPlaceholder')}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              {t('projectDesc')}
-            </label>
-            <input
-              type="text"
-              placeholder={t('projectDescPlaceholder')}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setShowCreate(false)}
-              className="px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              {t('cancel')}
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
-              {t('create')}
-            </button>
-          </div>
-        </form>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="outline" onClick={() => setShowCreate(false)}>
+                {t('cancel')}
+              </Button>
+              <Button type="submit" variant="primary">
+                {t('create')}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {loading ? (
-        <div className="text-sm text-slate-500">{t('loading')}</div>
+        <div className="text-sm text-slate-500 dark:text-slate-400">{t('loading')}</div>
       ) : loadError ? (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-800">
+        <div className="bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-800 dark:text-rose-300">
           <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-xs font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
-          >
+          <Button size="sm" variant="outline" onClick={() => void load()}>
             {t('retry')}
-          </button>
+          </Button>
         </div>
       ) : projects.length === 0 ? (
         user.role === 'viewer' ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-xl mx-auto space-y-2 text-center">
-            <h2 className="text-lg font-bold text-slate-900">{t('viewerNoProjectsTitle')}</h2>
-            <p className="text-sm text-slate-600">{t('viewerNoProjectsHint')}</p>
-          </div>
+          <Card className="p-6 sm:p-8 max-w-xl mx-auto space-y-2 text-center">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t('viewerNoProjectsTitle')}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('viewerNoProjectsHint')}</p>
+          </Card>
         ) : (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 max-w-2xl mx-auto space-y-4">
+        <Card className="p-6 sm:p-8 max-w-2xl mx-auto space-y-4">
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-slate-900">{t('onboardingTitle')}</h2>
-            <p className="text-sm text-slate-600">{t('onboardingSubtitle')}</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t('onboardingTitle')}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('onboardingSubtitle')}</p>
           </div>
-          <div className="space-y-2 text-sm text-slate-700 bg-slate-50 rounded-lg p-4 border border-slate-200">
+          <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-lg p-4 border border-slate-200 dark:border-slate-700/80">
             <div>{t('onboardingStep1')}</div>
             <div>{t('onboardingStep2')}</div>
             <div>{t('onboardingStep3')}</div>
           </div>
           {canManage && !showCreate && (
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 cursor-pointer"
-            >
+            <Button variant="primary" onClick={() => setShowCreate(true)}>
               <Plus className="w-4 h-4" />
               <span>{t('createFirstProject')}</span>
-            </button>
+            </Button>
           )}
-        </div>
+        </Card>
         )
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((p) => (
-            <div
+            <Card
               key={p.id}
-              className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-4 hover:border-indigo-300 transition-colors"
+              className="p-4 flex flex-col justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-500/60 transition-colors"
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-xs font-semibold">
                     {p.key}
                   </span>
                   <div className="flex items-center gap-1">
@@ -411,7 +390,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                         type="button"
                         onClick={() => openEditModal(p)}
                         title={t('editProject')}
-                        className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -422,7 +401,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                           type="button"
                           onClick={() => openCloneModal(p)}
                           title={t('cloneProject')}
-                          className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
                         >
                           <Copy className="w-4 h-4" />
                         </button>
@@ -430,7 +409,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                           type="button"
                           onClick={() => void openMembersModal(p)}
                           title={t('projectAccess')}
-                          className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
                         >
                           <Users className="w-4 h-4" />
                         </button>
@@ -441,55 +420,57 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                         type="button"
                         onClick={() => setConfirmTarget(p)}
                         title={t('delete')}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
                 </div>
-                <h2 className="text-base font-semibold text-slate-900">{p.name}</h2>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{p.name}</h2>
                 {p.description && (
-                  <p className="text-xs text-slate-500 line-clamp-2">{p.description}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{p.description}</p>
                 )}
               </div>
 
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-lg p-2">
+                <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2">
                   <div>
-                    <div className="text-sm font-semibold text-slate-900">{p.caseCount}</div>
-                    <div className="text-[11px] text-slate-500">{t('casesCount')}</div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{p.caseCount}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('casesCount')}</div>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-slate-900">{p.checklistCount}</div>
-                    <div className="text-[11px] text-slate-500">{t('checklistsCount')}</div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{p.checklistCount}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('checklistsCount')}</div>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-indigo-600">{p.activeRunCount}</div>
-                    <div className="text-[11px] text-slate-500">{t('activeRuns')}</div>
+                    <div className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{p.activeRunCount}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('activeRuns')}</div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="primary"
                     onClick={() => onNavigate(`/projects/${p.id}/repository`)}
-                    className="flex items-center justify-center gap-1.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
+                    className="w-full"
                   >
                     <FolderKanban className="w-3.5 h-3.5" />
                     <span>{t('repository')}</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => onNavigate(`/projects/${p.id}/runs`)}
-                    className="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+                    className="w-full"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>{t('testRuns')}</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -511,333 +492,282 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
         }}
       />
 
-      {editTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
-                {t('editProject')} ({editTarget.key})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <Dialog
+        open={editTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setEditTarget(null);
+        }}
+        title={editTarget ? `${t('editProject')} (${editTarget.key})` : ''}
+      >
+        {editTarget && (
+          <form onSubmit={handleEditSubmit} className="space-y-3">
+            {editError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                {editError}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectName')} *
+              </label>
+              <Input
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+              />
             </div>
-            <form onSubmit={handleEditSubmit} className="p-5 space-y-3">
-              {editError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                  {editError}
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {t('projectName')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectDesc')}
+              </label>
+              <Input
+                type="text"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setEditTarget(null)}>
+                {t('cancel')}
+              </Button>
+              <Button size="sm" type="submit" variant="primary" disabled={editSaving}>
+                {editSaving ? '...' : t('save')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={cloneTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setCloneTarget(null);
+        }}
+        title={cloneTarget ? `${t('cloneProject')} (${cloneTarget.key})` : ''}
+      >
+        {cloneTarget && (
+          <form onSubmit={handleCloneSubmit} className="space-y-3">
+            {cloneError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                {cloneError}
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {t('projectDesc')}
-                </label>
-                <input
-                  type="text"
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
+            )}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectKey')} *
+              </label>
+              <Input
+                type="text"
+                required
+                placeholder={t('projectKeyPlaceholder')}
+                value={cloneKey}
+                onChange={(e) => setCloneKey(e.target.value.toUpperCase())}
+                className="uppercase placeholder:normal-case"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('projectKeyHint')}</p>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectName')} *
+              </label>
+              <Input
+                type="text"
+                required
+                value={cloneName}
+                onChange={(e) => setCloneName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('projectDesc')}
+              </label>
+              <Input
+                type="text"
+                value={cloneDesc}
+                onChange={(e) => setCloneDesc(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setCloneTarget(null)}>
+                {t('cancel')}
+              </Button>
+              <Button size="sm" type="submit" variant="primary" disabled={cloneSaving}>
+                {cloneSaving ? '...' : t('copy')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={membersTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setMembersTarget(null);
+        }}
+        title={membersTarget ? `${t('projectAccessTitle')} (${membersTarget.key})` : ''}
+      >
+        {membersTarget && (
+          <form onSubmit={handleMembersSave} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-600 dark:text-slate-400 flex-1">{t('projectAccessHint')}</p>
+              {can(user.role, 'users.manage') && (
                 <button
                   type="button"
-                  onClick={() => setEditTarget(null)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  onClick={() => {
+                    setAddViewerOpen((v) => !v);
+                    setMembersError(null);
+                  }}
+                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 shrink-0 cursor-pointer"
                 >
-                  {t('cancel')}
+                  {t('addViewerInlineBtn')}
                 </button>
-                <button
-                  type="submit"
-                  disabled={editSaving}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {editSaving ? '...' : t('save')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {cloneTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
-                {t('cloneProject')} ({cloneTarget.key})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCloneTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCloneSubmit} className="p-5 space-y-3">
-              {cloneError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                  {cloneError}
-                </div>
               )}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {t('projectKey')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t('projectKeyPlaceholder')}
-                  value={cloneKey}
-                  onChange={(e) => setCloneKey(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase placeholder:normal-case"
-                />
-                <p className="text-[11px] text-slate-500 mt-1">{t('projectKeyHint')}</p>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {t('projectName')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={cloneName}
-                  onChange={(e) => setCloneName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  {t('projectDesc')}
-                </label>
-                <input
-                  type="text"
-                  value={cloneDesc}
-                  onChange={(e) => setCloneDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCloneTarget(null)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={cloneSaving}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {cloneSaving ? '...' : t('copy')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {membersTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">
-                {t('projectAccessTitle')} ({membersTarget.key})
-              </h2>
-              <button
-                type="button"
-                onClick={() => setMembersTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
-            <form onSubmit={handleMembersSave} className="p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-600 flex-1">{t('projectAccessHint')}</p>
-                {can(user.role, 'users.manage') && (
+
+            {addViewerOpen && (
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+                <div className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[11px]">
                   <button
                     type="button"
-                    onClick={() => {
-                      setAddViewerOpen((v) => !v);
-                      setMembersError(null);
-                    }}
-                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800 shrink-0 cursor-pointer"
+                    onClick={() => setAddViewerMode('invite')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${
+                      addViewerMode === 'invite'
+                        ? 'bg-indigo-600 text-white font-medium'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
                   >
-                    {t('addViewerInlineBtn')}
+                    {t('inviteModeTab')}
                   </button>
-                )}
-              </div>
-
-              {addViewerOpen && (
-                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                  <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setAddViewerMode('invite')}
-                      className={`px-2 py-0.5 rounded cursor-pointer ${
-                        addViewerMode === 'invite'
-                          ? 'bg-indigo-600 text-white font-medium'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      {t('inviteModeTab')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAddViewerMode('manual')}
-                      className={`px-2 py-0.5 rounded cursor-pointer ${
-                        addViewerMode === 'manual'
-                          ? 'bg-indigo-600 text-white font-medium'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      {t('manualModeTab')}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="email"
-                      value={newViewerEmail}
-                      onChange={(e) => setNewViewerEmail(e.target.value)}
-                      placeholder={t('placeholderEmail')}
-                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
-                    />
-                    <input
-                      type="text"
-                      value={newViewerName}
-                      onChange={(e) => setNewViewerName(e.target.value)}
-                      placeholder={t('placeholderDisplayName')}
-                      className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
-                    />
-                  </div>
-                  {addViewerMode === 'manual' && (
-                    <input
-                      type="password"
-                      value={newViewerPassword}
-                      onChange={(e) => setNewViewerPassword(e.target.value)}
-                      placeholder={t('placeholderPasswordMin8')}
-                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white text-xs"
-                    />
-                  )}
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={
-                        newViewerCreating ||
-                        !newViewerEmail.trim() ||
-                        !newViewerName.trim() ||
-                        (addViewerMode === 'manual' && newViewerPassword.length < 8)
-                      }
-                      onClick={() => void handleCreateViewerInline()}
-                      className="px-3 py-1.5 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                    >
-                      {newViewerCreating
-                        ? '...'
-                        : addViewerMode === 'invite'
-                          ? t('sendInviteBtn')
-                          : t('addUser')}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddViewerMode('manual')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${
+                      addViewerMode === 'manual'
+                        ? 'bg-indigo-600 text-white font-medium'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {t('manualModeTab')}
+                  </button>
                 </div>
-              )}
-
-              {newViewerInviteUrl && (
-                <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-200 space-y-1 text-xs">
-                  <div className="font-semibold text-indigo-900">{t('inviteLinkCreated')}</div>
-                  <input
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Input
+                    uiSize="sm"
+                    type="email"
+                    value={newViewerEmail}
+                    onChange={(e) => setNewViewerEmail(e.target.value)}
+                    placeholder={t('placeholderEmail')}
+                  />
+                  <Input
+                    uiSize="sm"
                     type="text"
-                    readOnly
-                    value={newViewerInviteUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                    className="w-full px-2 py-1 rounded border border-indigo-200 bg-white font-mono text-[11px]"
+                    value={newViewerName}
+                    onChange={(e) => setNewViewerName(e.target.value)}
+                    placeholder={t('placeholderDisplayName')}
                   />
                 </div>
-              )}
-
-              {membersError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                  {membersError}
+                {addViewerMode === 'manual' && (
+                  <Input
+                    uiSize="sm"
+                    type="password"
+                    value={newViewerPassword}
+                    onChange={(e) => setNewViewerPassword(e.target.value)}
+                    placeholder={t('placeholderPasswordMin8')}
+                  />
+                )}
+                <div className="flex justify-end">
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    disabled={
+                      newViewerCreating ||
+                      !newViewerEmail.trim() ||
+                      !newViewerName.trim() ||
+                      (addViewerMode === 'manual' && newViewerPassword.length < 8)
+                    }
+                    onClick={() => void handleCreateViewerInline()}
+                  >
+                    {newViewerCreating
+                      ? '...'
+                      : addViewerMode === 'invite'
+                        ? t('sendInviteBtn')
+                        : t('addUser')}
+                  </Button>
                 </div>
-              )}
-              {membersLoading ? (
-                <div className="py-4 text-center text-xs text-slate-500">{t('loading')}</div>
-              ) : viewersList.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-500">
-                  {t('projectAccessNoViewers')}
-                </div>
-              ) : (
-                <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
-                  {viewersList.map((v) => {
-                    const checked = selectedViewerIds.includes(v.id);
-                    return (
-                      <label
-                        key={v.id}
-                        className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedViewerIds((prev) =>
-                              checked ? prev.filter((x) => x !== v.id) : [...prev, v.id],
-                            )
-                          }
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium text-slate-900 truncate flex items-center gap-1.5">
-                            <span>{v.displayName}</span>
-                            {v.isActive === false && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
-                                {t('viewerPendingBadge')}
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-slate-500 truncate">{v.email}</div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setMembersTarget(null)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={membersSaving || membersLoading}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {membersSaving ? '...' : t('save')}
-                </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            )}
+
+            {newViewerInviteUrl && (
+              <div className="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 space-y-1 text-xs">
+                <div className="font-semibold text-indigo-900 dark:text-indigo-200">{t('inviteLinkCreated')}</div>
+                <Input
+                  uiSize="sm"
+                  type="text"
+                  readOnly
+                  value={newViewerInviteUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="font-mono text-[11px]"
+                />
+              </div>
+            )}
+
+            {membersError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                {membersError}
+              </div>
+            )}
+            {membersLoading ? (
+              <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">{t('loading')}</div>
+            ) : viewersList.length === 0 ? (
+              <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                {t('projectAccessNoViewers')}
+              </div>
+            ) : (
+              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
+                {viewersList.map((v) => {
+                  const checked = selectedViewerIds.includes(v.id);
+                  return (
+                    <label
+                      key={v.id}
+                      className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedViewerIds((prev) =>
+                            checked ? prev.filter((x) => x !== v.id) : [...prev, v.id],
+                          )
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                          <span>{v.displayName}</span>
+                          {v.isActive === false && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px]">
+                              {t('viewerPendingBadge')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-slate-500 dark:text-slate-400 truncate">{v.email}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setMembersTarget(null)}>
+                {t('cancel')}
+              </Button>
+              <Button size="sm" type="submit" variant="primary" disabled={membersSaving || membersLoading}>
+                {membersSaving ? '...' : t('save')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
     </div>
   );
 }

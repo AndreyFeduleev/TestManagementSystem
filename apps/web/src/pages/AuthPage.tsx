@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CheckSquare, KeyRound } from 'lucide-react';
 import { api } from '../api';
+import { Button, Card, Input } from '../components/ui';
 import { useI18n } from '../i18n';
 import type { AuthProvidersResponse, PublicUser } from '../types';
 
@@ -141,111 +142,101 @@ export function AuthPage({
 
   if (!needsSetup && (view === 'activate' || view === 'reset')) {
     return (
-      <div className="max-w-md mx-auto mt-10 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
             <CheckSquare className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               {view === 'activate' ? t('activateTitle') : t('resetPasswordTitle')}
             </h1>
             {tokenAccountLabel && (
-              <p className="text-xs text-slate-500">{tokenAccountLabel}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{tokenAccountLabel}</p>
             )}
           </div>
         </div>
 
         {tokenState === 'checking' && (
-          <div className="text-sm text-slate-500">{t('loading')}</div>
+          <div className="text-sm text-slate-500 dark:text-slate-400">{t('loading')}</div>
         )}
 
         {tokenState === 'invalid' && (
           <div className="space-y-4">
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm">
               {t('tokenInvalidOrExpired')}
             </div>
-            <button
-              type="button"
-              onClick={goBackToLogin}
-              className="w-full py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
+            <Button variant="outline" onClick={goBackToLogin} className="w-full h-10">
               {t('backToLogin')}
-            </button>
+            </Button>
           </div>
         )}
 
         {tokenState === 'valid' && (
           <form onSubmit={handleTokenPasswordSubmit} className="space-y-3.5">
             {error && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm">
                 {error}
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('newPassword')}
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 {t('confirmPassword')}
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 minLength={8}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
               />
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-            >
+            <Button type="submit" variant="primary" disabled={loading} className="w-full h-10">
               {loading
                 ? '...'
                 : view === 'activate'
                   ? t('activateSubmit')
                   : t('resetPasswordSubmit')}
-            </button>
+            </Button>
           </form>
         )}
-      </div>
+      </Card>
     );
   }
 
   if (!needsSetup && view === 'forgot') {
     return (
-      <div className="max-w-md mx-auto mt-10 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">{t('forgotPasswordTitle')}</h1>
-            <p className="text-xs text-slate-500">{t('forgotPasswordHint')}</p>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t('forgotPasswordTitle')}</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('forgotPasswordHint')}</p>
           </div>
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm">
             {error}
           </div>
         )}
 
         {infoMessage && (
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-2">
+          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{infoMessage}</span>
           </div>
@@ -253,60 +244,51 @@ export function AuthPage({
 
         <form onSubmit={handleForgotSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">{t('email')}</label>
-            <input
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t('email')}</label>
+            <Input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-          >
+          <Button type="submit" variant="primary" disabled={loading} className="w-full h-10">
             {loading ? '...' : t('forgotPasswordSubmit')}
-          </button>
-          <button
-            type="button"
-            onClick={goBackToLogin}
-            className="w-full py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-          >
+          </Button>
+          <Button variant="outline" onClick={goBackToLogin} className="w-full">
             {t('backToLogin')}
-          </button>
+          </Button>
         </form>
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div className="max-w-md mx-auto mt-10 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+    <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+        <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
           <CheckSquare className="w-5 h-5" />
         </div>
-        <div>
-          <h1 className="text-lg font-semibold text-slate-900">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
             {needsSetup ? t('setupTitle') : t('loginTitle')}
           </h1>
-          {needsSetup && <p className="text-xs text-slate-500">{t('setupSubtitle')}</p>}
+          {needsSetup && <p className="text-xs text-slate-500 dark:text-slate-400">{t('setupSubtitle')}</p>}
         </div>
       </div>
 
       {!needsSetup && providers?.ldap.enabled && (
-        <div className="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
+        <div className="grid grid-cols-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => {
               setAuthModeTab('local');
               setError(null);
             }}
-            className={`py-1.5 rounded-md cursor-pointer ${
+            className={`py-1.5 rounded-md cursor-pointer transition-colors ${
               authModeTab === 'local'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             {t('authTabLocal')}
@@ -317,10 +299,10 @@ export function AuthPage({
               setAuthModeTab('ldap');
               setError(null);
             }}
-            className={`py-1.5 rounded-md cursor-pointer ${
+            className={`py-1.5 rounded-md cursor-pointer transition-colors ${
               authModeTab === 'ldap'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             {providers.ldap.label}
@@ -329,7 +311,7 @@ export function AuthPage({
       )}
 
       {error && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm">
           {error}
         </div>
       )}
@@ -337,70 +319,62 @@ export function AuthPage({
       <form onSubmit={handleLoginOrSetup} className="space-y-3.5">
         {needsSetup && (
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               {t('displayName')}
             </label>
-            <input
+            <Input
               type="text"
               required
               placeholder={t('placeholderDisplayName')}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>
         )}
         {!needsSetup && authModeTab === 'ldap' ? (
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               {t('ldapUsername')}
             </label>
-            <input
+            <Input
               type="text"
               required
               value={ldapUsername}
               onChange={(e) => setLdapUsername(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>
         ) : (
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">{t('email')}</label>
-            <input
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t('email')}</label>
+            <Input
               type="email"
               required
               placeholder={t('placeholderEmail')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
             {needsSetup && (
-              <p className="text-[11px] text-slate-500 mt-1">{t('hintEmailFormat')}</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('hintEmailFormat')}</p>
             )}
           </div>
         )}
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">{t('password')}</label>
-          <input
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t('password')}</label>
+          <Input
             type="password"
             required
             minLength={needsSetup ? 8 : 1}
             placeholder={needsSetup ? t('placeholderPasswordMin8') : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
           />
           {needsSetup && (
-            <p className="text-[11px] text-slate-500 mt-1">{t('hintPasswordFormat')}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('hintPasswordFormat')}</p>
           )}
         </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-        >
+        <Button type="submit" variant="primary" disabled={loading} className="w-full h-10">
           {loading ? '...' : needsSetup ? t('createAdmin') : t('signIn')}
-        </button>
+        </Button>
         {!needsSetup && authModeTab === 'local' && (
           <div className="text-right">
             <button
@@ -410,7 +384,7 @@ export function AuthPage({
                 setInfoMessage(null);
                 setView('forgot');
               }}
-              className="text-xs text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
             >
               {t('forgotPasswordLink')}
             </button>
@@ -421,21 +395,21 @@ export function AuthPage({
       {!needsSetup && providers?.oidc.enabled && (
         <div className="space-y-3 pt-1">
           <div className="relative flex items-center">
-            <div className="flex-grow border-t border-slate-200" />
-            <span className="shrink mx-3 text-xs text-slate-400">{t('ssoDivider')}</span>
-            <div className="flex-grow border-t border-slate-200" />
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+            <span className="shrink mx-3 text-xs text-slate-400 dark:text-slate-500">{t('ssoDivider')}</span>
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
           </div>
           <a
             href="/api/v1/auth/oidc/login"
-            className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-50 flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-colors"
           >
-            <KeyRound className="w-4 h-4 text-indigo-600" />
+            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>
               {t('ssoSignInWith')} {providers.oidc.label}
             </span>
           </a>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
