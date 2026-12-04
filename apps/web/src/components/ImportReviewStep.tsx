@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { EditableImportItem, Priority, Suite, TestItemKind } from '../types';
-import { AppSelect } from './ui/Select';
+import { AppSelect, Input } from './ui';
 
 interface ImportReviewStepProps {
   items: EditableImportItem[];
@@ -48,23 +48,23 @@ export function ImportReviewStep({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-        <div className="font-semibold text-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+        <div className="font-semibold text-slate-800 dark:text-slate-100">
           {t('importTotalItems')}: {items.length}
           {totalParsedCount > items.length ? ` / ${totalParsedCount}` : ''} ({t('casesCount')}:{' '}
           {casesCount}, {t('checklistsCount')}: {checklistsCount})
         </div>
-        <div className="text-slate-500">{t('importReviewHint')}</div>
+        <div className="text-slate-500 dark:text-slate-400">{t('importReviewHint')}</div>
       </div>
 
       {warnings.length > 0 && (
-        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+        <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs">
           <strong>{t('importWarningsLabel')}:</strong> {warnings.join('; ')}
         </div>
       )}
 
       {invalidCount > 0 && (
-        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+        <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
           {t('importInvalidRowsError')} ({invalidCount})
         </div>
       )}
@@ -75,22 +75,22 @@ export function ImportReviewStep({
         ))}
       </datalist>
 
-      <div className="border border-slate-200 rounded-lg overflow-hidden max-h-80 overflow-y-auto">
+      <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-auto max-h-80">
         <table className="w-full text-xs text-left">
-          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0 z-10">
+          <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 sticky top-0 z-10">
             <tr>
               <th className="py-2 px-2 w-8">#</th>
               {!isSingleChecklistMode && (
-                <th className="py-2 px-2 w-28">{t('importField_kind')}</th>
+                <th className="py-2 px-2 min-w-[136px]">{t('importField_kind')}</th>
               )}
-              <th className="py-2 px-2">{t('importField_title')} *</th>
-              <th className="py-2 px-2 w-44">{t('importField_suite_path')}</th>
-              <th className="py-2 px-2 w-28">{t('importField_priority')}</th>
-              <th className="py-2 px-2 w-28">{t('importEditStepsBtn')}</th>
+              <th className="py-2 px-2 min-w-[180px]">{t('importField_title')} *</th>
+              <th className="py-2 px-2 min-w-[176px]">{t('importField_suite_path')}</th>
+              <th className="py-2 px-2 min-w-[144px]">{t('importField_priority')}</th>
+              <th className="py-2 px-2 w-24">{t('importEditStepsBtn')}</th>
               <th className="py-2 px-2 w-9"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {items.map((item, idx) => {
               const isExpanded = expandedIdx === idx;
               const isTitleEmpty = item.title.trim().length === 0;
@@ -99,8 +99,8 @@ export function ImportReviewStep({
 
               return (
                 <React.Fragment key={idx}>
-                  <tr className="hover:bg-slate-50/70">
-                    <td className="py-1.5 px-2 text-slate-400">{idx + 1}</td>
+                  <tr className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="py-1.5 px-2 text-slate-400 dark:text-slate-500">{idx + 1}</td>
                     {!isSingleChecklistMode && (
                       <td className="py-1.5 px-2">
                         <AppSelect
@@ -140,17 +140,21 @@ export function ImportReviewStep({
                       </td>
                     )}
                     <td className="py-1.5 px-2">
-                      <input
+                      <Input
+                        uiSize="sm"
                         type="text"
                         value={item.title}
                         onChange={(e) => updateItem(idx, { title: e.target.value })}
-                        className={`w-full px-2 py-1 rounded border ${
-                          isTitleEmpty ? 'border-rose-400 bg-rose-50' : 'border-slate-300 bg-white'
-                        }`}
+                        className={
+                          isTitleEmpty
+                            ? 'border-rose-400 bg-rose-50 dark:bg-rose-500/15 dark:border-rose-500/50'
+                            : ''
+                        }
                       />
                     </td>
                     <td className="py-1.5 px-2">
-                      <input
+                      <Input
+                        uiSize="sm"
                         type="text"
                         list="testfed-import-suites"
                         value={item.suitePath ?? ''}
@@ -158,7 +162,6 @@ export function ImportReviewStep({
                         onChange={(e) =>
                           updateItem(idx, { suitePath: e.target.value || null })
                         }
-                        className="w-full px-2 py-1 rounded border border-slate-300 bg-white"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -181,7 +184,7 @@ export function ImportReviewStep({
                       <button
                         type="button"
                         onClick={() => setExpandedIdx(isExpanded ? null : idx)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
                         {isExpanded ? (
                           <ChevronDown className="w-3 h-3" />
@@ -195,7 +198,7 @@ export function ImportReviewStep({
                       <button
                         type="button"
                         onClick={() => removeItem(idx)}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -203,16 +206,17 @@ export function ImportReviewStep({
                   </tr>
 
                   {isExpanded && (
-                    <tr className="bg-slate-50/90">
+                    <tr className="bg-slate-50/90 dark:bg-slate-800/50">
                       <td colSpan={isSingleChecklistMode ? 6 : 7} className="p-3 space-y-2">
                         {item.kind === 'case' ? (
                           <>
                             {item.steps.map((s, sIdx) => (
                               <div key={sIdx} className="grid grid-cols-12 gap-2 items-center">
-                                <span className="col-span-1 text-slate-400 text-right">
+                                <span className="col-span-1 text-slate-400 dark:text-slate-500 text-right">
                                   #{sIdx + 1}
                                 </span>
-                                <input
+                                <Input
+                                  uiSize="sm"
                                   type="text"
                                   value={s.action}
                                   placeholder={t('importStepActionPlaceholder')}
@@ -222,9 +226,10 @@ export function ImportReviewStep({
                                     );
                                     updateItem(idx, { steps });
                                   }}
-                                  className="col-span-5 px-2 py-1 rounded border border-slate-300 bg-white"
+                                  className="col-span-5"
                                 />
-                                <input
+                                <Input
+                                  uiSize="sm"
                                   type="text"
                                   value={s.expectedResult}
                                   placeholder={t('importStepExpectedPlaceholder')}
@@ -234,7 +239,7 @@ export function ImportReviewStep({
                                     );
                                     updateItem(idx, { steps });
                                   }}
-                                  className="col-span-5 px-2 py-1 rounded border border-slate-300 bg-white"
+                                  className="col-span-5"
                                 />
                                 <button
                                   type="button"
@@ -243,7 +248,7 @@ export function ImportReviewStep({
                                       steps: item.steps.filter((_, i) => i !== sIdx),
                                     })
                                   }
-                                  className="col-span-1 p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  className="col-span-1 p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -256,7 +261,7 @@ export function ImportReviewStep({
                                   steps: [...item.steps, { action: '', expectedResult: '' }],
                                 })
                               }
-                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
                               <span>{t('importAddStepBtn')}</span>
@@ -266,7 +271,8 @@ export function ImportReviewStep({
                           <>
                             {item.checklistItems.map((c, cIdx) => (
                               <div key={cIdx} className="grid grid-cols-12 gap-2 items-center">
-                                <input
+                                <Input
+                                  uiSize="sm"
                                   type="text"
                                   value={c.section ?? ''}
                                   placeholder={t('importChecklistSectionPlaceholder')}
@@ -278,9 +284,10 @@ export function ImportReviewStep({
                                     );
                                     updateItem(idx, { checklistItems });
                                   }}
-                                  className="col-span-3 px-2 py-1 rounded border border-slate-300 bg-white"
+                                  className="col-span-3"
                                 />
-                                <input
+                                <Input
+                                  uiSize="sm"
                                   type="text"
                                   value={c.title}
                                   placeholder={t('importStepActionPlaceholder')}
@@ -290,9 +297,10 @@ export function ImportReviewStep({
                                     );
                                     updateItem(idx, { checklistItems });
                                   }}
-                                  className="col-span-5 px-2 py-1 rounded border border-slate-300 bg-white"
+                                  className="col-span-5"
                                 />
-                                <input
+                                <Input
+                                  uiSize="sm"
                                   type="text"
                                   value={c.expectedHint ?? ''}
                                   placeholder={t('importChecklistHintPlaceholder')}
@@ -304,7 +312,7 @@ export function ImportReviewStep({
                                     );
                                     updateItem(idx, { checklistItems });
                                   }}
-                                  className="col-span-3 px-2 py-1 rounded border border-slate-300 bg-white"
+                                  className="col-span-3"
                                 />
                                 <button
                                   type="button"
@@ -315,7 +323,7 @@ export function ImportReviewStep({
                                       ),
                                     })
                                   }
-                                  className="col-span-1 p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                  className="col-span-1 p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -331,7 +339,7 @@ export function ImportReviewStep({
                                   ],
                                 })
                               }
-                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
                               <span>{t('importAddStepBtn')}</span>

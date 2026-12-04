@@ -15,8 +15,7 @@ import type {
 } from '../types';
 import { ImportMappingStep } from './ImportMappingStep';
 import { ImportReviewStep } from './ImportReviewStep';
-import { AppSelect } from './ui/Select';
-import { AutoTextarea } from './ui/Textarea';
+import { AppSelect, AutoTextarea, Button } from './ui';
 
 const SAMPLE_MD = `# Auth & Login
 
@@ -315,15 +314,15 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
         : Boolean(xlsxBase64);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 flex items-center justify-center p-3">
       <div
-        className={`bg-white rounded-xl shadow-xl border border-slate-200 w-full max-h-[92vh] flex flex-col ${
+        className={`bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-h-[92vh] flex flex-col ${
           hasStep3 && wizardStep >= 2 ? 'max-w-5xl' : 'max-w-2xl'
         }`}
       >
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-semibold text-slate-900">{t('csvImportTitle')}</h2>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('csvImportTitle')}</h2>
             {!summary && isTabular && (
               <div className="hidden sm:flex items-center gap-1.5 text-xs">
                 {([1, 2, 3] as const).map((s) => (
@@ -333,8 +332,8 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                       wizardStep === s
                         ? 'bg-indigo-600 text-white'
                         : wizardStep > s
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     {t(
@@ -352,7 +351,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -360,47 +359,43 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
 
         <div className="p-5 overflow-y-auto space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-sm">
               {error}
             </div>
           )}
 
           {summary ? (
-            <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2 text-sm">
+            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200 space-y-2 text-sm">
               <div className="font-semibold">{t('csvDone')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
-                <div className="p-2 rounded bg-white/80">
-                  <div className="text-slate-500">{t('csvCreatedCases')}</div>
-                  <div className="font-bold text-base">{summary.createdCases}</div>
+                <div className="p-2 rounded bg-white/80 dark:bg-slate-900/70">
+                  <div className="text-slate-500 dark:text-slate-400">{t('csvCreatedCases')}</div>
+                  <div className="font-bold text-base text-slate-900 dark:text-slate-100">{summary.createdCases}</div>
                 </div>
-                <div className="p-2 rounded bg-white/80">
-                  <div className="text-slate-500">{t('csvCreatedChecklists')}</div>
-                  <div className="font-bold text-base">{summary.createdChecklists}</div>
+                <div className="p-2 rounded bg-white/80 dark:bg-slate-900/70">
+                  <div className="text-slate-500 dark:text-slate-400">{t('csvCreatedChecklists')}</div>
+                  <div className="font-bold text-base text-slate-900 dark:text-slate-100">{summary.createdChecklists}</div>
                 </div>
-                <div className="p-2 rounded bg-white/80">
-                  <div className="text-slate-500">{t('csvUpdatedItems')}</div>
-                  <div className="font-bold text-base">{summary.updatedItems}</div>
+                <div className="p-2 rounded bg-white/80 dark:bg-slate-900/70">
+                  <div className="text-slate-500 dark:text-slate-400">{t('csvUpdatedItems')}</div>
+                  <div className="font-bold text-base text-slate-900 dark:text-slate-100">{summary.updatedItems}</div>
                 </div>
-                <div className="p-2 rounded bg-white/80">
-                  <div className="text-slate-500">{t('csvCreatedSuites')}</div>
-                  <div className="font-bold text-base">{summary.createdSuites}</div>
+                <div className="p-2 rounded bg-white/80 dark:bg-slate-900/70">
+                  <div className="text-slate-500 dark:text-slate-400">{t('csvCreatedSuites')}</div>
+                  <div className="font-bold text-base text-slate-900 dark:text-slate-100">{summary.createdSuites}</div>
                 </div>
               </div>
               <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-1.5 rounded-md bg-emerald-700 text-white text-xs font-medium cursor-pointer"
-                >
+                <Button size="sm" variant="success" onClick={onClose}>
                   {t('close')}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <>
               {(wizardStep === 1 || !hasStep3) && (
                 <>
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+                  <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5 text-xs font-medium">
                     {(['csv', 'xlsx', 'md', 'json'] as const).map((tab) => (
                       <button
                         key={tab}
@@ -410,10 +405,10 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                           resetWizardState();
                           setError(null);
                         }}
-                        className={`px-3 py-1 rounded-md cursor-pointer ${
+                        className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
                           formatTab === tab
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
                         {t(
@@ -431,7 +426,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
 
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                         {t('csvChooseFile')}
                       </label>
                       <label
@@ -444,14 +439,14 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                             target: { files: [file] },
                           } as unknown as React.ChangeEvent<HTMLInputElement>);
                         }}
-                        className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 hover:bg-indigo-100/70 transition cursor-pointer"
+                        className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-indigo-400 dark:border-indigo-500/60 bg-indigo-50/70 dark:bg-indigo-500/10 hover:bg-indigo-100/70 dark:hover:bg-indigo-500/15 transition cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
                             <Upload className="w-5 h-5" />
                           </div>
                           <div>
-                            <div className="text-sm font-semibold text-indigo-950">
+                            <div className="text-sm font-semibold text-indigo-950 dark:text-indigo-100">
                               {t('importDropzonePrimary')} (
                               {formatTab === 'json'
                                 ? '.json'
@@ -462,7 +457,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                                     : '.csv'}
                               )
                             </div>
-                            <div className="text-xs text-indigo-700/80">
+                            <div className="text-xs text-indigo-700/80 dark:text-indigo-300/80">
                               {xlsxFileName && formatTab === 'xlsx'
                                 ? `${t('xlsxSelectedFile')}: ${xlsxFileName}`
                                 : t('importDropzoneSub')}
@@ -490,7 +485,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {t('csvMode')}
                       </label>
                       <AppSelect
@@ -508,13 +503,13 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                   {formatTab === 'csv' ? (
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-medium text-slate-700">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                           {t('csvOrPaste')}
                         </label>
                         <button
                           type="button"
                           onClick={handleInsertSample}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                         >
                           <FileSpreadsheet className="w-3.5 h-3.5" />
                           <span>{t('csvInsertSample')}</span>
@@ -535,13 +530,13 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                   ) : formatTab === 'md' ? (
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-medium text-slate-700">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                           {t('mdPasteLabel')}
                         </label>
                         <button
                           type="button"
                           onClick={handleInsertSampleMd}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                         >
                           <FileSpreadsheet className="w-3.5 h-3.5" />
                           <span>{t('insertSampleMd')}</span>
@@ -561,7 +556,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                     </div>
                   ) : formatTab === 'json' ? (
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                         {t('jsonOrPaste')}
                       </label>
                       <AutoTextarea
@@ -574,10 +569,10 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                       />
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+                    <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                       <div>{t('xlsxFileHint')}</div>
                       {xlsxFileName && (
-                        <div className="font-medium text-slate-800">
+                        <div className="font-medium text-slate-800 dark:text-slate-100">
                           {t('xlsxSelectedFile')}: {xlsxFileName} (
                           {Math.max(1, Math.round(xlsxSizeBytes / 1024))} KB)
                         </div>
@@ -635,62 +630,53 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                 />
               )}
 
-              <div className="pt-2 flex flex-wrap justify-between gap-2 border-t border-slate-100">
+              <div className="pt-2 flex flex-wrap justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
                 <div>
                   {hasStep3 && wizardStep > 1 && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
                       disabled={loading}
                       onClick={() => {
                         setError(null);
                         setWizardStep(wizardStep === 3 ? (isMd ? 1 : 2) : 1);
                       }}
-                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                     >
                       {t('importBack')}
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 <div className="flex gap-2">
                   {formatTab === 'json' ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       onClick={handleImport}
                       disabled={loading || !jsonText.trim()}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                     >
                       {loading ? '...' : t('csvImportBtn')}
-                    </button>
+                    </Button>
                   ) : wizardStep === 1 ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       onClick={isMd ? handlePreviewMd : handleGoToMapping}
                       disabled={loading || !canStep1Proceed}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                     >
                       {loading ? '...' : t(isMd ? 'importNextReview' : 'importNextMapping')}
-                    </button>
+                    </Button>
                   ) : wizardStep === 2 ? (
-                    <button
-                      type="button"
-                      onClick={handleGoToReview}
-                      disabled={loading}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                    >
+                    <Button variant="primary" onClick={handleGoToReview} disabled={loading}>
                       {loading ? '...' : t('importNextReview')}
-                    </button>
+                    </Button>
                   ) : (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       onClick={handleImport}
                       disabled={loading || editableItems.length === 0 || hasEmptyEditableTitle}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                     >
                       {loading
                         ? '...'
                         : `${t('csvImportBtn')} (${preview?.parsedItemsCount ?? editableItems.length})`}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
