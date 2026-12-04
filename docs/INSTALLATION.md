@@ -1,6 +1,6 @@
 # Установка, настройка и эксплуатация Testfed
 
-> **Актуально для версии:** `v0.7.0`
+> **Актуально для версии:** `v0.8.0`
 > Документ обновляется при каждом изменении параметров запуска, переменных окружения или инфраструктуры.
 
 ---
@@ -134,6 +134,15 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 4. **Ограничение SSRF для трекеров:** задайте `INTEGRATION_ALLOWED_HOSTS=youtrack.company.com,jira.company.com`, чтобы запретить запросы к другим хостам из настроек интеграции. Для YouTrack используйте постоянный токен (`perm:...`) с правами на чтение проектов/полей и создание задач; обязательные кастомные поля проекта (`System` и др.) Testfed подгружает автоматически при создании бага.
 5. **Сетевой доступ (VPN / Firewall):** ограничьте доступ к портам `80/443` корпоративным VPN или подсетью офиса, а порт БД (`5432`) никогда не публикуйте в сеть.
 
+### Production-деплой с автоматическим HTTPS (`docker-compose.prod.yml`)
+Для командного сервера используйте готовый продакшн-стек (PostgreSQL 16 + `AUTH_MODE=multi-user` + Caddy 2 авто-HTTPS + ежедневные автобэкапы):
+1. Скопируйте [`.env.prod.example`](../.env.prod.example) в `.env` и заполните `TESTFED_DOMAIN`, `APP_BASE_URL`, `POSTGRES_PASSWORD` и `ENCRYPTION_KEY`.
+2. Запустите стек:
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+3. Для автобэкапов с ротацией используются переменные `BACKUP_SCHEDULE_HOURS` (по умолчанию `24`), `BACKUP_RETENTION_COUNT` (по умолчанию `14`) и `BACKUP_DIR` (или CLI `pnpm backup -- --rotate`).
+
 ---
 
 ## 5. Сценарий 3: Linux-сервер без Docker (`systemd` + Nginx)
@@ -227,7 +236,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 ### Проверка работоспособности и тесты
 ```bash
 curl http://127.0.0.1:3000/api/v1/health
-# Ответ: {"status":"ok","version":"0.7.0","dbDialect":"sqlite","authMode":"single-user"}
+# Ответ: {"status":"ok","version":"0.8.0","dbDialect":"sqlite","authMode":"single-user"}
 
 pnpm typecheck          # проверка TypeScript
 pnpm test               # все unit- и интеграционные тесты

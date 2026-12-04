@@ -5,6 +5,22 @@
 
 ---
 
+## [0.8.0] - 2026-12-04
+
+### Добавлено и улучшено (Added & Changed)
+- **Тест-планы (Milestones / Релизы) и сравнение прогонов (Run Diff):**
+  - Добавлена миграция [`010_test_plans.ts`](apps/server/src/db/migrations/010_test_plans.ts) (таблица `test_plans` и колонка `plan_id` на `test_runs`) и сервис [`testPlansService.ts`](apps/server/src/services/testPlansService.ts).
+  - Реализованы эндпоинты [`runs.ts`](apps/server/src/routes/runs.ts): `GET/POST /api/v1/projects/:projectId/plans`, `PATCH/DELETE /api/v1/plans/:planId` и `GET /api/v1/projects/:projectId/runs/compare`.
+  - В [`RunsPage.tsx`](apps/web/src/pages/RunsPage.tsx) добавлены панель тест-планов с агрегированным прогрессом и фильтром, привязка прогона к тест-плану при создании и модальное окно **«Сравнить прогоны»** (регрессии / исправлено / добавлено / удалено).
+- **Прямые ссылки (Deep links), уведомления о закрытии прогона и автобэкапы по расписанию:**
+  - Добавлена миграция [`009_alert_run_closed.ts`](apps/server/src/db/migrations/009_alert_run_closed.ts) (`trigger_on_run_closed`) и функция `dispatchRunClosedAlerts` в [`automationAlertsService.ts`](apps/server/src/services/automationAlertsService.ts) (Slack / Telegram / Generic Webhook срабатывает при закрытии прогона).
+  - Поддержка `?item=` в [`App.tsx`](apps/web/src/App.tsx), [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) и [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx), кнопки копирования ссылки в [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) и `RunnerPage`, а также автоподстановка deep links в описание бага YouTrack / Jira ([`integrations.ts`](apps/server/src/routes/integrations.ts)).
+  - В [`backupService.ts`](apps/server/src/services/backupService.ts), [`index.ts`](apps/server/src/index.ts) и [`backup.ts`](apps/server/src/scripts/backup.ts) добавлены планировщик автобэкапов (`BACKUP_SCHEDULE_HOURS`, `BACKUP_RETENTION_COUNT`, `BACKUP_DIR`), ротация архивов (`pnpm backup -- --rotate`) и `pg_dump` для PostgreSQL.
+- **Production Deploy Pack:**
+  - Добавлены [`docker-compose.prod.yml`](docker-compose.prod.yml) (PostgreSQL 16 + `AUTH_MODE=multi-user` + Caddy 2 с автоматическим HTTPS), [`deploy/Caddyfile`](deploy/Caddyfile) и [`.env.prod.example`](.env.prod.example).
+
+---
+
 ## [0.7.0] - 2026-12-04
 
 ### Добавлено и улучшено (Added & Changed)
