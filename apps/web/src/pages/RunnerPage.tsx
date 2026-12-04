@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { Button, Card, Dialog, Input } from '../components/ui';
 import { AppSelect } from '../components/ui/Select';
 import { AutoTextarea } from '../components/ui/Textarea';
 import { useI18n } from '../i18n';
@@ -26,11 +27,11 @@ interface RunnerPageProps {
 }
 
 const STATUS_STYLE: Record<RunItemStatus, string> = {
-  untested: 'bg-slate-100 text-slate-700',
-  passed: 'bg-emerald-100 text-emerald-800',
-  failed: 'bg-rose-100 text-rose-800',
-  blocked: 'bg-amber-100 text-amber-800',
-  skipped: 'bg-slate-200 text-slate-700',
+  untested: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  passed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300',
+  failed: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300',
+  blocked: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+  skipped: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
 };
 
 export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
@@ -540,11 +541,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   return (
     <div className="space-y-4">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-indigo-600 cursor-pointer"
+          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
         >
           {t('projects')}
         </button>
@@ -552,48 +553,48 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-          className="hover:text-indigo-600 cursor-pointer"
+          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
         >
           {t('testRuns')}
         </button>
         <span>/</span>
-        <span className="font-medium text-slate-700 truncate">{run.title}</span>
+        <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{run.title}</span>
       </div>
 
       {/* Header */}
       {isViewerSandbox && (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
           <span>{t('viewerSandboxBanner')}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="px-2.5 py-1 rounded-md bg-white border border-amber-300 font-medium hover:bg-amber-100 cursor-pointer shrink-0"
+            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/40 font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20 cursor-pointer shrink-0"
           >
             {t('viewerSandboxReset')}
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+      <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900">{run.title}</h1>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">{run.title}</h1>
               {run.environment && (
-                <div className="text-xs text-slate-500">{run.environment}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">{run.environment}</div>
               )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700">
+            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
               {progressPct}% {t('progressCompleted')}
             </span>
             {canWrite && (run.stats.failed > 0 || run.stats.blocked > 0) && (
@@ -601,7 +602,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 type="button"
                 disabled={rerunning}
                 onClick={handleRerunFailed}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/25 cursor-pointer disabled:opacity-50"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span className="sm:hidden">{t('rerunFailedShort')}</span>
@@ -612,7 +613,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               href={api.runReportHtmlUrl(runId)}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <span className="sm:hidden">{t('htmlReportShort')}</span>
               <span className="hidden sm:inline">{t('htmlReport')}</span>
@@ -621,7 +622,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               <button
                 type="button"
                 onClick={toggleRunStatus}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {isClosed ? <RotateCcw className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                 <span className="sm:hidden">{isClosed ? t('reopenRunShort') : t('closeRunShort')}</span>
@@ -631,7 +632,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           </div>
         </div>
 
-        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+        <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
           <div
             className="bg-emerald-500"
             style={{ width: `${(run.stats.passed / total) * 100}%` }}
@@ -659,17 +660,17 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
                 filter === f
                   ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               {f === 'all' ? `${t('all')} (${run.stats.total})` : `${t(f)} (${run.stats[f]})`}
             </button>
           ))}
         </div>
-      </div>
+      </Card>
 
       {actionError && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
           {actionError}
         </div>
       )}
@@ -681,15 +682,15 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         const nextItem =
           curIdx >= 0 && curIdx < filteredItems.length - 1 ? filteredItems[curIdx + 1] : undefined;
         return (
-          <div className="md:hidden flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 p-1.5">
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0">
+          <div className="md:hidden flex items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-1.5">
+            <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setMobileTab('test')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                   mobileTab === 'test'
-                    ? 'bg-white text-indigo-700 shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 {t('runnerTabTest')}
@@ -699,8 +700,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 onClick={() => setMobileTab('list')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                   mobileTab === 'list'
-                    ? 'bg-white text-indigo-700 shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 {t('runnerTabList')} ({filteredItems.length})
@@ -711,19 +712,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 type="button"
                 disabled={!prevItem}
                 onClick={() => prevItem && selectItem(prevItem)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer"
                 aria-label={t('prevShort')}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-mono font-medium text-slate-600 px-1.5">
+              <span className="text-xs font-mono font-medium text-slate-600 dark:text-slate-400 px-1.5">
                 {curIdx >= 0 ? `${curIdx + 1}/${filteredItems.length}` : `0/${filteredItems.length}`}
               </span>
               <button
                 type="button"
                 disabled={!nextItem}
                 onClick={() => nextItem && selectItem(nextItem)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer"
                 aria-label={t('nextShort')}
               >
                 <ChevronRight className="w-4 h-4" />
@@ -750,12 +751,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               }}
               className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
                 selectedItem?.id === it.id
-                  ? 'bg-indigo-50/70 border-indigo-400'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
+                  ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-400 dark:border-indigo-500'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="font-mono text-xs font-semibold text-indigo-700">
+                <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                   {it.snapshot.code}
                 </span>
                 <span
@@ -766,7 +767,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   {t(it.status)}
                 </span>
               </div>
-              <div className="text-sm font-medium text-slate-900 line-clamp-2">
+              <div className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">
                 {it.snapshot.title}
               </div>
             </button>
@@ -774,15 +775,15 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         </div>
 
         {selectedItem && (
-        <div
+        <Card
           className={`${
             mobileTab === 'test' ? 'block' : 'hidden'
-          } md:block md:col-span-8 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4`}
+          } md:block md:col-span-8 p-4 sm:p-5 space-y-4`}
         >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
                     {selectedItem.snapshot.code}
                   </span>
                   <span
@@ -793,7 +794,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     {t(selectedItem.status)}
                   </span>
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                   {selectedItem.snapshot.title}
                 </h2>
               </div>
@@ -807,7 +808,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     }
                     selectItem(nextUntestedItem);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-medium hover:bg-indigo-100 cursor-pointer shrink-0"
+                  className="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer shrink-0"
                 >
                   <span className="sm:hidden">{t('nextShort')}</span>
                   <span className="hidden sm:inline">{t('nextUntested')}</span>
@@ -815,7 +816,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               )}
             </div>
             {selectedItem.snapshot.preconditions && (
-              <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+              <div className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
                 <span className="font-semibold">{t('preconditions')}: </span>
                 {selectedItem.snapshot.preconditions}
               </div>
@@ -832,18 +833,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       onClick={() => updateStatus(selectedItem, st)}
                       className={`py-2.5 px-3 rounded-lg text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         selectedItem.status === st
-                          ? 'ring-2 ring-indigo-500 ' + STATUS_STYLE[st]
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          ? 'ring-2 ring-indigo-500 border-transparent ' + STATUS_STYLE[st]
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span>{t(st)}</span>
-                      <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/5 border border-black/10 text-slate-500">
+                      <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/15 text-slate-500 dark:text-slate-400">
                         {idx + 1}
                       </kbd>
                     </button>
                   ))}
                 </div>
-                <div className="hidden lg:block text-[11px] text-slate-400">
+                <div className="hidden lg:block text-[11px] text-slate-400 dark:text-slate-500">
                   {t('runnerHotkeysHint')}
                 </div>
               </div>
@@ -853,19 +854,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             {selectedItem.snapshot.kind === 'case' &&
               selectedItem.snapshot.steps.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t('steps')}
                   </div>
                   {selectedItem.snapshot.steps.map((s, idx) => (
                     <div
                       key={s.id}
-                      className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-sm space-y-1"
+                      className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm space-y-1"
                     >
-                      <div className="font-medium text-slate-900">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
                         {idx + 1}. {s.action}
                       </div>
                       {s.expectedResult && (
-                        <div className="text-xs text-slate-600">
+                        <div className="text-xs text-slate-600 dark:text-slate-400">
                           → {s.expectedResult}
                         </div>
                       )}
@@ -878,7 +879,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             {selectedItem.snapshot.kind === 'checklist' &&
               selectedItem.snapshot.checklistItems.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t('checklistItems')}
                   </div>
                   {selectedItem.snapshot.checklistItems.map((ci) => {
@@ -891,7 +892,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     return (
                       <div
                         key={ci.id}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
                       >
                         <div className="flex items-start gap-3 min-w-0 flex-1">
                           {canInteractiveMark && (
@@ -909,7 +910,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                               className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                                 isPassed
                                   ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white border-slate-300 text-slate-300 hover:border-emerald-400 hover:text-emerald-500'
+                                  : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-300 dark:text-slate-600 hover:border-emerald-400 hover:text-emerald-500'
                               }`}
                             >
                               <Check className="w-6 h-6 stroke-[2.5]" />
@@ -918,7 +919,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           <div className="min-w-0 flex-1 pt-0.5">
                             <div className="flex flex-wrap items-baseline gap-1.5">
                               {ci.section && (
-                                <span className="text-[11px] font-semibold text-indigo-600 uppercase">
+                                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase">
                                   [{ci.section}]
                                 </span>
                               )}
@@ -926,19 +927,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                                 <button
                                   type="button"
                                   onClick={() => toggleChecklistHint(ci.id)}
-                                  className="text-left text-sm font-medium text-slate-900 hover:text-indigo-700 cursor-pointer"
+                                  className="text-left text-sm font-medium text-slate-900 dark:text-slate-100 hover:text-indigo-700 dark:hover:text-indigo-400 cursor-pointer"
                                 >
                                   {ci.title}
                                 </button>
                               ) : (
-                                <span className="text-sm font-medium text-slate-900">{ci.title}</span>
+                                <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{ci.title}</span>
                               )}
                               {hasHint && (
                                 <button
                                   type="button"
                                   onClick={() => toggleChecklistHint(ci.id)}
                                   aria-expanded={isHintExpanded}
-                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                                 >
                                   <span>{isHintExpanded ? t('detailsHide') : t('detailsShow')}</span>
                                   <ChevronDown
@@ -948,7 +949,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                               )}
                             </div>
                             {hasHint && isHintExpanded && (
-                              <div className="text-xs text-slate-600 mt-1.5 pt-1.5 border-t border-slate-200/80 whitespace-pre-wrap break-words">
+                              <div className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 pt-1.5 border-t border-slate-200/80 dark:border-slate-700/80 whitespace-pre-wrap break-words">
                                 {ci.expectedHint}
                               </div>
                             )}
@@ -964,7 +965,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                                 className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 rounded-lg text-xs font-medium border cursor-pointer text-center ${
                                   subStatus === st
                                     ? STATUS_STYLE[st] + ' border-current'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                                 }`}
                               >
                                 {st === 'failed'
@@ -991,7 +992,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               )}
 
             {/* Actual result & comment */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
+            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <AutoTextarea
                   minHeightPx={72}
@@ -1015,12 +1016,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   <button
                     type="button"
                     onClick={() => saveNotes(selectedItem)}
-                    className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-900 cursor-pointer"
+                    className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-medium hover:bg-slate-900 dark:hover:bg-slate-600 cursor-pointer"
                   >
                     {t('saveResult')}
                   </button>
                   {notesSaved && (
-                    <span className="text-xs font-medium text-emerald-700">
+                    <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       {t('savedFeedback')}
                     </span>
                   )}
@@ -1029,13 +1030,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             </div>
 
             {/* Attachments */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
+            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {t('attachments')}
                 </div>
                 {editable && (
-                  <label className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
                     <Paperclip className="w-3.5 h-3.5" />
                     <span>{uploadingFile ? t('uploading') : t('attachFile')}</span>
                     <input
@@ -1056,30 +1057,30 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     return (
                       <div
                         key={att.id}
-                        className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2"
+                        className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2"
                       >
                         <a
                           href={att.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-2 min-w-0 flex-1 hover:text-indigo-700"
+                          className="flex items-center gap-2 min-w-0 flex-1 hover:text-indigo-700 dark:hover:text-indigo-400"
                         >
                           {isImage ? (
                             <img
                               src={att.url}
                               alt={att.fileName}
-                              className="w-10 h-10 object-cover rounded border border-slate-200 shrink-0 bg-white"
+                              className="w-10 h-10 object-cover rounded border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
                             />
                           ) : (
-                            <span className="w-10 h-10 rounded border border-slate-200 bg-white flex items-center justify-center shrink-0 text-slate-500">
+                            <span className="w-10 h-10 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
                               <FileText className="w-4 h-4" />
                             </span>
                           )}
                           <div className="min-w-0">
-                            <div className="text-xs font-medium text-slate-800 truncate">
+                            <div className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                               {att.fileName}
                             </div>
-                            <div className="text-[11px] text-slate-400">
+                            <div className="text-[11px] text-slate-400 dark:text-slate-500">
                               {Math.max(1, Math.round(att.sizeBytes / 1024))} KB
                             </div>
                           </div>
@@ -1088,7 +1089,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           <button
                             type="button"
                             onClick={() => setConfirmAttachmentId(att.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1101,16 +1102,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             </div>
 
             {/* Linked issues */}
-            <div className="space-y-2 pt-2 border-t border-slate-200">
+            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {t('linkedIssues')}
                 </div>
                 {editable && integrations.length > 0 && (
                   <button
                     type="button"
                     onClick={() => openBugModal(selectedItem)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium hover:bg-rose-100 cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/25 cursor-pointer"
                   >
                     <Bug className="w-3.5 h-3.5" />
                     <span>{t('createBugBtn')}</span>
@@ -1122,24 +1123,24 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   {selectedItem.issueLinks.map((link) => (
                     <div
                       key={link.id}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-xs"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs"
                     >
-                      <Link2 className="w-3 h-3 text-slate-500" />
-                      <span className="uppercase text-[10px] text-slate-500">{link.provider}</span>
+                      <Link2 className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                      <span className="uppercase text-[10px] text-slate-500 dark:text-slate-400">{link.provider}</span>
                       {link.externalUrl ? (
                         <a
                           href={link.externalUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-semibold text-indigo-700 hover:underline"
+                          className="font-semibold text-indigo-700 dark:text-indigo-300 hover:underline"
                         >
                           {link.externalKey}
                         </a>
                       ) : (
-                        <span className="font-semibold text-slate-800">{link.externalKey}</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{link.externalKey}</span>
                       )}
                       {link.cachedStatus && (
-                        <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-medium text-slate-700 border border-slate-200">
+                        <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 text-[10px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                           {link.cachedStatus}
                         </span>
                       )}
@@ -1148,7 +1149,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           type="button"
                           title={t('syncStatus')}
                           onClick={() => handleSyncIssue(link.id)}
-                          className="text-slate-400 hover:text-indigo-600 cursor-pointer"
+                          className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
                         >
                           <RefreshCw className="w-3 h-3" />
                         </button>
@@ -1162,7 +1163,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                               setStatusFeedback(null);
                               setStatusLinkId((prev) => (prev === link.id ? null : link.id));
                             }}
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-medium cursor-pointer"
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-[10px] font-medium cursor-pointer"
                           >
                             <ArrowUpRight className="w-3 h-3" />
                             <span>{t('pushStatusBtn')}</span>
@@ -1172,7 +1173,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         <button
                           type="button"
                           onClick={() => setConfirmIssueId(link.id)}
-                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                          className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1183,7 +1184,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               )}
 
               {statusFeedback && (
-                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs">
                   {statusFeedback}
                 </div>
               )}
@@ -1191,16 +1192,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               {statusLinkId && (
                 <form
                   onSubmit={(e) => handlePushIssueStatus(e, statusLinkId)}
-                  className="p-3 rounded-lg bg-indigo-50/60 border border-indigo-200 space-y-2.5"
+                  className="p-3 rounded-lg bg-indigo-50/60 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-indigo-900">
+                    <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
                       {t('pushStatusTitle')}
                     </span>
                     <button
                       type="button"
                       onClick={() => setStatusLinkId(null)}
-                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -1214,7 +1215,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
                           targetRemoteStatus === preset
                             ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         {preset}
@@ -1222,23 +1223,25 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-2 items-center">
-                    <input
+                    <Input
                       type="text"
+                      uiSize="sm"
                       required
                       value={targetRemoteStatus}
                       onChange={(e) => setTargetRemoteStatus(e.target.value)}
                       placeholder={t('pushStatusTarget')}
-                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                      className="flex-1 min-w-[180px] text-xs"
                     />
-                    <button
+                    <Button
                       type="submit"
+                      variant="primary"
+                      size="xs"
                       disabled={pushingStatus}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                     >
                       {pushingStatus ? '...' : t('pushStatusSubmit')}
-                    </button>
+                    </Button>
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={includeNotesInStatus}
@@ -1264,27 +1267,29 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         { value: 'jira', label: 'Jira' },
                         { value: 'generic', label: 'URL' },
                       ]}
-                      className="w-28 shrink-0"
+                      className="w-32 shrink-0"
                     />
-                    <input
+                    <Input
                       type="text"
+                      uiSize="sm"
                       value={issueKey}
                       onChange={(e) => setIssueKey(e.target.value)}
                       placeholder={t('issueKeyShortPlaceholder')}
-                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-0 sm:w-36 sm:flex-none"
+                      className="min-h-[40px] sm:min-h-0 text-xs flex-1 min-w-0 sm:w-36 sm:flex-none"
                     />
                   </div>
                   <div className="flex gap-2 flex-1 min-w-0">
-                    <input
+                    <Input
                       type="url"
+                      uiSize="sm"
                       value={issueUrl}
                       onChange={(e) => setIssueUrl(e.target.value)}
                       placeholder={t('issueUrlPlaceholder')}
-                      className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs flex-1 min-w-0"
+                      className="min-h-[40px] sm:min-h-0 text-xs flex-1 min-w-0"
                     />
                     <button
                       type="submit"
-                      className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium hover:bg-slate-50 cursor-pointer shrink-0"
+                      className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                     >
                       {t('addIssue')}
                     </button>
@@ -1292,19 +1297,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 </form>
               )}
               {editable && integrations.length === 0 && (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {t('noIntegrationHint')}{' '}
                   <button
                     type="button"
                     onClick={() => onNavigate('/settings')}
-                    className="text-indigo-600 hover:underline cursor-pointer"
+                    className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                   >
                     {t('settings')}
                   </button>
                 </p>
               )}
             </div>
-          </div>
+          </Card>
         )}
       </div>
 
@@ -1333,21 +1338,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         }}
       />
 
-      {bugModalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-3">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">{t('createBugTitle')}</h3>
-              <button
-                type="button"
-                onClick={() => setBugModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {selectedItem && (
+        <Dialog
+          open={bugModalOpen}
+          onOpenChange={setBugModalOpen}
+          title={t('createBugTitle')}
+          maxWidthClass="max-w-lg"
+        >
+          <div className="space-y-4">
             {bugError && (
-              <div className="p-2.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+              <div className="p-2.5 rounded bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
                 {bugError}
               </div>
             )}
@@ -1367,19 +1367,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 />
               )}
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('bugTitleLabel')}
                 </label>
-                <input
+                <Input
                   type="text"
                   required
                   value={bugTitle}
                   onChange={(e) => setBugTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('bugDescLabel')}
                 </label>
                 <AutoTextarea
@@ -1391,9 +1390,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 />
               </div>
 
-              <div className="space-y-2 pt-1 border-t border-slate-100">
+              <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-700">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {t('bugCustomFieldsTitle')}
                   </span>
                   <button
@@ -1404,7 +1403,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         { name: '', value: '', type: 'enum' },
                       ])
                     }
-                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
                   >
                     {t('bugAddCustomField')}
                   </button>
@@ -1415,8 +1414,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   );
                   return (
                     <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-                      <input
+                      <Input
                         type="text"
+                        uiSize="sm"
                         value={cf.name}
                         placeholder={t('bugCustomFieldName')}
                         onChange={(e) =>
@@ -1426,7 +1426,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                             ),
                           )
                         }
-                        className="col-span-4 px-2 py-1.5 rounded border border-slate-300 text-xs"
+                        className="col-span-4 text-xs"
                       />
                       {meta && meta.options.length > 0 ? (
                         <AppSelect
@@ -1444,8 +1444,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                           className="col-span-5"
                         />
                       ) : (
-                        <input
+                        <Input
                           type="text"
+                          uiSize="sm"
                           value={cf.value}
                           placeholder={t('bugCustomFieldValue')}
                           onChange={(e) =>
@@ -1455,7 +1456,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                               ),
                             )
                           }
-                          className="col-span-5 px-2 py-1.5 rounded border border-slate-300 text-xs"
+                          className="col-span-5 text-xs"
                         />
                       )}
                       <AppSelect
@@ -1484,7 +1485,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         onClick={() =>
                           setBugCustomFields((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="col-span-1 p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="col-span-1 p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1494,24 +1495,26 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               </div>
 
               <div className="flex justify-end gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setBugModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm cursor-pointer"
                 >
                   {t('cancel')}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  variant="danger"
+                  size="sm"
                   disabled={bugSubmitting}
-                  className="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
                 >
                   {bugSubmitting ? '...' : t('createBugBtn')}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );
