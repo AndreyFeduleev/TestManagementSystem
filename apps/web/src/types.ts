@@ -104,6 +104,7 @@ export interface TestItemSummary {
   createdAt: string;
   updatedAt: string;
   tags: string[];
+  customFields?: Record<string, string | boolean>;
   stepCount: number;
   checklistItemCount: number;
 }
@@ -127,7 +128,15 @@ export interface Attachment {
 }
 
 export interface TestItemDetail extends Omit<TestItemSummary, 'stepCount' | 'checklistItemCount'> {
-  steps: { id: string; position: number; action: string; expectedResult: string }[];
+  steps: {
+    id: string;
+    position: number;
+    action: string;
+    expectedResult: string;
+    sharedStepId?: string | null;
+    sharedStepTitle?: string | null;
+    sharedStepSteps?: { action: string; expectedResult: string }[];
+  }[];
   checklistItems: {
     id: string;
     section: string | null;
@@ -740,4 +749,34 @@ export interface RunReportShareSummary {
   revokedAt: string | null;
   createdBy: string | null;
   createdAt: string;
+}
+
+export interface SharedStepEntry {
+  action: string;
+  expectedResult: string;
+}
+
+export interface SharedStepSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  steps: SharedStepEntry[];
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomFieldType = 'text' | 'select' | 'url' | 'boolean';
+
+export interface ProjectCustomField {
+  id: string;
+  projectId: string;
+  name: string;
+  fieldKey: string;
+  fieldType: CustomFieldType;
+  options: string[];
+  isRequired: boolean;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
 }

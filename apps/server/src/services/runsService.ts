@@ -24,6 +24,7 @@ import type {
   TestStepsTable,
 } from '../db/types.js';
 import { collectDescendantSuiteIds } from './csvService.js';
+import { parseSharedStepsJson } from './libraryService.js';
 import { ServiceHttpError } from './repositoryService.js';
 
 export interface RunItemSnapshot {
@@ -374,7 +375,58 @@ async function buildSnapshotsMap(db: Kysely<Database>, items: TestItemsTable[]) 
     tagsByItem.set(tl.itemId, list);
   }
 
+  const sharedStepIds = Array.from(
+    new Set(
+      steps.map((s) => s.shared_step_id).filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const sharedStepsMap = new Map<
+    string,
+    { title: string; steps: { action: string; expectedResult: string }[] }
+  >();
+  if (sharedStepIds.length > 0) {
+    const sharedRows = await db
+      .selectFrom('shared_steps')
+      .select(['id', 'title', 'steps_json'])
+      .where('id', 'in', sharedStepIds)
+      .execute();
+    for (const sr of sharedRows) {
+      sharedStepsMap.set(sr.id, {
+        title: sr.title,
+        steps: parseSharedStepsJson(sr.steps_json),
+      });
+    }
+  }
+
   for (const item of items) {
+    const expandedSteps: {
+      id: string;
+      position: number;
+      action: string;
+      expectedResult: string;
+    }[] = [];
+    for (const s of stepsByItem.get(item.id) ?? []) {
+      const shared = s.shared_step_id ? sharedStepsMap.get(s.shared_step_id) : undefined;
+      if (shared && shared.steps.length > 0) {
+        for (let idx = 0; idx < shared.steps.length; idx++) {
+          const sub = shared.steps[idx]!;
+          expandedSteps.push({
+            id: `${s.id}:${idx}`,
+            position: expandedSteps.length,
+            action: `[${shared.title}] ${sub.action}`,
+            expectedResult: sub.expectedResult,
+          });
+        }
+      } else {
+        expandedSteps.push({
+          id: s.id,
+          position: expandedSteps.length,
+          action: s.action,
+          expectedResult: s.expected_result,
+        });
+      }
+    }
+
     snapshots.set(item.id, {
       code: item.code,
       kind: item.kind,
@@ -383,12 +435,7 @@ async function buildSnapshotsMap(db: Kysely<Database>, items: TestItemsTable[]) 
       preconditions: item.preconditions,
       priority: item.priority,
       tags: tagsByItem.get(item.id) ?? [],
-      steps: (stepsByItem.get(item.id) ?? []).map((s) => ({
-        id: s.id,
-        position: s.position,
-        action: s.action,
-        expectedResult: s.expected_result,
-      })),
+      steps: expandedSteps,
       checklistItems: (checklistByItem.get(item.id) ?? []).map((c) => ({
         id: c.id,
         section: c.section,

@@ -237,8 +237,15 @@ export type CopySuiteInput = z.infer<typeof CopySuiteInputSchema>;
 export const TestStepInputSchema = z.object({
   action: z.string().trim().min(1).max(4000),
   expectedResult: z.string().max(4000).default(''),
+  sharedStepId: z.string().nullable().optional(),
 });
 export type TestStepInput = z.infer<typeof TestStepInputSchema>;
+
+export const CustomFieldValuesSchema = z.record(
+  z.string().min(1).max(64),
+  z.union([z.string().max(2000), z.boolean(), z.null()]),
+);
+export type CustomFieldValues = z.infer<typeof CustomFieldValuesSchema>;
 
 export const ChecklistItemInputSchema = z.object({
   section: z.string().trim().max(120).nullable().optional(),
@@ -259,6 +266,7 @@ export const CreateTestItemInputSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(50)).max(30).default([]),
   steps: z.array(TestStepInputSchema).max(200).optional(),
   checklistItems: z.array(ChecklistItemInputSchema).max(500).optional(),
+  customFields: CustomFieldValuesSchema.optional(),
 });
 export type CreateTestItemInput = z.infer<typeof CreateTestItemInputSchema>;
 
@@ -274,6 +282,7 @@ export const UpdateTestItemInputSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
   steps: z.array(TestStepInputSchema).max(200).optional(),
   checklistItems: z.array(ChecklistItemInputSchema).max(500).optional(),
+  customFields: CustomFieldValuesSchema.optional(),
 });
 export type UpdateTestItemInput = z.infer<typeof UpdateTestItemInputSchema>;
 
@@ -1281,4 +1290,71 @@ export interface RunReportShareSummary {
   revokedAt: string | null;
   createdBy: string | null;
   createdAt: string;
+}
+
+// Stage 10: Shared Steps & Project Custom Fields
+export const SharedStepEntrySchema = z.object({
+  action: z.string().trim().min(1).max(4000),
+  expectedResult: z.string().max(4000).default(''),
+});
+export type SharedStepEntry = z.infer<typeof SharedStepEntrySchema>;
+
+export const CreateSharedStepInputSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(160),
+  steps: z.array(SharedStepEntrySchema).min(1, 'At least one step is required').max(100),
+});
+export type CreateSharedStepInput = z.infer<typeof CreateSharedStepInputSchema>;
+
+export const UpdateSharedStepInputSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  steps: z.array(SharedStepEntrySchema).min(1).max(100).optional(),
+});
+export type UpdateSharedStepInput = z.infer<typeof UpdateSharedStepInputSchema>;
+
+export interface SharedStepSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  steps: SharedStepEntry[];
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const CustomFieldTypeSchema = z.enum(['text', 'select', 'url', 'boolean']);
+export type CustomFieldType = z.infer<typeof CustomFieldTypeSchema>;
+
+export const CreateCustomFieldInputSchema = z.object({
+  name: z.string().trim().min(1, 'Field name is required').max(100),
+  fieldKey: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{0,48}$/, 'Key must be lowercase letters, digits, or underscores')
+    .optional(),
+  fieldType: CustomFieldTypeSchema.default('text'),
+  options: z.array(z.string().trim().min(1).max(120)).max(50).optional().default([]),
+  isRequired: z.boolean().optional().default(false),
+});
+export type CreateCustomFieldInput = z.infer<typeof CreateCustomFieldInputSchema>;
+
+export const UpdateCustomFieldInputSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  fieldType: CustomFieldTypeSchema.optional(),
+  options: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+  isRequired: z.boolean().optional(),
+  position: z.number().int().min(0).optional(),
+});
+export type UpdateCustomFieldInput = z.infer<typeof UpdateCustomFieldInputSchema>;
+
+export interface ProjectCustomField {
+  id: string;
+  projectId: string;
+  name: string;
+  fieldKey: string;
+  fieldType: CustomFieldType;
+  options: string[];
+  isRequired: boolean;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
 }

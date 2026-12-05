@@ -9,6 +9,7 @@ import type {
   TestItemsTable,
   TestStepsTable,
 } from '../db/types.js';
+import { parseCustomFieldsJson, parseSharedStepsJson } from './libraryService.js';
 
 type DbLike = Kysely<Database> | Transaction<Database>;
 
@@ -41,11 +42,15 @@ export interface TestItemDetail {
   createdAt: string;
   updatedAt: string;
   tags: string[];
+  customFields: Record<string, string | boolean>;
   steps: {
     id: string;
     position: number;
     action: string;
     expectedResult: string;
+    sharedStepId: string | null;
+    sharedStepTitle: string | null;
+    sharedStepSteps?: { action: string; expectedResult: string }[];
   }[];
   checklistItems: {
     id: string;
@@ -201,6 +206,29 @@ export async function getTestItemDetail(
       .execute(),
   ]);
 
+  const sharedStepIds = Array.from(
+    new Set(
+      steps.map((s) => s.shared_step_id).filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const sharedStepsMap = new Map<
+    string,
+    { title: string; steps: { action: string; expectedResult: string }[] }
+  >();
+  if (sharedStepIds.length > 0) {
+    const sharedRows = await db
+      .selectFrom('shared_steps')
+      .select(['id', 'title', 'steps_json'])
+      .where('id', 'in', sharedStepIds)
+      .execute();
+    for (const sr of sharedRows) {
+      sharedStepsMap.set(sr.id, {
+        title: sr.title,
+        steps: parseSharedStepsJson(sr.steps_json),
+      });
+    }
+  }
+
   return {
     id: row.id,
     projectId: row.project_id,
@@ -220,12 +248,19 @@ export async function getTestItemDetail(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     tags: tagRows.map((t) => t.name),
-    steps: steps.map((s) => ({
-      id: s.id,
-      position: s.position,
-      action: s.action,
-      expectedResult: s.expected_result,
-    })),
+    customFields: parseCustomFieldsJson(row.custom_fields_json),
+    steps: steps.map((s) => {
+      const shared = s.shared_step_id ? sharedStepsMap.get(s.shared_step_id) : undefined;
+      return {
+        id: s.id,
+        position: s.position,
+        action: shared ? shared.title : s.action,
+        expectedResult: s.expected_result,
+        sharedStepId: s.shared_step_id ?? null,
+        sharedStepTitle: shared?.title ?? null,
+        ...(shared ? { sharedStepSteps: shared.steps } : {}),
+      };
+    }),
     checklistItems: checklistItems.map((c) => ({
       id: c.id,
       section: c.section,

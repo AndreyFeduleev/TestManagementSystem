@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, FileText, GripVertical, History, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, FileText, GripVertical, History, Layers, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { ConfirmModal } from './ConfirmModal';
@@ -8,6 +8,8 @@ import type {
   Attachment,
   AutomationStatus,
   Priority,
+  ProjectCustomField,
+  SharedStepSummary,
   Suite,
   TestItemDetail,
   TestItemKind,
@@ -50,11 +52,45 @@ export function ItemEditorModal({
   const [preconditions, setPreconditions] = useState(editingItem?.preconditions ?? '');
   const [description, setDescription] = useState(editingItem?.description ?? '');
 
-  const [steps, setSteps] = useState<{ action: string; expectedResult: string }[]>(
+  const [steps, setSteps] = useState<
+    { action: string; expectedResult: string; sharedStepId?: string | null }[]
+  >(
     editingItem?.steps.length
-      ? editingItem.steps.map((s) => ({ action: s.action, expectedResult: s.expectedResult }))
-      : [{ action: '', expectedResult: '' }],
+      ? editingItem.steps.map((s) => ({
+          action: s.action,
+          expectedResult: s.expectedResult,
+          sharedStepId: s.sharedStepId ?? null,
+        }))
+      : [{ action: '', expectedResult: '', sharedStepId: null }],
   );
+  const [sharedSteps, setSharedSteps] = useState<SharedStepSummary[]>([]);
+  const [customFieldDefs, setCustomFieldDefs] = useState<ProjectCustomField[]>([]);
+  const [customFieldValues, setCustomFieldValues] = useState<
+    Record<string, string | boolean>
+  >(editingItem?.customFields ?? {});
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listSharedSteps(projectId)
+      .then((res) => {
+        if (active) setSharedSteps(res.sharedSteps);
+      })
+      .catch(() => {
+        if (active) setSharedSteps([]);
+      });
+    api
+      .listCustomFields(projectId)
+      .then((res) => {
+        if (active) setCustomFieldDefs(res.fields);
+      })
+      .catch(() => {
+        if (active) setCustomFieldDefs([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId]);
 
   const [checklistItems, setChecklistItems] = useState<
     { section: string; title: string; expectedHint: string }[]
@@ -228,7 +264,11 @@ export function ItemEditorModal({
 
       const cleanSteps = steps
         .filter((s) => s.action.trim().length > 0)
-        .map((s) => ({ action: s.action.trim(), expectedResult: s.expectedResult.trim() }));
+        .map((s) => ({
+          action: s.action.trim(),
+          expectedResult: s.expectedResult.trim(),
+          sharedStepId: s.sharedStepId ?? null,
+        }));
 
       const cleanChecklist = checklistItems
         .filter((c) => c.title.trim().length > 0)
@@ -248,6 +288,7 @@ export function ItemEditorModal({
           status,
           automationStatus,
           tags,
+          customFields: customFieldValues,
           ...(kind === 'case' ? { steps: cleanSteps } : { checklistItems: cleanChecklist }),
         });
       } else {
@@ -261,6 +302,7 @@ export function ItemEditorModal({
           status,
           automationStatus,
           tags,
+          customFields: customFieldValues,
           ...(kind === 'case' ? { steps: cleanSteps } : { checklistItems: cleanChecklist }),
         });
       }
@@ -517,6 +559,83 @@ export function ItemEditorModal({
             </div>
           </div>
 
+          {customFieldDefs.length > 0 && (
+            <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                {t('customFieldsSection')}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {customFieldDefs.map((field) => {
+                  const val = customFieldValues[field.fieldKey];
+                  if (field.fieldType === 'boolean') {
+                    return (
+                      <label
+                        key={field.id}
+                        className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 pt-1 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(val)}
+                          onChange={(e) =>
+                            setCustomFieldValues((prev) => ({
+                              ...prev,
+                              [field.fieldKey]: e.target.checked,
+                            }))
+                          }
+                          className="rounded border-slate-300 dark:border-slate-600"
+                        />
+                        <span>{field.name}</span>
+                      </label>
+                    );
+                  }
+                  if (field.fieldType === 'select') {
+                    return (
+                      <div key={field.id}>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                          {field.name}
+                        </label>
+                        <AppSelect
+                          size="sm"
+                          className="w-full"
+                          value={typeof val === 'string' ? val : ''}
+                          onValueChange={(nextVal) =>
+                            setCustomFieldValues((prev) => ({
+                              ...prev,
+                              [field.fieldKey]: nextVal,
+                            }))
+                          }
+                          options={[
+                            { value: '', label: '—' },
+                            ...field.options.map((opt) => ({ value: opt, label: opt })),
+                          ]}
+                        />
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={field.id}>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {field.name}
+                      </label>
+                      <Input
+                        uiSize="sm"
+                        type={field.fieldType === 'url' ? 'url' : 'text'}
+                        placeholder={field.fieldType === 'url' ? 'https://...' : ''}
+                        value={typeof val === 'string' ? val : ''}
+                        onChange={(e) =>
+                          setCustomFieldValues((prev) => ({
+                            ...prev,
+                            [field.fieldKey]: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {kind === 'case' && (
             <>
               <div>
@@ -533,18 +652,48 @@ export function ItemEditorModal({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     {t('steps')}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setSteps([...steps, { action: '', expectedResult: '' }])}
-                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    {t('addStep')}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {sharedSteps.length > 0 && (
+                      <div className="w-48">
+                        <AppSelect
+                          size="sm"
+                          className="w-full"
+                          value=""
+                          onValueChange={(val) => {
+                            const found = sharedSteps.find((ss) => ss.id === val);
+                            if (!found) return;
+                            setSteps((prev) => [
+                              ...prev,
+                              {
+                                action: found.title,
+                                expectedResult: '',
+                                sharedStepId: found.id,
+                              },
+                            ]);
+                          }}
+                          placeholder={t('sharedStepInsert')}
+                          options={sharedSteps.map((ss) => ({
+                            value: ss.id,
+                            label: `${ss.title} (${ss.steps.length})`,
+                          }))}
+                        />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSteps([...steps, { action: '', expectedResult: '', sharedStepId: null }])
+                      }
+                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {t('addStep')}
+                    </button>
+                  </div>
                 </div>
 
                 {steps.map((step, idx) => (
@@ -591,32 +740,42 @@ export function ItemEditorModal({
                       </span>
                       <span>#{idx + 1}</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <Input
-                        uiSize="sm"
-                        type="text"
-                        placeholder={t('action')}
-                        value={step.action}
-                        onChange={(e) => {
-                          const next = [...steps];
-                          next[idx] = { ...step, action: e.target.value };
-                          setSteps(next);
-                        }}
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <Input
-                        uiSize="sm"
-                        type="text"
-                        placeholder={t('expectedResult')}
-                        value={step.expectedResult}
-                        onChange={(e) => {
-                          const next = [...steps];
-                          next[idx] = { ...step, expectedResult: e.target.value };
-                          setSteps(next);
-                        }}
-                      />
-                    </div>
+                    {step.sharedStepId ? (
+                      <div className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200">
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
+                        <span className="font-semibold">{t('sharedStepBadge')}:</span>
+                        <span className="truncate">{step.action}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex-1 min-w-0">
+                          <Input
+                            uiSize="sm"
+                            type="text"
+                            placeholder={t('action')}
+                            value={step.action}
+                            onChange={(e) => {
+                              const next = [...steps];
+                              next[idx] = { ...step, action: e.target.value };
+                              setSteps(next);
+                            }}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <Input
+                            uiSize="sm"
+                            type="text"
+                            placeholder={t('expectedResult')}
+                            value={step.expectedResult}
+                            onChange={(e) => {
+                              const next = [...steps];
+                              next[idx] = { ...step, expectedResult: e.target.value };
+                              setSteps(next);
+                            }}
+                          />
+                        </div>
+                      </>
+                    )}
                     <div className="flex items-center justify-end gap-0.5 shrink-0">
                       <button
                         type="button"

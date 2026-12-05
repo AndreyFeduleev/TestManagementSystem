@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, Terminal, Trash2, UserPlus } from 'lucide-react';
+import { Bell, Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { AppSelect, Button, Card, Input } from '../components/ui';
@@ -9,9 +9,11 @@ import {
   type AuditEvent,
   type AutomationAlertChannel,
   type AutomationAlertWebhookSummary,
+  type CustomFieldType,
   type HealthResponse,
   type Project,
   type ProjectApiTokenSummary,
+  type ProjectCustomField,
   type ProjectIntegration,
   type PublicUser,
   type UserRole,
@@ -81,6 +83,11 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
   const [confirmRevokeTokenId, setConfirmRevokeTokenId] = useState<string | null>(null);
   const [ciSnippetTab, setCiSnippetTab] = useState<'github' | 'gitlab' | 'jenkins'>('github');
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [customFields, setCustomFields] = useState<ProjectCustomField[]>([]);
+  const [cfName, setCfName] = useState('');
+  const [cfType, setCfType] = useState<CustomFieldType>('text');
+  const [cfOptions, setCfOptions] = useState('');
+  const [cfSaving, setCfSaving] = useState(false);
 
   const isAdmin = can(user.role, 'users.manage');
   const canManageIntegrations = can(user.role, 'integrations.manage');
@@ -127,6 +134,19 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
     }
   }, []);
 
+  const loadCustomFields = useCallback(async (pid: string) => {
+    if (!pid) {
+      setCustomFields([]);
+      return;
+    }
+    try {
+      const res = await api.listCustomFields(pid);
+      setCustomFields(res.fields);
+    } catch {
+      setCustomFields([]);
+    }
+  }, []);
+
   const loadBase = useCallback(async () => {
     const [h, pRes] = await Promise.all([api.getHealth(), api.listProjects()]);
     setHealth(h);
@@ -151,13 +171,15 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       if (canManageIntegrations) {
         void loadApiTokens(selectedProjectId);
         void loadAlerts(selectedProjectId);
+        void loadCustomFields(selectedProjectId);
       }
     } else {
       setIntegrations([]);
       setApiTokens([]);
       setAlerts([]);
+      setCustomFields([]);
     }
-  }, [selectedProjectId, canManageIntegrations, loadIntegrations, loadApiTokens, loadAlerts]);
+  }, [selectedProjectId, canManageIntegrations, loadIntegrations, loadApiTokens, loadAlerts, loadCustomFields]);
 
   const handleCreateApiToken = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -826,6 +848,148 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </button>
             </div>
           </div>
+        </Card>
+      )}
+
+      {/* Project Custom Fields */}
+      {canManageIntegrations && projects.length > 0 && (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <div>
+            <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+              <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>{t('customFieldsTitle')}</span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {t('customFieldsSubtitle')}
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!selectedProjectId || !cfName.trim()) return;
+              setCfSaving(true);
+              try {
+                const options =
+                  cfType === 'select'
+                    ? cfOptions
+                        .split(',')
+                        .map((o) => o.trim())
+                        .filter(Boolean)
+                    : [];
+                const res = await api.createCustomField(selectedProjectId, {
+                  name: cfName.trim(),
+                  fieldType: cfType,
+                  options,
+                });
+                setCustomFields((prev) => [...prev, res.field]);
+                setCfName('');
+                setCfOptions('');
+              } finally {
+                setCfSaving(false);
+              }
+            }}
+            className="grid grid-cols-1 sm:grid-cols-6 gap-2 items-end"
+          >
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('customFieldNameLabel')} *
+              </label>
+              <Input
+                uiSize="sm"
+                required
+                value={cfName}
+                onChange={(e) => setCfName(e.target.value)}
+                placeholder={t('customFieldNamePlaceholder')}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('customFieldTypeLabel')}
+              </label>
+              <AppSelect
+                size="sm"
+                className="w-full"
+                value={cfType}
+                onValueChange={(v) => setCfType(v as CustomFieldType)}
+                options={[
+                  { value: 'text', label: t('customFieldType_text') },
+                  { value: 'select', label: t('customFieldType_select') },
+                  { value: 'url', label: t('customFieldType_url') },
+                  { value: 'boolean', label: t('customFieldType_boolean') },
+                ]}
+              />
+            </div>
+            {cfType === 'select' ? (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t('customFieldOptionsLabel')}
+                </label>
+                <Input
+                  uiSize="sm"
+                  value={cfOptions}
+                  onChange={(e) => setCfOptions(e.target.value)}
+                  placeholder={t('customFieldOptionsPlaceholder')}
+                />
+              </div>
+            ) : (
+              <div className="sm:col-span-2">
+                <Button type="submit" size="sm" variant="primary" disabled={cfSaving}>
+                  {t('customFieldAddBtn')}
+                </Button>
+              </div>
+            )}
+            {cfType === 'select' && (
+              <div className="sm:col-span-6 flex justify-end">
+                <Button type="submit" size="sm" variant="primary" disabled={cfSaving}>
+                  {t('customFieldAddBtn')}
+                </Button>
+              </div>
+            )}
+          </form>
+
+          {customFields.length === 0 ? (
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {t('customFieldsEmpty')}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {customFields.map((cf) => (
+                <div
+                  key={cf.id}
+                  className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0 flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {cf.name}
+                    </span>
+                    <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                      {cf.fieldKey}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {t(`customFieldType_${cf.fieldType}` as 'customFieldType_text')}
+                    </span>
+                    {cf.options.length > 0 && (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        ({cf.options.join(', ')})
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    onClick={async () => {
+                      await api.deleteCustomField(cf.id);
+                      setCustomFields((prev) => prev.filter((item) => item.id !== cf.id));
+                    }}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       )}
 

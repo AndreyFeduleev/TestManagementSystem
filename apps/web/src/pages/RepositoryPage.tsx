@@ -27,6 +27,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { ItemEditorModal } from '../components/ItemEditorModal';
+import { SharedStepsModal } from '../components/SharedStepsModal';
 import { PromptModal } from '../components/PromptModal';
 import {
   Button,
@@ -88,6 +89,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
     editing: TestItemDetail | null;
   }>({ open: false, kind: 'case', editing: null });
   const [csvOpen, setCsvOpen] = useState(false);
+  const [sharedStepsOpen, setSharedStepsOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
     message: string;
@@ -915,6 +917,13 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
               })()}
             </DropdownMenuContent>
           </DropdownMenu>
+          <button
+            type="button"
+            onClick={() => setSharedStepsOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+          >
+            <span>{t('sharedStepsTitle')}</span>
+          </button>
         </div>
         {canRun && (
           <button
@@ -1402,6 +1411,13 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
           onImported={() => void loadData()}
         />
       )}
+
+      <SharedStepsModal
+        open={sharedStepsOpen}
+        onOpenChange={setSharedStepsOpen}
+        projectId={projectId}
+        canWrite={canWrite}
+      />
 
       <PromptModal
         open={promptState !== null}

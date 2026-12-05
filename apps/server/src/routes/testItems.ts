@@ -21,6 +21,10 @@ import {
   syncItemTags,
 } from '../services/repositoryService.js';
 import {
+  parseCustomFieldsJson,
+  serializeCustomFieldsJson,
+} from '../services/libraryService.js';
+import {
   ensureInitialRevisionIfMissing,
   listTestItemRevisions,
   recordTestItemRevision,
@@ -57,6 +61,8 @@ export async function registerTestItemRoutes(
       status?: string;
       tag?: string;
       q?: string;
+      cfKey?: string;
+      cfValue?: string;
       deleted?: string;
       limit?: string;
       offset?: string;
@@ -77,7 +83,7 @@ export async function registerTestItemRoutes(
         return reply.code(404).send({ error: 'Project not found' });
       }
 
-      const { suiteId, kind, priority, status, tag, q, deleted } = request.query;
+      const { suiteId, kind, priority, status, tag, q, cfKey, cfValue, deleted } = request.query;
       const showDeleted = deleted === 'true';
 
       const rawLimit = Number(request.query.limit ?? 50);
@@ -188,28 +194,36 @@ export async function registerTestItemRoutes(
         checklistCounts.map((c) => [c.test_item_id, Number(c.count)]),
       );
 
-      const items = rows.map((row) => ({
-        id: row.id,
-        projectId: row.project_id,
-        suiteId: row.suite_id,
-        code: row.code,
-        kind: row.kind,
-        title: row.title,
-        description: row.description,
-        preconditions: row.preconditions,
-        priority: row.priority,
-        status: row.status,
-        automationStatus: row.automation_status,
-        position: row.position,
-        deletedAt: row.deleted_at,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        tags: tagsByItem.get(row.id) ?? [],
-        stepCount: stepCountMap.get(row.id) ?? 0,
-        checklistItemCount: checklistCountMap.get(row.id) ?? 0,
-      }));
+      const items = rows
+        .map((row) => ({
+          id: row.id,
+          projectId: row.project_id,
+          suiteId: row.suite_id,
+          code: row.code,
+          kind: row.kind,
+          title: row.title,
+          description: row.description,
+          preconditions: row.preconditions,
+          priority: row.priority,
+          status: row.status,
+          automationStatus: row.automation_status,
+          position: row.position,
+          deletedAt: row.deleted_at,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          tags: tagsByItem.get(row.id) ?? [],
+          customFields: parseCustomFieldsJson(row.custom_fields_json),
+          stepCount: stepCountMap.get(row.id) ?? 0,
+          checklistItemCount: checklistCountMap.get(row.id) ?? 0,
+        }))
+        .filter((it) => {
+          if (!cfKey || !cfValue) return true;
+          const actual = it.customFields[cfKey];
+          if (actual === undefined) return false;
+          return String(actual).toLowerCase().includes(cfValue.trim().toLowerCase());
+        });
 
-      return reply.send({ items, total });
+      return reply.send({ items, total: cfKey && cfValue ? items.length : total });
     },
   );
 
@@ -274,6 +288,7 @@ export async function registerTestItemRoutes(
             status: input.status,
             automation_status: input.automationStatus,
             position: Number(posRow?.count ?? 0),
+            custom_fields_json: serializeCustomFieldsJson(input.customFields),
             deleted_at: null,
             created_by: actorId,
             updated_by: actorId,
@@ -292,6 +307,7 @@ export async function registerTestItemRoutes(
                 position: idx,
                 action: s.action,
                 expected_result: s.expectedResult,
+                shared_step_id: s.sharedStepId ?? null,
               })),
             )
             .execute();
@@ -388,6 +404,7 @@ export async function registerTestItemRoutes(
           status?: typeof existing.status;
           automation_status?: typeof existing.automation_status;
           position?: number;
+          custom_fields_json?: string | null;
           updated_by: string | null;
           updated_at: string;
         } = {
@@ -404,6 +421,9 @@ export async function registerTestItemRoutes(
         if (input.automationStatus !== undefined)
           updates.automation_status = input.automationStatus;
         if (input.position !== undefined) updates.position = input.position;
+        if (input.customFields !== undefined) {
+          updates.custom_fields_json = serializeCustomFieldsJson(input.customFields);
+        }
 
         await trx.updateTable('test_items').set(updates).where('id', '=', itemId).execute();
 
@@ -419,6 +439,7 @@ export async function registerTestItemRoutes(
                   position: idx,
                   action: s.action,
                   expected_result: s.expectedResult,
+                  shared_step_id: s.sharedStepId ?? null,
                 })),
               )
               .execute();

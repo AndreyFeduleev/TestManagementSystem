@@ -323,8 +323,9 @@ export const api = {
       status?: string;
       automationStatus?: string;
       tags?: string[];
-      steps?: { action: string; expectedResult: string }[];
+      steps?: { action: string; expectedResult: string; sharedStepId?: string | null }[];
       checklistItems?: { section?: string | null; title: string; expectedHint?: string | null }[];
+      customFields?: Record<string, string | boolean | null>;
     },
   ) =>
     apiFetch<{ item: TestItemDetail }>(`/api/v1/projects/${projectId}/items`, {
@@ -342,8 +343,9 @@ export const api = {
       status?: string;
       automationStatus?: string;
       tags?: string[];
-      steps?: { action: string; expectedResult: string }[];
+      steps?: { action: string; expectedResult: string; sharedStepId?: string | null }[];
       checklistItems?: { section?: string | null; title: string; expectedHint?: string | null }[];
+      customFields?: Record<string, string | boolean | null>;
     },
   ) =>
     apiFetch<{ item: TestItemDetail }>(`/api/v1/items/${itemId}`, {
@@ -896,6 +898,61 @@ export const api = {
     ),
   revokeRunShare: (runId: string, shareId: string) =>
     apiFetch<{ ok: boolean }>(`/api/v1/runs/${runId}/shares/${shareId}`, {
+      method: 'DELETE',
+    }),
+  listSharedSteps: (projectId: string) =>
+    apiFetch<{ sharedSteps: import('./types').SharedStepSummary[] }>(
+      `/api/v1/projects/${projectId}/shared-steps`,
+    ),
+  createSharedStep: (
+    projectId: string,
+    payload: { title: string; steps: import('./types').SharedStepEntry[] },
+  ) =>
+    apiFetch<{ sharedStep: import('./types').SharedStepSummary }>(
+      `/api/v1/projects/${projectId}/shared-steps`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  updateSharedStep: (
+    stepId: string,
+    payload: { title?: string; steps?: import('./types').SharedStepEntry[] },
+  ) =>
+    apiFetch<{ sharedStep: import('./types').SharedStepSummary }>(
+      `/api/v1/shared-steps/${stepId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteSharedStep: (stepId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/shared-steps/${stepId}`, {
+      method: 'DELETE',
+    }),
+  listCustomFields: (projectId: string) =>
+    apiFetch<{ fields: import('./types').ProjectCustomField[] }>(
+      `/api/v1/projects/${projectId}/custom-fields`,
+    ),
+  createCustomField: (
+    projectId: string,
+    payload: {
+      name: string;
+      fieldKey?: string;
+      fieldType: import('./types').CustomFieldType;
+      options?: string[];
+      isRequired?: boolean;
+    },
+  ) =>
+    apiFetch<{ field: import('./types').ProjectCustomField }>(
+      `/api/v1/projects/${projectId}/custom-fields`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteCustomField: (fieldId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/custom-fields/${fieldId}`, {
       method: 'DELETE',
     }),
 };

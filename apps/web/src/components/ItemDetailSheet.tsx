@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Link2, MessageSquare, Send, Trash2 } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Layers, Link2, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import type { Priority, PublicUser, Suite, TestItemAutomationHistoryEntry, TestItemComment, TestItemDetail } from '../types';
@@ -179,6 +179,30 @@ export function ItemDetailSheet({
         </div>
       </div>
 
+      {item.customFields && Object.keys(item.customFields).length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+          {Object.entries(item.customFields).map(([k, v]) => (
+            <div key={k} className="min-w-0">
+              <div className="text-slate-400 dark:text-slate-400 truncate">{k}</div>
+              {typeof v === 'string' && /^https?:\/\//i.test(v) ? (
+                <a
+                  href={v}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline truncate block"
+                >
+                  {v}
+                </a>
+              ) : (
+                <div className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                  {typeof v === 'boolean' ? (v ? '✓' : '—') : v}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {item.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {item.tags.map((tag) => (
@@ -228,11 +252,38 @@ export function ItemDetailSheet({
                   key={step.id}
                   className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm space-y-1"
                 >
-                  <div className="font-medium text-slate-900 dark:text-slate-100">
-                    {idx + 1}. {step.action}
-                  </div>
-                  {step.expectedResult && (
-                    <div className="text-xs text-slate-600 dark:text-slate-300">→ {step.expectedResult}</div>
+                  {step.sharedStepId && step.sharedStepSteps ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {idx + 1}. {t('sharedStepBadge')}: {step.sharedStepTitle ?? step.action}
+                        </span>
+                      </div>
+                      <ol className="list-decimal list-inside pl-2 space-y-1 text-xs text-slate-700 dark:text-slate-200">
+                        {step.sharedStepSteps.map((sub, sIdx) => (
+                          <li key={sIdx}>
+                            <span>{sub.action}</span>
+                            {sub.expectedResult && (
+                              <span className="text-slate-500 dark:text-slate-400">
+                                {' '}→ {sub.expectedResult}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {idx + 1}. {step.action}
+                      </div>
+                      {step.expectedResult && (
+                        <div className="text-xs text-slate-600 dark:text-slate-300">
+                          → {step.expectedResult}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               ))}

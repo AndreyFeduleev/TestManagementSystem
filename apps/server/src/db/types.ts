@@ -89,6 +89,7 @@ export interface TestItemsTable {
   status: TestItemStatus;
   automation_status: AutomationStatus;
   position: number;
+  custom_fields_json?: string | null;
   deleted_at: string | null;
   created_by: string | null;
   updated_by: string | null;
@@ -102,6 +103,7 @@ export interface TestStepsTable {
   position: number;
   action: string;
   expected_result: string;
+  shared_step_id?: string | null;
 }
 
 export interface ChecklistItemsTable {
@@ -330,6 +332,8 @@ export interface Database {
   project_github_configs: ProjectGithubConfigsTable;
   test_item_comments: TestItemCommentsTable;
   run_report_shares: RunReportSharesTable;
+  shared_steps: SharedStepsTable;
+  project_custom_fields: ProjectCustomFieldsTable;
 }
 
 export interface TestPlansTable {
@@ -379,4 +383,27 @@ export interface RunReportSharesTable {
   revoked_at: string | null;
   created_by: string | null;
   created_at: string;
+}
+
+export interface SharedStepsTable {
+  id: string;
+  project_id: string;
+  title: string;
+  steps_json: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectCustomFieldsTable {
+  id: string;
+  project_id: string;
+  name: string;
+  field_key: string;
+  field_type: 'text' | 'select' | 'url' | 'boolean';
+  options_json: string;
+  is_required: number;
+  position: number;
+  created_at: string;
+  updated_at: string;
 }
