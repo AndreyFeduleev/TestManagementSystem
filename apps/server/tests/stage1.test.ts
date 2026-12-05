@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   'integrations',
   'issue_links',
   'project_api_tokens',
+  'project_github_configs',
   'project_members',
   'projects',
   'run_items',

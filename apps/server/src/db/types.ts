@@ -327,6 +327,7 @@ export interface Database {
   automation_attachments: AutomationAttachmentsTable;
   automation_alert_webhooks: AutomationAlertWebhooksTable;
   test_plans: TestPlansTable;
+  project_github_configs: ProjectGithubConfigsTable;
 }
 
 export interface TestPlansTable {
@@ -337,6 +338,23 @@ export interface TestPlansTable {
   status: 'active' | 'completed';
   due_date: string | null;
   created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectGithubConfigsTable {
+  project_id: string;
+  repo_full_name: string;
+  workflow_file: string | null;
+  branch_filter: string | null;
+  artifact_name: string;
+  token_encrypted: string | null;
+  token_preview: string | null;
+  auto_mark_automated: number;
+  last_synced_at: string | null;
+  last_sync_status: string | null;
+  last_sync_message: string | null;
+  updated_by: string | null;
   created_at: string;
   updated_at: string;
 }

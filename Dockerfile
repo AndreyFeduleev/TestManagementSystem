@@ -29,6 +29,7 @@ RUN groupadd --system --gid 1001 testfed \
 COPY --from=builder /prod/server /app/server
 COPY --from=builder /app/apps/web/dist /app/web/dist
 COPY --from=builder /app/packages/shared/dist /app/server/node_modules/@testfed/shared/dist
+COPY scripts/testfed-playwright-upload.mjs /app/scripts/testfed-playwright-upload.mjs
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

@@ -1164,3 +1164,45 @@ export interface RunComparisonResponse {
   };
   entries: RunComparisonEntry[];
 }
+
+export const GithubSyncConfigInputSchema = z.object({
+  repoFullName: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'Format must be owner/repo'),
+  workflowFile: z.string().trim().max(200).nullable().optional(),
+  branchFilter: z.string().trim().max(200).nullable().optional(),
+  artifactName: z.string().trim().min(1).max(120).default('playwright-report'),
+  token: z.string().trim().max(500).nullable().optional(),
+  clearToken: z.boolean().optional(),
+  autoMarkAutomated: z.boolean().optional().default(false),
+});
+export type GithubSyncConfigInput = z.infer<typeof GithubSyncConfigInputSchema>;
+
+export const GithubSyncTriggerInputSchema = z.object({
+  limit: z.number().int().min(1).max(20).optional().default(5),
+  linkedRunId: z.string().trim().min(1).max(80).nullable().optional(),
+});
+export type GithubSyncTriggerInput = z.infer<typeof GithubSyncTriggerInputSchema>;
+
+export interface ProjectGithubConfigSummary {
+  projectId: string;
+  repoFullName: string;
+  workflowFile: string | null;
+  branchFilter: string | null;
+  artifactName: string;
+  hasToken: boolean;
+  tokenPreview: string | null;
+  autoMarkAutomated: boolean;
+  lastSyncedAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncMessage: string | null;
+  updatedAt: string;
+}
+
+export interface GithubSyncResponse {
+  syncedCount: number;
+  skippedCount: number;
+  runs: AutomationRunSummary[];
+  message: string;
+}

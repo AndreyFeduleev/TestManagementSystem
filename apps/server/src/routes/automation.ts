@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   AutomationIngestInputSchema,
@@ -5,6 +8,8 @@ import {
   CiProviderSchema,
   CreateAutomationAlertWebhookInputSchema,
   CreateProjectApiTokenInputSchema,
+  GithubSyncConfigInputSchema,
+  GithubSyncTriggerInputSchema,
   hasPermission,
   UpdateAutomationAlertWebhookInputSchema,
 } from '@testfed/shared';
@@ -35,6 +40,12 @@ import {
   sendTestAutomationAlert,
   updateAutomationAlert,
 } from '../services/automationAlertsService.js';
+import {
+  deleteGithubSyncConfig,
+  getGithubSyncConfig,
+  saveGithubSyncConfig,
+  syncGithubActionsRuns,
+} from '../services/githubSyncService.js';
 import type { StorageAdapter } from '../storage/storageAdapter.js';
 
 const SAFE_INLINE_IMAGES = new Set([
@@ -62,7 +73,28 @@ export async function registerAutomationRoutes(
   config: AppConfig,
   dbHandle: DbHandle,
   storage: StorageAdapter,
+  fetchFn: typeof fetch = fetch,
 ): Promise<void> {
+  app.get('/api/v1/automation/uploader.mjs', async (_request, reply) => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(here, '../../../../scripts/testfed-playwright-upload.mjs'),
+      path.resolve(here, '../../../scripts/testfed-playwright-upload.mjs'),
+      path.resolve(process.cwd(), 'scripts/testfed-playwright-upload.mjs'),
+    ];
+    for (const candidate of candidates) {
+      try {
+        const content = await fs.readFile(candidate, 'utf8');
+        return reply
+          .header('Content-Type', 'application/javascript; charset=utf-8')
+          .header('Cache-Control', 'public, max-age=300')
+          .send(content);
+      } catch {
+        // try next candidate
+      }
+    }
+    return reply.code(404).send({ error: 'Uploader script not found' });
+  });
   app.get<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/api-tokens',
     { preHandler: requirePermission('integrations.manage') },
@@ -124,7 +156,21 @@ export async function registerAutomationRoutes(
     },
   );
 
-  app.post<{ Params: { projectId: string } }>(
+  app.post<{
+    Params: { projectId: string };
+    Querystring: {
+      ciProvider?: string;
+      title?: string;
+      branch?: string;
+      commitSha?: string;
+      buildNumber?: string;
+      buildUrl?: string;
+      environment?: string;
+      linkedRunId?: string;
+      overwriteManual?: string;
+      autoMarkAutomated?: string;
+    };
+  }>(
     '/api/v1/projects/:projectId/automation/ingest',
     async (request, reply) => {
       const { projectId } = request.params;
@@ -147,7 +193,32 @@ export async function registerAutomationRoutes(
         await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       }
 
-      const input = AutomationIngestInputSchema.parse(request.body);
+      const rawBody = request.body as Record<string, unknown> | null | undefined;
+      const q = request.query ?? {};
+      const isRawPlaywright =
+        rawBody &&
+        typeof rawBody === 'object' &&
+        Array.isArray(rawBody.suites) &&
+        !('playwrightReport' in rawBody) &&
+        !('results' in rawBody);
+
+      const normalizedPayload = isRawPlaywright
+        ? {
+            ciProvider: q.ciProvider || 'generic',
+            ...(q.title ? { title: q.title } : {}),
+            ...(q.branch ? { branch: q.branch } : {}),
+            ...(q.commitSha ? { commitSha: q.commitSha } : {}),
+            ...(q.buildNumber ? { buildNumber: q.buildNumber } : {}),
+            ...(q.buildUrl ? { buildUrl: q.buildUrl } : {}),
+            ...(q.environment ? { environment: q.environment } : {}),
+            ...(q.linkedRunId ? { linkedRunId: q.linkedRunId } : {}),
+            overwriteManual: q.overwriteManual === '1' || q.overwriteManual === 'true',
+            autoMarkAutomated: q.autoMarkAutomated === '1' || q.autoMarkAutomated === 'true',
+            playwrightReport: rawBody,
+          }
+        : rawBody;
+
+      const input = AutomationIngestInputSchema.parse(normalizedPayload);
       const result = await ingestAutomationRun(
         dbHandle.db,
         storage,
@@ -369,6 +440,70 @@ export async function registerAutomationRoutes(
       const { projectId, alertId } = request.params;
       await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const res = await sendTestAutomationAlert(dbHandle.db, config, projectId, alertId);
+      return reply.send(res);
+    },
+  );
+
+  // GitHub Actions Pull Sync
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/github',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const githubConfig = await getGithubSyncConfig(dbHandle.db, projectId);
+      return reply.send({ config: githubConfig });
+    },
+  );
+
+  app.put<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/github',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = GithubSyncConfigInputSchema.parse(request.body);
+      const saved = await saveGithubSyncConfig(
+        dbHandle.db,
+        config,
+        projectId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'github_sync.configured',
+        entityType: 'project_github_config',
+        entityId: projectId,
+        metadata: { repoFullName: saved.repoFullName, hasToken: saved.hasToken },
+      });
+      return reply.send({ config: saved });
+    },
+  );
+
+  app.delete<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/github',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      await deleteGithubSyncConfig(dbHandle.db, projectId);
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/github/sync',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = GithubSyncTriggerInputSchema.parse(request.body ?? {});
+      const res = await syncGithubActionsRuns(dbHandle.db, storage, config, projectId, {
+        limit: input.limit,
+        linkedRunId: input.linkedRunId ?? null,
+        fetchFn,
+      });
       return reply.send(res);
     },
   );

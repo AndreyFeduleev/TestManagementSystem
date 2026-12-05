@@ -131,7 +131,7 @@ export async function buildApp({
   const resolvedStorage =
     storage ?? new LocalDiskStorage(path.join(config.DATA_DIR, 'uploads'));
   await registerAttachmentRoutes(app, config, dbHandle, resolvedStorage);
-  await registerAutomationRoutes(app, config, dbHandle, resolvedStorage);
+  await registerAutomationRoutes(app, config, dbHandle, resolvedStorage, trackerFetch);
   await registerBackupRoutes(app, config, dbHandle);
 
   const resolvedDist =
