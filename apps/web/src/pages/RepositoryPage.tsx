@@ -55,6 +55,7 @@ import {
 interface RepositoryPageProps {
   projectId: string;
   user: PublicUser;
+  initialItemId?: string | null;
   onNavigate: (path: string) => void;
 }
 
@@ -65,7 +66,12 @@ const PRIORITY_BADGE: Record<Priority, string> = {
   low: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
-export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPageProps) {
+export function RepositoryPage({
+  projectId,
+  user,
+  initialItemId,
+  onNavigate,
+}: RepositoryPageProps) {
   const { t, tPriority } = useI18n();
   const [project, setProject] = useState<Project | null>(null);
   const [suites, setSuites] = useState<Suite[]>([]);
@@ -157,13 +163,14 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
   }, [loadData]);
 
   useEffect(() => {
-    const deepItemId = new URLSearchParams(window.location.search).get('item');
+    const deepItemId =
+      initialItemId ?? new URLSearchParams(window.location.search).get('item');
     if (!deepItemId) return;
     api
       .getItem(deepItemId)
       .then((res) => setDetailItem(res.item))
       .catch(() => {});
-  }, [projectId]);
+  }, [projectId, initialItemId]);
 
   const toggleSelectItem = (id: string) => {
     setSelectedIds((prev) =>

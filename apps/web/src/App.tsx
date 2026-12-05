@@ -105,7 +105,16 @@ function AppInner() {
 
     const repoMatch = pathname.match(/^\/projects\/([^/]+)\/repository$/);
     if (repoMatch) {
-      return <RepositoryPage projectId={repoMatch[1]!} user={user} onNavigate={navigate} />;
+      const searchPart = path.includes('?') ? path.slice(path.indexOf('?') + 1) : '';
+      const initialItemId = new URLSearchParams(searchPart).get('item');
+      return (
+        <RepositoryPage
+          projectId={repoMatch[1]!}
+          user={user}
+          initialItemId={initialItemId}
+          onNavigate={navigate}
+        />
+      );
     }
 
     const runsMatch = pathname.match(/^\/projects\/([^/]+)\/runs$/);
