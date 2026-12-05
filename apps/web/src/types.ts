@@ -655,3 +655,25 @@ export interface ProjectDashboardResponse {
     }>;
   };
 }
+
+export interface ProjectGithubConfigSummary {
+  projectId: string;
+  repoFullName: string;
+  workflowFile: string | null;
+  branchFilter: string | null;
+  artifactName: string;
+  hasToken: boolean;
+  tokenPreview: string | null;
+  autoMarkAutomated: boolean;
+  lastSyncedAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncMessage: string | null;
+  updatedAt: string;
+}
+
+export interface GithubSyncResponse {
+  syncedCount: number;
+  skippedCount: number;
+  runs: AutomationRunSummary[];
+  message: string;
+}

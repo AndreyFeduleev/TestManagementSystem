@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { CiConnectModal } from '../components/CiConnectModal';
 import { ItemDetailSheet } from '../components/ItemDetailSheet';
 import { Button, Card, Input } from '../components/ui';
 import { AppSelect } from '../components/ui/Select';
@@ -31,6 +32,7 @@ import {
   type AutomationRunSummary,
   type CiProvider,
   type Project,
+  type ProjectGithubConfigSummary,
   type PublicUser,
   type TestItemDetail,
 } from '../types';
@@ -95,14 +97,19 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [previewItem, setPreviewItem] = useState<TestItemDetail | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<{ url: string; name: string } | null>(null);
+  const [githubConfig, setGithubConfig] = useState<ProjectGithubConfigSummary | null>(null);
+  const [ciModalOpen, setCiModalOpen] = useState(false);
+  const [githubSyncing, setGithubSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
 
   const canManageIntegrations = can(user.role, 'integrations.manage');
+  const canWriteRuns = can(user.role, 'runs.write');
 
   const loadRuns = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [projRes, runsRes, analyticsRes] = await Promise.all([
+      const [projRes, runsRes, analyticsRes, ghRes] = await Promise.all([
         api.getProject(projectId),
         api.listAutomationRuns(projectId, {
           branch: branchFilter.trim() || undefined,
@@ -114,10 +121,12 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           branch: branchFilter.trim() || undefined,
           limit: 20,
         }),
+        api.getGithubSyncConfig(projectId).catch(() => ({ config: null })),
       ]);
       setProject(projRes.project);
       setRuns(runsRes.runs);
       setAnalytics(analyticsRes);
+      setGithubConfig(ghRes.config);
       setSelectedRunId((prev) => {
         if (prev && runsRes.runs.some((r) => r.id === prev)) return prev;
         return runsRes.runs[0]?.id ?? null;
@@ -275,17 +284,49 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           <RefreshCw className="w-3.5 h-3.5" />
           <span>{lang === 'ru' ? 'Обновить' : 'Refresh'}</span>
         </Button>
-        {canManageIntegrations && (
-          <button
+        {canWriteRuns && githubConfig && (
+          <Button
             type="button"
-            onClick={() => onNavigate('/settings')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer"
+            variant="secondary"
+            size="xs"
+            disabled={githubSyncing}
+            onClick={async () => {
+              setGithubSyncing(true);
+              setError(null);
+              setSyncMessage(null);
+              try {
+                const res = await api.syncGithubActions(projectId, { limit: 5 });
+                setSyncMessage(`${t('ciGithubSyncResult')}: ${res.message}`);
+                await loadRuns();
+              } catch (err) {
+                setError(formatError(err));
+              } finally {
+                setGithubSyncing(false);
+              }
+            }}
+          >
+            <GitBranch className={`w-3.5 h-3.5 ${githubSyncing ? 'animate-pulse' : ''}`} />
+            <span>{githubSyncing ? '...' : t('ciGithubSyncNowBtn')}</span>
+          </Button>
+        )}
+        {canWriteRuns && (
+          <Button
+            type="button"
+            variant="primary"
+            size="xs"
+            onClick={() => setCiModalOpen(true)}
           >
             <Terminal className="w-3.5 h-3.5" />
-            <span>{t('automationSetupHint')}</span>
-          </button>
+            <span>{t('ciConnectBtn')}</span>
+          </Button>
         )}
       </Card>
+
+      {syncMessage && (
+        <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs">
+          {syncMessage}
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
@@ -435,15 +476,15 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
         <Card className="p-8 text-center space-y-3">
           <Activity className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-sm text-slate-600 dark:text-slate-300">{t('automationEmpty')}</p>
-          {canManageIntegrations && (
+          {canWriteRuns && (
             <Button
               type="button"
               variant="primary"
               size="sm"
-              onClick={() => onNavigate('/settings')}
+              onClick={() => setCiModalOpen(true)}
             >
               <Terminal className="w-3.5 h-3.5" />
-              <span>{t('automationSetupHint')}</span>
+              <span>{t('ciConnectBtn')}</span>
             </Button>
           )}
         </Card>
@@ -799,6 +840,16 @@ export function AutomationPage({ projectId, user, onNavigate }: AutomationPagePr
           </div>
         </div>
       )}
+
+      <CiConnectModal
+        open={ciModalOpen}
+        onOpenChange={setCiModalOpen}
+        projectId={projectId}
+        projectKey={project?.key ?? 'PROJ'}
+        canManageIntegrations={canManageIntegrations}
+        initialGithubConfig={githubConfig}
+        onSynced={loadRuns}
+      />
     </div>
   );
 }

@@ -813,4 +813,50 @@ export const api = {
     apiFetch<import('./types').ProjectDashboardResponse>(
       `/api/v1/projects/${projectId}/dashboard`,
     ),
+  ingestAutomationRun: (projectId: string, payload: Record<string, unknown>) =>
+    apiFetch<{ run: import('./types').AutomationRunSummary; matchedCount: number }>(
+      `/api/v1/projects/${projectId}/automation/ingest`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  getGithubSyncConfig: (projectId: string) =>
+    apiFetch<{ config: import('./types').ProjectGithubConfigSummary | null }>(
+      `/api/v1/projects/${projectId}/automation/github`,
+    ),
+  saveGithubSyncConfig: (
+    projectId: string,
+    payload: {
+      repoFullName: string;
+      workflowFile?: string | null;
+      branchFilter?: string | null;
+      artifactName?: string;
+      token?: string | null;
+      clearToken?: boolean;
+      autoMarkAutomated?: boolean;
+    },
+  ) =>
+    apiFetch<{ config: import('./types').ProjectGithubConfigSummary }>(
+      `/api/v1/projects/${projectId}/automation/github`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deleteGithubSyncConfig: (projectId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/projects/${projectId}/automation/github`, {
+      method: 'DELETE',
+    }),
+  syncGithubActions: (
+    projectId: string,
+    payload: { limit?: number; linkedRunId?: string | null } = {},
+  ) =>
+    apiFetch<import('./types').GithubSyncResponse>(
+      `/api/v1/projects/${projectId}/automation/github/sync`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
 };
