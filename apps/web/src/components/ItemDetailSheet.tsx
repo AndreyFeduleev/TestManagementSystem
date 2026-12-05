@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Layers, Link2, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
-import type { Priority, PublicUser, Suite, TestItemAutomationHistoryEntry, TestItemComment, TestItemDetail } from '../types';
+import type { Priority, ProjectCustomField, PublicUser, Suite, TestItemAutomationHistoryEntry, TestItemComment, TestItemDetail } from '../types';
 import { Button, Sheet } from './ui';
 import { AutoTextarea } from './ui/Textarea';
 
 interface ItemDetailSheetProps {
   item: TestItemDetail | null;
   suites: Suite[];
+  customFields?: ProjectCustomField[];
   canWrite: boolean;
   currentUser?: PublicUser | null;
   onClose: () => void;
@@ -25,6 +26,7 @@ const PRIORITY_BADGE: Record<Priority, string> = {
 export function ItemDetailSheet({
   item,
   suites,
+  customFields,
   canWrite,
   currentUser,
   onClose,
@@ -181,25 +183,29 @@ export function ItemDetailSheet({
 
       {item.customFields && Object.keys(item.customFields).length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
-          {Object.entries(item.customFields).map(([k, v]) => (
-            <div key={k} className="min-w-0">
-              <div className="text-slate-400 dark:text-slate-400 truncate">{k}</div>
-              {typeof v === 'string' && /^https?:\/\//i.test(v) ? (
-                <a
-                  href={v}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline truncate block"
-                >
-                  {v}
-                </a>
-              ) : (
-                <div className="font-medium text-slate-800 dark:text-slate-100 truncate">
-                  {typeof v === 'boolean' ? (v ? '✓' : '—') : v}
-                </div>
-              )}
-            </div>
-          ))}
+          {Object.entries(item.customFields).map(([k, v]) => {
+            const def = customFields?.find((f) => f.fieldKey === k);
+            const label = def?.name ?? k;
+            return (
+              <div key={k} className="min-w-0">
+                <div className="text-slate-400 dark:text-slate-400 truncate">{label}</div>
+                {typeof v === 'string' && /^https?:\/\//i.test(v) ? (
+                  <a
+                    href={v}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline truncate block"
+                  >
+                    {v}
+                  </a>
+                ) : (
+                  <div className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                    {typeof v === 'boolean' ? (v ? '✓' : '—') : v}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 

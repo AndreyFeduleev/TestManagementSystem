@@ -23,6 +23,10 @@ import {
   ServiceHttpError,
   syncItemTags,
 } from './repositoryService.js';
+import {
+  parseCustomFieldsJson,
+  serializeCustomFieldsJson,
+} from './libraryService.js';
 
 export function buildSuitePathMap(suites: SuitesTable[]): Map<string, string> {
   const byId = new Map(suites.map((s) => [s.id, s]));
@@ -281,6 +285,7 @@ export async function loadExportableProjectItems(
       title: c.title,
       expectedHint: c.expected_hint,
     })),
+    customFields: parseCustomFieldsJson(item.custom_fields_json),
   }));
 
   return { project, items: exportables };
@@ -318,6 +323,7 @@ export type ImportableTestItem = {
   tags: string[];
   steps: { action: string; expectedResult: string }[];
   checklistItems: { section: string | null; title: string; expectedHint: string | null }[];
+  customFields?: Record<string, string | boolean | null>;
 };
 
 export async function importProjectCsv(
@@ -435,6 +441,7 @@ export async function persistImportedTestItems(
         priority: typeof item.priority;
         status: typeof item.status;
         automation_status: typeof item.automationStatus;
+        custom_fields_json?: string | null;
         updated_by: string | null;
         updated_at: string;
       } = {
@@ -444,6 +451,9 @@ export async function persistImportedTestItems(
         priority: item.priority,
         status: item.status,
         automation_status: item.automationStatus,
+        ...(item.customFields !== undefined
+          ? { custom_fields_json: serializeCustomFieldsJson(item.customFields) }
+          : {}),
         updated_by: actorUserId,
         updated_at: now,
       };
@@ -515,6 +525,7 @@ export async function persistImportedTestItems(
           status: item.status,
           automation_status: item.automationStatus,
           position: idx,
+          custom_fields_json: serializeCustomFieldsJson(item.customFields),
           deleted_at: null,
           created_by: actorUserId,
           updated_by: actorUserId,

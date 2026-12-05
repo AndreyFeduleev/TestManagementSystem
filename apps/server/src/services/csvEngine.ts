@@ -39,6 +39,7 @@ export interface ParsedCsvTestItem {
   tags: string[];
   steps: { action: string; expectedResult: string }[];
   checklistItems: { section: string | null; title: string; expectedHint: string | null }[];
+  customFields?: Record<string, string | boolean | null>;
 }
 
 export interface ExportableTestItem {
@@ -54,6 +55,7 @@ export interface ExportableTestItem {
   tags: string[];
   steps: { action: string; expectedResult: string }[];
   checklistItems: { section: string | null; title: string; expectedHint: string | null }[];
+  customFields?: Record<string, string | boolean>;
 }
 
 function stripBom(text: string): string {

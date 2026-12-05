@@ -421,6 +421,7 @@ export const JsonImportItemSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(64)).optional().default([]),
   steps: z.array(TestStepInputSchema).optional().default([]),
   checklistItems: z.array(ChecklistItemInputSchema).optional().default([]),
+  customFields: CustomFieldValuesSchema.optional(),
 });
 export type JsonImportItem = z.infer<typeof JsonImportItemSchema>;
 

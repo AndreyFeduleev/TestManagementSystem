@@ -183,5 +183,38 @@ describe('Stage 29: Shared Steps & Project Custom Fields', () => {
     expect(filtered.total).toBe(1);
     expect(filtered.items[0]?.title).toBe('Checkout 3DS');
     expect(filtered.items[0]?.customFields.spec_url).toBe('https://figma.com/file/123');
+
+    // JSON export & import round-trip preserves customFields
+    const expRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${projectId}/export/json`,
+    });
+    expect(expRes.statusCode).toBe(200);
+    const bundle = expRes.json() as {
+      items: { title: string; customFields?: Record<string, string | boolean> }[];
+    };
+    const exportedCheckout = bundle.items.find((i) => i.title === 'Checkout 3DS');
+    expect(exportedCheckout?.customFields).toEqual({
+      module: 'Checkout',
+      spec_url: 'https://figma.com/file/123',
+    });
+
+    const p2Res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/projects',
+      payload: { key: 'IMP', name: 'Import Target' },
+    });
+    const p2Id = (p2Res.json() as { project: { id: string } }).project.id;
+    const impRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${p2Id}/import/json`,
+      payload: { mode: 'create', bundle },
+    });
+    expect(impRes.statusCode).toBe(200);
+    const p2Filtered = await app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${p2Id}/items?cfKey=module&cfValue=Checkout`,
+    });
+    expect((p2Filtered.json() as { total: number }).total).toBe(1);
   });
 });

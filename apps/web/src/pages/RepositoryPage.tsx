@@ -45,6 +45,7 @@ import {
   can,
   type Priority,
   type Project,
+  type ProjectCustomField,
   type PublicUser,
   type Suite,
   type TestItemDetail,
@@ -84,6 +85,9 @@ export function RepositoryPage({
   const [kindFilter, setKindFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const [customFields, setCustomFields] = useState<ProjectCustomField[]>([]);
+  const [cfFilterKey, setCfFilterKey] = useState('');
+  const [cfFilterValue, setCfFilterValue] = useState('');
   const [searchQ, setSearchQ] = useState('');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -136,27 +140,31 @@ export function RepositoryPage({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [projRes, suiteRes, tagRes, itemsRes] = await Promise.all([
+      const [projRes, suiteRes, tagRes, cfRes, itemsRes] = await Promise.all([
         api.getProject(projectId),
         api.listSuites(projectId),
         api.listTags(projectId),
+        api.listCustomFields(projectId).catch(() => ({ fields: [] as ProjectCustomField[] })),
         api.listItems(projectId, {
           suiteId: trashMode || selectedSuite === 'all' ? undefined : selectedSuite,
           kind: kindFilter || undefined,
           priority: priorityFilter || undefined,
           tag: tagFilter || undefined,
           q: searchQ || undefined,
+          cfKey: cfFilterKey || undefined,
+          cfValue: cfFilterValue || undefined,
           deleted: trashMode,
         }),
       ]);
       setProject(projRes.project);
       setSuites(suiteRes.suites);
       setTags(tagRes.tags);
+      setCustomFields(cfRes.fields);
       setItems(itemsRes.items);
     } finally {
       setLoading(false);
     }
-  }, [projectId, selectedSuite, trashMode, kindFilter, priorityFilter, tagFilter, searchQ]);
+  }, [projectId, selectedSuite, trashMode, kindFilter, priorityFilter, tagFilter, searchQ, cfFilterKey, cfFilterValue]);
 
   useEffect(() => {
     void loadData();
@@ -1050,6 +1058,74 @@ export function RepositoryPage({
                 />
               )}
             </div>
+            {customFields.length > 0 && (
+              <div
+                className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2 sm:col-span-4 sm:pt-2 sm:border-t sm:border-slate-100 dark:sm:border-slate-800`}
+              >
+                <div className="w-48 shrink-0">
+                  <AppSelect
+                    size="sm"
+                    className="w-full"
+                    value={cfFilterKey}
+                    onValueChange={(val) => {
+                      setCfFilterKey(val);
+                      setCfFilterValue('');
+                    }}
+                    options={[
+                      { value: '', label: t('allCustomFields') },
+                      ...customFields.map((cf) => ({ value: cf.fieldKey, label: cf.name })),
+                    ]}
+                  />
+                </div>
+                {cfFilterKey &&
+                  (() => {
+                    const activeCf = customFields.find((f) => f.fieldKey === cfFilterKey);
+                    if (activeCf?.fieldType === 'select') {
+                      return (
+                        <div className="w-48 shrink-0">
+                          <AppSelect
+                            size="sm"
+                            className="w-full"
+                            value={cfFilterValue}
+                            onValueChange={setCfFilterValue}
+                            options={[
+                              { value: '', label: '—' },
+                              ...activeCf.options.map((o) => ({ value: o, label: o })),
+                            ]}
+                          />
+                        </div>
+                      );
+                    }
+                    if (activeCf?.fieldType === 'boolean') {
+                      return (
+                        <div className="w-36 shrink-0">
+                          <AppSelect
+                            size="sm"
+                            className="w-full"
+                            value={cfFilterValue}
+                            onValueChange={setCfFilterValue}
+                            options={[
+                              { value: '', label: '—' },
+                              { value: 'true', label: '✓' },
+                              { value: 'false', label: '✗' },
+                            ]}
+                          />
+                        </div>
+                      );
+                    }
+                    return (
+                      <Input
+                        uiSize="sm"
+                        type="text"
+                        value={cfFilterValue}
+                        onChange={(e) => setCfFilterValue(e.target.value)}
+                        placeholder={t('customFieldFilterValuePlaceholder')}
+                        className="max-w-xs"
+                      />
+                    );
+                  })()}
+              </div>
+            )}
           </Card>
 
           {/* Items list */}
@@ -1384,6 +1460,7 @@ export function RepositoryPage({
       <ItemDetailSheet
         item={detailItem}
         suites={suites}
+        customFields={customFields}
         canWrite={canWrite}
         currentUser={user}
         onClose={() => setDetailItem(null)}

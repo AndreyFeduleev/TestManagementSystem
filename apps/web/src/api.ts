@@ -295,6 +295,8 @@ export const api = {
       priority?: string;
       tag?: string;
       q?: string;
+      cfKey?: string;
+      cfValue?: string;
       deleted?: boolean;
     },
   ) => {
@@ -304,6 +306,10 @@ export const api = {
     if (params.priority) qs.set('priority', params.priority);
     if (params.tag) qs.set('tag', params.tag);
     if (params.q) qs.set('q', params.q);
+    if (params.cfKey && params.cfValue) {
+      qs.set('cfKey', params.cfKey);
+      qs.set('cfValue', params.cfValue);
+    }
     if (params.deleted) qs.set('deleted', 'true');
     qs.set('limit', '200');
     return apiFetch<{ items: TestItemSummary[]; total: number }>(

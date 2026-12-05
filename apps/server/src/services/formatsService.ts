@@ -53,6 +53,9 @@ export async function exportProjectJson(
       tags: item.tags,
       steps: item.steps,
       checklistItems: item.checklistItems,
+      ...(item.customFields && Object.keys(item.customFields).length > 0
+        ? { customFields: item.customFields }
+        : {}),
     })),
   };
 
@@ -85,6 +88,7 @@ export async function importProjectJson(
       title: c.title,
       expectedHint: c.expectedHint ?? null,
     })),
+    ...(item.customFields ? { customFields: item.customFields } : {}),
   }));
 
   return persistImportedTestItems(db, projectId, actorUserId, input.mode, mapped, []);
