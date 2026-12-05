@@ -75,6 +75,15 @@ export async function registerAutomationRoutes(
   storage: StorageAdapter,
   fetchFn: typeof fetch = fetch,
 ): Promise<void> {
+  // Support raw JUnit XML uploads via Content-Type: application/xml or text/xml
+  for (const xmlType of ['application/xml', 'text/xml']) {
+    if (!app.hasContentTypeParser(xmlType)) {
+      app.addContentTypeParser(xmlType, { parseAs: 'string' }, (_req, body, done) => {
+        done(null, body);
+      });
+    }
+  }
+
   app.get('/api/v1/automation/uploader.mjs', async (_request, reply) => {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const candidates = [
@@ -193,30 +202,45 @@ export async function registerAutomationRoutes(
         await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       }
 
-      const rawBody = request.body as Record<string, unknown> | null | undefined;
+      const rawBody = request.body as unknown;
       const q = request.query ?? {};
-      const isRawPlaywright =
-        rawBody &&
-        typeof rawBody === 'object' &&
-        Array.isArray(rawBody.suites) &&
-        !('playwrightReport' in rawBody) &&
-        !('results' in rawBody);
+      const queryMeta = {
+        ciProvider: q.ciProvider || 'generic',
+        ...(q.title ? { title: q.title } : {}),
+        ...(q.branch ? { branch: q.branch } : {}),
+        ...(q.commitSha ? { commitSha: q.commitSha } : {}),
+        ...(q.buildNumber ? { buildNumber: q.buildNumber } : {}),
+        ...(q.buildUrl ? { buildUrl: q.buildUrl } : {}),
+        ...(q.environment ? { environment: q.environment } : {}),
+        ...(q.linkedRunId ? { linkedRunId: q.linkedRunId } : {}),
+        overwriteManual: q.overwriteManual === '1' || q.overwriteManual === 'true',
+        autoMarkAutomated: q.autoMarkAutomated === '1' || q.autoMarkAutomated === 'true',
+      };
 
-      const normalizedPayload = isRawPlaywright
-        ? {
-            ciProvider: q.ciProvider || 'generic',
-            ...(q.title ? { title: q.title } : {}),
-            ...(q.branch ? { branch: q.branch } : {}),
-            ...(q.commitSha ? { commitSha: q.commitSha } : {}),
-            ...(q.buildNumber ? { buildNumber: q.buildNumber } : {}),
-            ...(q.buildUrl ? { buildUrl: q.buildUrl } : {}),
-            ...(q.environment ? { environment: q.environment } : {}),
-            ...(q.linkedRunId ? { linkedRunId: q.linkedRunId } : {}),
-            overwriteManual: q.overwriteManual === '1' || q.overwriteManual === 'true',
-            autoMarkAutomated: q.autoMarkAutomated === '1' || q.autoMarkAutomated === 'true',
-            playwrightReport: rawBody,
-          }
-        : rawBody;
+      let normalizedPayload: unknown = rawBody;
+      if (typeof rawBody === 'string') {
+        normalizedPayload = { ...queryMeta, junitXml: rawBody };
+      } else if (Array.isArray(rawBody)) {
+        normalizedPayload = { ...queryMeta, allureResults: rawBody };
+      } else if (rawBody && typeof rawBody === 'object') {
+        const obj = rawBody as Record<string, unknown>;
+        const isRawPlaywright =
+          Array.isArray(obj.suites) &&
+          !('playwrightReport' in obj) &&
+          !('results' in obj);
+        const isSingleAllure =
+          typeof obj.name === 'string' &&
+          typeof obj.status === 'string' &&
+          !('playwrightReport' in obj) &&
+          !('junitXml' in obj) &&
+          !('allureResults' in obj) &&
+          !('results' in obj);
+        if (isRawPlaywright) {
+          normalizedPayload = { ...queryMeta, playwrightReport: obj };
+        } else if (isSingleAllure) {
+          normalizedPayload = { ...queryMeta, allureResults: [obj] };
+        }
+      }
 
       const input = AutomationIngestInputSchema.parse(normalizedPayload);
       const result = await ingestAutomationRun(

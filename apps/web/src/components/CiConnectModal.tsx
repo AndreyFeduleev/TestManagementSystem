@@ -33,8 +33,13 @@ interface CiConnectModalProps {
 }
 
 type ModalTab = 'upload' | 'github' | 'push';
-type PushMode = 'simple' | 'screenshots';
+type PushMode = 'simple' | 'screenshots' | 'junit';
 type PushProvider = 'github' | 'gitlab' | 'jenkins';
+
+type ParsedUploadPayload =
+  | { kind: 'playwright'; data: Record<string, unknown> }
+  | { kind: 'junit'; data: string }
+  | { kind: 'allure'; data: Record<string, unknown>[] };
 
 export function CiConnectModal({
   open,
@@ -51,8 +56,8 @@ export function CiConnectModal({
   // Upload tab state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadFileName, setUploadFileName] = useState<string>('');
-  const [uploadReport, setUploadReport] = useState<Record<string, unknown> | null>(null);
-  const [uploadTitle, setUploadTitle] = useState('Local Playwright Run');
+  const [uploadPayload, setUploadPayload] = useState<ParsedUploadPayload | null>(null);
+  const [uploadTitle, setUploadTitle] = useState('Local CI Run');
   const [uploadBranch, setUploadBranch] = useState('');
   const [uploadLinkedRunId, setUploadLinkedRunId] = useState('__none__');
   const [uploadAutoMark, setUploadAutoMark] = useState(false);
@@ -120,20 +125,63 @@ export function CiConnectModal({
     setUploadFeedback(null);
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.suites)) {
-        setUploadReport(null);
+      const trimmed = text.trim();
+      const isXml = file.name.toLowerCase().endsWith('.xml') || trimmed.startsWith('<');
+      if (isXml) {
+        if (!/<testcase\b/i.test(trimmed)) {
+          setUploadPayload(null);
+          setUploadFileName('');
+          setUploadFeedback({ ok: false, text: t('ciUploadInvalidJson') });
+          return;
+        }
+        setUploadFileName(file.name);
+        setUploadPayload({ kind: 'junit', data: trimmed });
+        if (!uploadTitle || uploadTitle === 'Local CI Run') {
+          setUploadTitle(file.name.replace(/\.xml$/i, ''));
+        }
+        return;
+      }
+
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed)) {
+        const allureItems = parsed.filter(
+          (x): x is Record<string, unknown> =>
+            Boolean(x && typeof x === 'object' && typeof (x as Record<string, unknown>).name === 'string'),
+        );
+        if (allureItems.length === 0) {
+          setUploadPayload(null);
+          setUploadFileName('');
+          setUploadFeedback({ ok: false, text: t('ciUploadInvalidJson') });
+          return;
+        }
+        setUploadFileName(file.name);
+        setUploadPayload({ kind: 'allure', data: allureItems });
+      } else if (parsed && typeof parsed === 'object') {
+        const obj = parsed as Record<string, unknown>;
+        if (Array.isArray(obj.suites)) {
+          setUploadFileName(file.name);
+          setUploadPayload({ kind: 'playwright', data: obj });
+        } else if (typeof obj.name === 'string' && typeof obj.status === 'string') {
+          setUploadFileName(file.name);
+          setUploadPayload({ kind: 'allure', data: [obj] });
+        } else {
+          setUploadPayload(null);
+          setUploadFileName('');
+          setUploadFeedback({ ok: false, text: t('ciUploadInvalidJson') });
+          return;
+        }
+      } else {
+        setUploadPayload(null);
         setUploadFileName('');
         setUploadFeedback({ ok: false, text: t('ciUploadInvalidJson') });
         return;
       }
-      setUploadFileName(file.name);
-      setUploadReport(parsed);
-      if (!uploadTitle || uploadTitle === 'Local Playwright Run') {
-        setUploadTitle(file.name.replace(/\.json$/i, ''));
+
+      if (!uploadTitle || uploadTitle === 'Local CI Run') {
+        setUploadTitle(file.name.replace(/\.(json|xml)$/i, ''));
       }
     } catch {
-      setUploadReport(null);
+      setUploadPayload(null);
       setUploadFileName('');
       setUploadFeedback({ ok: false, text: t('ciUploadInvalidJson') });
     }
@@ -141,23 +189,29 @@ export function CiConnectModal({
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadReport || uploading) return;
+    if (!uploadPayload || uploading) return;
     setUploading(true);
     setUploadFeedback(null);
     try {
+      const reportBody =
+        uploadPayload.kind === 'playwright'
+          ? { playwrightReport: uploadPayload.data }
+          : uploadPayload.kind === 'junit'
+            ? { junitXml: uploadPayload.data }
+            : { allureResults: uploadPayload.data };
       const res = await api.ingestAutomationRun(projectId, {
         ciProvider: 'generic',
-        title: uploadTitle.trim() || 'Playwright Report',
+        title: uploadTitle.trim() || 'CI Report',
         branch: uploadBranch.trim() || null,
         linkedRunId: uploadLinkedRunId === '__none__' ? null : uploadLinkedRunId,
         autoMarkAutomated: uploadAutoMark,
-        playwrightReport: uploadReport,
+        ...reportBody,
       });
       setUploadFeedback({
         ok: true,
         text: `${t('ciUploadSuccess')}: ${res.run.passedCount}/${res.run.totalCount} (${res.matchedCount} matched)`,
       });
-      setUploadReport(null);
+      setUploadPayload(null);
       setUploadFileName('');
       await onSynced();
     } catch (err) {
@@ -263,6 +317,22 @@ export function CiConnectModal({
 
   const getSnippet = (): string => {
     if (pushProvider === 'github') {
+      if (pushMode === 'junit') {
+        return `- name: Run tests (JUnit XML: Pytest / Jest / Vitest / Cypress / JUnit)
+  run: pytest --junitxml=junit-report.xml
+  continue-on-error: true
+
+- name: Upload JUnit XML to Testfed
+  if: always()
+  env:
+    TESTFED_TOKEN: \${{ secrets.TESTFED_API_TOKEN }}
+  run: |
+    curl -fsSL -X POST \\
+      "${origin}/api/v1/projects/${projectId}/automation/ingest?ciProvider=github&branch=\${{ github.ref_name }}&buildNumber=\${{ github.run_number }}" \\
+      -H "Authorization: Bearer $TESTFED_TOKEN" \\
+      -H "Content-Type: application/xml" \\
+      --data-binary @junit-report.xml`;
+      }
       if (pushMode === 'simple') {
         return `name: E2E Tests -> Testfed
 on: [push, pull_request]
@@ -304,6 +374,22 @@ jobs:
     }
 
     if (pushProvider === 'gitlab') {
+      if (pushMode === 'junit') {
+        return `- name: Run tests (JUnit XML: Pytest / Jest / Vitest / Cypress / JUnit)
+  run: pytest --junitxml=junit-report.xml
+  continue-on-error: true
+
+- name: Upload JUnit XML to Testfed
+  if: always()
+  env:
+    TESTFED_TOKEN: \${{ secrets.TESTFED_API_TOKEN }}
+  run: |
+    curl -fsSL -X POST \\
+      "${origin}/api/v1/projects/${projectId}/automation/ingest?ciProvider=github&branch=\${{ github.ref_name }}&buildNumber=\${{ github.run_number }}" \\
+      -H "Authorization: Bearer $TESTFED_TOKEN" \\
+      -H "Content-Type: application/xml" \\
+      --data-binary @junit-report.xml`;
+      }
       if (pushMode === 'simple') {
         return `playwright_e2e:
   stage: test
@@ -448,7 +534,7 @@ jobs:
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.xml,application/json,application/xml,text/xml"
                 className="hidden"
                 onChange={(e) => void handleFile(e.target.files?.[0])}
               />
@@ -520,7 +606,7 @@ jobs:
             )}
 
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" size="sm" disabled={!uploadReport || uploading}>
+              <Button type="submit" variant="primary" size="sm" disabled={!uploadPayload || uploading}>
                 <Upload className="w-3.5 h-3.5" />
                 <span>{uploading ? '...' : t('ciUploadSubmitBtn')}</span>
               </Button>
@@ -753,7 +839,7 @@ jobs:
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5 text-[11px]">
-                    {(['simple', 'screenshots'] as const).map((m) => (
+                    {(['simple', 'screenshots', 'junit'] as const).map((m) => (
                       <button
                         key={m}
                         type="button"
@@ -764,7 +850,11 @@ jobs:
                             : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
-                        {m === 'simple' ? t('ciPushModeSimple') : t('ciPushModeScreenshots')}
+                        {m === 'simple'
+                          ? t('ciPushModeSimple')
+                          : m === 'screenshots'
+                            ? t('ciPushModeScreenshots')
+                            : 'JUnit XML'}
                       </button>
                     ))}
                   </div>

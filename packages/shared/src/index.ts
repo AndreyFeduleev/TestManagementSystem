@@ -779,9 +779,15 @@ export const AutomationIngestInputSchema = z
     autoMarkAutomated: z.boolean().default(false),
     results: z.array(NormalizedAutomationResultInputSchema).max(5000).optional(),
     playwrightReport: z.record(z.unknown()).optional(),
+    junitXml: z.string().min(1).max(20_000_000).optional(),
+    allureResults: z.array(z.record(z.unknown())).max(5000).optional(),
   })
   .refine(
-    (d) => Boolean(d.playwrightReport) || (Array.isArray(d.results) && d.results.length > 0),
+    (d) =>
+      Boolean(d.playwrightReport) ||
+      Boolean(d.junitXml) ||
+      (Array.isArray(d.allureResults) && d.allureResults.length > 0) ||
+      (Array.isArray(d.results) && d.results.length > 0),
     {
       message: 'Either playwrightReport or non-empty results array is required',
     },

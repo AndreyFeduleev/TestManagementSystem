@@ -28,6 +28,7 @@ import type {
   ProjectApiTokensTable,
 } from '../db/types.js';
 import type { StorageAdapter } from '../storage/storageAdapter.js';
+import { parseAllureResults, parseJunitXmlReport } from './automationParsers.js';
 import { ServiceHttpError } from './repositoryService.js';
 
 const ALLOWED_AUTOMATION_MIMES = new Set([
@@ -571,6 +572,20 @@ export async function ingestAutomationRun(
     normalizedResults.push(...parsed.results);
     parsedDurationMs = parsed.durationMs;
     parsedStartedAt = parsed.startedAt;
+  }
+  if (input.junitXml) {
+    const parsed = parseJunitXmlReport(input.junitXml);
+    normalizedResults.push(...parsed.results);
+    if (parsedDurationMs === null && parsed.durationMs !== null) {
+      parsedDurationMs = parsed.durationMs;
+    }
+  }
+  if (input.allureResults && input.allureResults.length > 0) {
+    const parsed = parseAllureResults(input.allureResults);
+    normalizedResults.push(...parsed.results);
+    if (parsedDurationMs === null && parsed.durationMs !== null) {
+      parsedDurationMs = parsed.durationMs;
+    }
   }
   if (input.results && input.results.length > 0) {
     normalizedResults.push(...input.results);

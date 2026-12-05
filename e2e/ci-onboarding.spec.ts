@@ -131,4 +131,34 @@ test.describe('CI Onboarding Modal (Upload, GitHub Pull Sync, Guided Push)', () 
     expect(overflow).toBe(false);
     expect(errors).toEqual([]);
   });
+
+  test('uploads JUnit XML report directly in browser', async ({ page }) => {
+    const { projectId } = readSeed();
+    const errors = await prepareRuPage(page);
+
+    await page.goto(`/projects/${projectId}/automation`);
+    await page.getByRole('button', { name: 'Подключить / Загрузить CI' }).click();
+
+    const junitXml = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pytest" tests="2" failures="0">
+  <testcase classname="tests.auth" name="[VIS-1] JUnit Login OK" time="0.42" />
+  <testcase classname="tests.cart" name="Cart total calculation" time="0.18" />
+</testsuite>`;
+
+    const dialog = page.getByRole('dialog');
+    const fileInput = dialog.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: 'pytest-junit.xml',
+      mimeType: 'application/xml',
+      buffer: Buffer.from(junitXml, 'utf8'),
+    });
+
+    await expect(dialog.getByText('Выбран файл: pytest-junit.xml')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Загрузить отчёт' }).click();
+    await expect(dialog.getByText(/Отчёт загружен/)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('pytest-junit').first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

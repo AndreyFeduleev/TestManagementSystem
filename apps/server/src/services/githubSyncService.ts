@@ -210,32 +210,67 @@ function readZipEntries(zipBuffer: Buffer): ParsedZipFile[] {
   return files;
 }
 
-export function extractPlaywrightJsonFromZip(
-  zipBuffer: Buffer,
-): Record<string, unknown> | null {
-  const entries = readZipEntries(zipBuffer).filter((f) =>
-    f.name.toLowerCase().endsWith('.json'),
-  );
-  if (entries.length === 0) return null;
+export interface ExtractedZipReport {
+  playwrightReport?: Record<string, unknown>;
+  junitXml?: string;
+  allureResults?: Record<string, unknown>[];
+}
 
-  // Prefer files named like playwright-report.json or report.json
-  entries.sort((a, b) => {
+export function extractReportFromZip(zipBuffer: Buffer): ExtractedZipReport | null {
+  const allEntries = readZipEntries(zipBuffer);
+  if (allEntries.length === 0) return null;
+
+  // 1. Playwright JSON
+  const jsonEntries = allEntries.filter((f) => f.name.toLowerCase().endsWith('.json'));
+  jsonEntries.sort((a, b) => {
     const score = (n: string) =>
       /playwright/i.test(n) ? 0 : /report/i.test(n) ? 1 : 2;
     return score(a.name) - score(b.name);
   });
 
-  for (const entry of entries) {
+  const allureCollected: Record<string, unknown>[] = [];
+  for (const entry of jsonEntries) {
     try {
-      const parsed = JSON.parse(entry.data.toString('utf8')) as Record<string, unknown>;
-      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.suites)) {
-        return parsed;
+      const parsed = JSON.parse(entry.data.toString('utf8')) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const obj = parsed as Record<string, unknown>;
+        if (Array.isArray(obj.suites)) {
+          return { playwrightReport: obj };
+        }
+        if (
+          entry.name.toLowerCase().endsWith('-result.json') &&
+          typeof obj.name === 'string' &&
+          typeof obj.status === 'string'
+        ) {
+          allureCollected.push(obj);
+        }
       }
     } catch {
       // ignore invalid JSON
     }
   }
+
+  // 2. JUnit XML
+  const xmlEntries = allEntries.filter((f) => f.name.toLowerCase().endsWith('.xml'));
+  for (const entry of xmlEntries) {
+    const text = entry.data.toString('utf8');
+    if (/<testcase\b/i.test(text)) {
+      return { junitXml: text };
+    }
+  }
+
+  // 3. Allure JSON results
+  if (allureCollected.length > 0) {
+    return { allureResults: allureCollected };
+  }
+
   return null;
+}
+
+export function extractPlaywrightJsonFromZip(
+  zipBuffer: Buffer,
+): Record<string, unknown> | null {
+  return extractReportFromZip(zipBuffer)?.playwrightReport ?? null;
 }
 
 interface GithubWorkflowRun {
@@ -360,7 +395,7 @@ export async function syncGithubActionsRuns(
   const importedRuns: AutomationRunSummary[] = [];
 
   for (const ghRun of newRuns) {
-    let playwrightReport: Record<string, unknown> | null = null;
+    let extractedReport: ExtractedZipReport | null = null;
 
     if (token && ghRun.artifacts_url) {
       try {
@@ -375,7 +410,7 @@ export async function syncGithubActionsRuns(
           const matchedArtifact =
             artifacts.find((a) => a.name.toLowerCase() === wanted) ??
             artifacts.find((a) => a.name.toLowerCase().includes(wanted)) ??
-            artifacts.find((a) => /playwright|report/i.test(a.name));
+            artifacts.find((a) => /playwright|junit|allure|report/i.test(a.name));
 
           if (matchedArtifact) {
             const zipRes = await fetchFn(matchedArtifact.archive_download_url, {
@@ -384,7 +419,7 @@ export async function syncGithubActionsRuns(
             });
             if (zipRes.ok) {
               const zipBuf = Buffer.from(await zipRes.arrayBuffer());
-              playwrightReport = extractPlaywrightJsonFromZip(zipBuf);
+              extractedReport = extractReportFromZip(zipBuf);
             }
           }
         }
@@ -407,7 +442,7 @@ export async function syncGithubActionsRuns(
       storage,
       config,
       projectId,
-      playwrightReport
+      extractedReport
         ? {
             ciProvider: 'github',
             title,
@@ -420,7 +455,13 @@ export async function syncGithubActionsRuns(
             linkedRunId: opts.linkedRunId ?? null,
             overwriteManual: false,
             autoMarkAutomated: cfg.auto_mark_automated === 1,
-            playwrightReport,
+            ...(extractedReport.playwrightReport
+              ? { playwrightReport: extractedReport.playwrightReport }
+              : {}),
+            ...(extractedReport.junitXml ? { junitXml: extractedReport.junitXml } : {}),
+            ...(extractedReport.allureResults
+              ? { allureResults: extractedReport.allureResults }
+              : {}),
           }
         : {
             ciProvider: 'github',
