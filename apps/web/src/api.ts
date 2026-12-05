@@ -859,4 +859,43 @@ export const api = {
         body: JSON.stringify(payload),
       },
     ),
+  globalSearch: (q: string, limit = 8) =>
+    apiFetch<import('./types').GlobalSearchResponse>(
+      `/api/v1/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
+  listItemComments: (itemId: string) =>
+    apiFetch<{ comments: import('./types').TestItemComment[] }>(
+      `/api/v1/items/${itemId}/comments`,
+    ),
+  createItemComment: (itemId: string, body: string) =>
+    apiFetch<{ comment: import('./types').TestItemComment }>(
+      `/api/v1/items/${itemId}/comments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      },
+    ),
+  deleteItemComment: (commentId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/comments/${commentId}`, {
+      method: 'DELETE',
+    }),
+  listRunShares: (runId: string) =>
+    apiFetch<{ shares: import('./types').RunReportShareSummary[] }>(
+      `/api/v1/runs/${runId}/shares`,
+    ),
+  createRunShare: (
+    runId: string,
+    payload: { label?: string | null; expiresInDays?: number | null } = {},
+  ) =>
+    apiFetch<{ share: import('./types').RunReportShareSummary }>(
+      `/api/v1/runs/${runId}/shares`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  revokeRunShare: (runId: string, shareId: string) =>
+    apiFetch<{ ok: boolean }>(`/api/v1/runs/${runId}/shares/${shareId}`, {
+      method: 'DELETE',
+    }),
 };

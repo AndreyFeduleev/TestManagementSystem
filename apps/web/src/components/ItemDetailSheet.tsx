@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Link2 } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, Edit2, ExternalLink, FileText, Link2, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
-import type { Priority, Suite, TestItemAutomationHistoryEntry, TestItemDetail } from '../types';
+import type { Priority, PublicUser, Suite, TestItemAutomationHistoryEntry, TestItemComment, TestItemDetail } from '../types';
 import { Button, Sheet } from './ui';
+import { AutoTextarea } from './ui/Textarea';
 
 interface ItemDetailSheetProps {
   item: TestItemDetail | null;
   suites: Suite[];
   canWrite: boolean;
+  currentUser?: PublicUser | null;
   onClose: () => void;
   onEdit: (item: TestItemDetail) => void;
 }
@@ -24,18 +26,24 @@ export function ItemDetailSheet({
   item,
   suites,
   canWrite,
+  currentUser,
   onClose,
   onEdit,
 }: ItemDetailSheetProps) {
   const { t, tPriority, tItemStatus, tAutomation } = useI18n();
   const [expandedHints, setExpandedHints] = useState<Set<string>>(new Set());
   const [ciHistory, setCiHistory] = useState<TestItemAutomationHistoryEntry[]>([]);
+  const [comments, setComments] = useState<TestItemComment[]>([]);
+  const [commentBody, setCommentBody] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     let active = true;
     if (!item?.id) {
       setCiHistory([]);
+      setComments([]);
+      setCommentBody('');
       return;
     }
     api
@@ -46,10 +54,36 @@ export function ItemDetailSheet({
       .catch(() => {
         if (active) setCiHistory([]);
       });
+    api
+      .listItemComments(item.id)
+      .then((res) => {
+        if (active) setComments(res.comments);
+      })
+      .catch(() => {
+        if (active) setComments([]);
+      });
     return () => {
       active = false;
     };
   }, [item?.id]);
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!item || !commentBody.trim()) return;
+    setPostingComment(true);
+    try {
+      const res = await api.createItemComment(item.id, commentBody.trim());
+      setComments((prev) => [...prev, res.comment]);
+      setCommentBody('');
+    } finally {
+      setPostingComment(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    await api.deleteItemComment(commentId);
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+  };
 
   if (!item) return null;
 
@@ -348,6 +382,78 @@ export function ItemDetailSheet({
           </div>
         </div>
       )}
+
+      {/* Comments thread */}
+      <div className="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <MessageSquare className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+          <span>{t('commentsTitle')} ({comments.length})</span>
+        </div>
+
+        {comments.length === 0 ? (
+          <div className="text-xs text-slate-400 dark:text-slate-500">{t('commentsEmpty')}</div>
+        ) : (
+          <div className="space-y-2">
+            {comments.map((c) => {
+              const canDelete =
+                currentUser &&
+                (c.authorId === currentUser.id ||
+                  currentUser.role === 'admin' ||
+                  currentUser.role === 'lead');
+              return (
+                <div
+                  key={c.id}
+                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {c.authorName}
+                    </span>
+                    <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
+                      <span>{new Date(c.createdAt).toLocaleString()}</span>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteComment(c.id)}
+                          title={t('commentsDeleteBtn')}
+                          className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                    {c.body}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {canWrite && (
+          <form onSubmit={handleAddComment} className="space-y-2">
+            <AutoTextarea
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              placeholder={t('commentsPlaceholder')}
+              rows={2}
+            />
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={postingComment || !commentBody.trim()}
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{t('commentsAddBtn')}</span>
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
     </Sheet>
   );
 }

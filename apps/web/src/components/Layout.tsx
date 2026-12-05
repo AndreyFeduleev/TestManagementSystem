@@ -1,8 +1,9 @@
-import React from 'react';
-import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Settings, Sun } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme, type ThemePreference } from '../theme';
 import type { AuthMode, PublicUser } from '../types';
+import { CommandPalette } from './CommandPalette';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +30,19 @@ export function Layout({
 }: LayoutProps) {
   const { lang, toggleLang, t, tRole } = useI18n();
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user]);
 
   const projMatch = currentPath.match(/^\/projects\/([^/]+)/);
   const activeProjectId = projMatch?.[1] ?? null;
@@ -85,6 +99,21 @@ export function Layout({
           </div>
 
           <div className="flex items-center gap-2">
+            {user && (
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                aria-label={t('cmdPaletteTrigger')}
+                title="Cmd+K / Ctrl+K"
+                className="inline-flex items-center justify-center gap-2 h-9 px-2.5 sm:px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{t('cmdPaletteTrigger')}</span>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -230,6 +259,13 @@ export function Layout({
             <span>{t('settings')}</span>
           </button>
         </nav>
+      )}
+      {user && (
+        <CommandPalette
+          open={cmdOpen}
+          onClose={() => setCmdOpen(false)}
+          onNavigate={onNavigate}
+        />
       )}
     </div>
   );

@@ -1369,6 +1369,7 @@ export function RepositoryPage({ projectId, user, onNavigate }: RepositoryPagePr
         item={detailItem}
         suites={suites}
         canWrite={canWrite}
+        currentUser={user}
         onClose={() => setDetailItem(null)}
         onEdit={(item) => {
           setDetailItem(null);

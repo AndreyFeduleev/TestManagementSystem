@@ -16,6 +16,7 @@ import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerAutomationRoutes } from './routes/automation.js';
 import { registerBackupRoutes } from './routes/backup.js';
+import { registerCollaborationRoutes } from './routes/collaboration.js';
 import { registerCsvRoutes } from './routes/csv.js';
 import { registerFormatRoutes } from './routes/formats.js';
 import { registerIntegrationRoutes } from './routes/integrations.js';
@@ -133,6 +134,7 @@ export async function buildApp({
   await registerAttachmentRoutes(app, config, dbHandle, resolvedStorage);
   await registerAutomationRoutes(app, config, dbHandle, resolvedStorage, trackerFetch);
   await registerBackupRoutes(app, config, dbHandle);
+  await registerCollaborationRoutes(app, dbHandle);
 
   const resolvedDist =
     webDistDir ??

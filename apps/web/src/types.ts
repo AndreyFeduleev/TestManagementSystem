@@ -677,3 +677,67 @@ export interface GithubSyncResponse {
   runs: AutomationRunSummary[];
   message: string;
 }
+
+export interface GlobalSearchProjectHit {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface GlobalSearchItemHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  code: string;
+  kind: TestItemKind;
+  title: string;
+  priority: Priority;
+}
+
+export interface GlobalSearchRunHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  title: string;
+  status: RunStatus;
+  environment: string | null;
+}
+
+export interface GlobalSearchPlanHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  title: string;
+  status: 'active' | 'completed';
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  projects: GlobalSearchProjectHit[];
+  items: GlobalSearchItemHit[];
+  runs: GlobalSearchRunHit[];
+  plans: GlobalSearchPlanHit[];
+}
+
+export interface TestItemComment {
+  id: string;
+  testItemId: string;
+  authorId: string | null;
+  authorName: string;
+  authorEmail: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RunReportShareSummary {
+  id: string;
+  runId: string;
+  token: string;
+  sharePath: string;
+  label: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}

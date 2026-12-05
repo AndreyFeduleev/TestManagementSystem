@@ -328,6 +328,8 @@ export interface Database {
   automation_alert_webhooks: AutomationAlertWebhooksTable;
   test_plans: TestPlansTable;
   project_github_configs: ProjectGithubConfigsTable;
+  test_item_comments: TestItemCommentsTable;
+  run_report_shares: RunReportSharesTable;
 }
 
 export interface TestPlansTable {
@@ -357,4 +359,24 @@ export interface ProjectGithubConfigsTable {
   updated_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface TestItemCommentsTable {
+  id: string;
+  test_item_id: string;
+  author_id: string | null;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RunReportSharesTable {
+  id: string;
+  run_id: string;
+  token: string;
+  label: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_by: string | null;
+  created_at: string;
 }

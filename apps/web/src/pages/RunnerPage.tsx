@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Bot, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Image as ImageIcon, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Trash2, User, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bot, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Image as ImageIcon, Link2, Lock, Paperclip, RefreshCw, RotateCcw, RotateCw, Share2, Trash2, User, X } from 'lucide-react';
 import { api, ApiError, fileToBase64 } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Button, Card, Dialog, Input } from '../components/ui';
@@ -15,6 +15,7 @@ import {
   type RemoteTrackerFieldMeta,
   type RunItem,
   type RunItemStatus,
+  type RunReportShareSummary,
   type SubItemResult,
   type TestRun,
   type TrackerCustomFieldInput,
@@ -75,6 +76,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [assignees, setAssignees] = useState<AssignableUserSummary[]>([]);
   const [assigneeFilter, setAssigneeFilter] = useState<'all' | 'mine' | 'unassigned'>('all');
   const [assigning, setAssigning] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shares, setShares] = useState<RunReportShareSummary[]>([]);
+  const [shareLabel, setShareLabel] = useState('');
+  const [shareExpiry, setShareExpiry] = useState<'never' | '7' | '30'>('30');
+  const [creatingShare, setCreatingShare] = useState(false);
+  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
 
   const canWrite = can(user.role, 'runs.write');
 
@@ -704,6 +711,22 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               <span className="sm:hidden">{t('htmlReportShort')}</span>
               <span className="hidden sm:inline">{t('htmlReport')}</span>
             </a>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShareModalOpen(true);
+                  api
+                    .listRunShares(runId)
+                    .then((res) => setShares(res.shares))
+                    .catch(() => setShares([]));
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t('shareReportBtn')}</span>
+              </button>
+            )}
             {canWrite && (
               <button
                 type="button"
@@ -1852,6 +1875,139 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           </div>
         </Dialog>
       )}
+      {shareModalOpen && (
+        <Dialog
+          open={shareModalOpen}
+          onOpenChange={setShareModalOpen}
+          title={t('shareReportTitle')}
+          description={t('shareReportDesc')}
+        >
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setCreatingShare(true);
+                try {
+                  const expiresInDays =
+                    shareExpiry === 'never' ? null : Number(shareExpiry);
+                  const res = await api.createRunShare(runId, {
+                    label: shareLabel.trim() || null,
+                    expiresInDays,
+                  });
+                  setShares((prev) => [res.share, ...prev]);
+                  setShareLabel('');
+                } finally {
+                  setCreatingShare(false);
+                }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-6 gap-2 items-end"
+            >
+              <div className="sm:col-span-3">
+                <Input
+                  uiSize="sm"
+                  value={shareLabel}
+                  onChange={(e) => setShareLabel(e.target.value)}
+                  placeholder={t('shareReportLabelPlaceholder')}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <AppSelect
+                  size="sm"
+                  className="w-full"
+                  value={shareExpiry}
+                  onValueChange={(v) => setShareExpiry(v as 'never' | '7' | '30')}
+                  options={[
+                    { value: '7', label: t('shareReportExpiry7d') },
+                    { value: '30', label: t('shareReportExpiry30d') },
+                    { value: 'never', label: t('shareReportExpiryNever') },
+                  ]}
+                />
+              </div>
+              <div className="sm:col-span-1">
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  disabled={creatingShare}
+                  className="w-full"
+                >
+                  {t('shareReportCreateBtn')}
+                </Button>
+              </div>
+            </form>
+
+            {shares.length === 0 ? (
+              <div className="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+                {t('shareReportEmpty')}
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {shares.map((s) => {
+                  const fullUrl = `${window.location.origin}${s.sharePath}`;
+                  return (
+                    <div
+                      key={s.id}
+                      className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        {s.label && (
+                          <div className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                            {s.label}
+                          </div>
+                        )}
+                        <a
+                          href={s.sharePath}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline block truncate"
+                        >
+                          {fullUrl}
+                        </a>
+                        {s.expiresAt && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {t('shareReportExpires')}: {new Date(s.expiresAt).toLocaleDateString()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(fullUrl);
+                            setCopiedShareId(s.id);
+                            setTimeout(() => setCopiedShareId(null), 2000);
+                          }}
+                        >
+                          {copiedShareId === s.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedShareId === s.id ? t('linkCopied') : t('copyLink')}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          onClick={async () => {
+                            await api.revokeRunShare(runId, s.id);
+                            setShares((prev) => prev.filter((item) => item.id !== s.id));
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Dialog>
+      )}
+
       {autoLightboxUrl && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/75 dark:bg-black/80 flex items-center justify-center p-4"

@@ -1206,3 +1206,79 @@ export interface GithubSyncResponse {
   runs: AutomationRunSummary[];
   message: string;
 }
+
+// Stage 9: Global Search, Case Comments & Public Share Report Links
+export interface GlobalSearchProjectHit {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface GlobalSearchItemHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  code: string;
+  kind: TestItemKind;
+  title: string;
+  priority: Priority;
+}
+
+export interface GlobalSearchRunHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  title: string;
+  status: RunStatus;
+  environment: string | null;
+}
+
+export interface GlobalSearchPlanHit {
+  id: string;
+  projectId: string;
+  projectKey: string;
+  title: string;
+  status: 'active' | 'completed';
+}
+
+export interface GlobalSearchResponse {
+  query: string;
+  projects: GlobalSearchProjectHit[];
+  items: GlobalSearchItemHit[];
+  runs: GlobalSearchRunHit[];
+  plans: GlobalSearchPlanHit[];
+}
+
+export const CreateTestItemCommentInputSchema = z.object({
+  body: z.string().trim().min(1, 'Comment cannot be empty').max(4000),
+});
+export type CreateTestItemCommentInput = z.infer<typeof CreateTestItemCommentInputSchema>;
+
+export interface TestItemComment {
+  id: string;
+  testItemId: string;
+  authorId: string | null;
+  authorName: string;
+  authorEmail: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const CreateRunReportShareInputSchema = z.object({
+  label: z.string().trim().max(120).nullable().optional(),
+  expiresInDays: z.number().int().min(1).max(365).nullable().optional(),
+});
+export type CreateRunReportShareInput = z.infer<typeof CreateRunReportShareInputSchema>;
+
+export interface RunReportShareSummary {
+  id: string;
+  runId: string;
+  token: string;
+  sharePath: string;
+  label: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}

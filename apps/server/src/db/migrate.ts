@@ -11,6 +11,7 @@ import * as m008 from './migrations/008_run_item_assignees.js';
 import * as m009 from './migrations/009_alert_run_closed.js';
 import * as m010 from './migrations/010_test_plans.js';
 import * as m011 from './migrations/011_github_ci_sync.js';
+import * as m012 from './migrations/012_comments_and_report_shares.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
@@ -25,6 +26,7 @@ const migrations: Record<string, Migration> = {
   '009_alert_run_closed': m009,
   '010_test_plans': m010,
   '011_github_ci_sync': m011,
+  '012_comments_and_report_shares': m012,
 };
 
 const staticProvider: MigrationProvider = {
