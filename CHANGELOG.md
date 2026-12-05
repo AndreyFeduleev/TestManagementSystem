@@ -5,6 +5,17 @@
 
 ---
 
+## [1.0.0] - 2026-12-06
+
+### Стабильный релиз (General Availability)
+- **Сквозной браузерный E2E Quality Gate:** добавлен набор [core-flows.e2e.spec.ts](e2e/core-flows.e2e.spec.ts) (всего 9 реальных браузерных Playwright E2E-тестов в `pnpm test:e2e`, включая Shared Steps, Custom Fields, `Cmd+K` поиск и комментарии, публичные ссылки `/r/:token`, тест-планы, сравнение прогонов, дашборд и загрузку Playwright/JUnit XML). Исправлен повторный переход по `?item=` deep link через `Cmd+K` внутри одного проекта.
+- **UX кастомных полей и экспорт/импорт:** добавлен UI-фильтр по кастомным полям в [RepositoryPage.tsx](apps/web/src/pages/RepositoryPage.tsx), человекочитаемые названия полей в [ItemDetailSheet.tsx](apps/web/src/components/ItemDetailSheet.tsx), а также полный round-trip кастомных полей при JSON-экспорте и импорте ([formatsService.ts](apps/server/src/services/formatsService.ts), [csvService.ts](apps/server/src/services/csvService.ts)).
+- **OpenAPI 3.1 и документация REST API:** добавлен эндпоинт `GET /api/v1/openapi.json` ([openapi.ts](apps/server/src/routes/openapi.ts)) и руководство для интеграторов [docs/API.md](docs/API.md).
+- **Автоматическая публикация релизов и Docker-образов (GHCR):** добавлен workflow [release.yml](.github/workflows/release.yml) для multi-arch (`linux/amd64`, `linux/arm64`) сборки `ghcr.io/feduleeff/testfed` и автоматического создания GitHub Release по тегам `v*`.
+- **Нагрузочная верификация:** пройден бенчмарк на 5 000+ кейсов (`pnpm benchmark`), 83 серверных теста, 5 веб-тестов, 9 браузерных E2E и 44 визуальных snapshot-теста.
+
+---
+
 ## [0.9.0] - 2026-12-06
 
 ### Добавлено и улучшено (Added & Changed)

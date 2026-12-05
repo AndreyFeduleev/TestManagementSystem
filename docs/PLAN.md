@@ -104,3 +104,12 @@
 - [x] Масштабирование библиотеки: переиспользуемые общие шаги (`Shared Steps`) с сохранением снимков в прогонах и проектные кастомные поля (`Custom Fields`).
 - [x] Универсальный CI-инжест: `Playwright JSON`, `JUnit XML` (`Content-Type: application/xml` / файл / GitHub ZIP) и `Allure JSON`, мастер подключения CI из 3 способов.
 - [x] Автоматизация качества: 30 серверных тестовых наборов (83 теста), 5 web-тестов, 4 браузерных E2E-теста Playwright в `.github/workflows/ci.yml` и 44 визуальных snapshot-проверки.
+
+
+---
+
+## Статус v1.0.0 GA (выполнено 2026-12-06)
+- [x] Сквозные браузерные E2E-тесты ключевых потоков (`pnpm test:e2e`, 9 тестов в Chromium, подключены в CI).
+- [x] UX кастомных полей: UI-фильтр в репозитории, человекочитаемые имена в карточке, JSON export/import round-trip.
+- [x] Спецификация REST API (`GET /api/v1/openapi.json` + `docs/API.md`) и авто-публикация multi-arch Docker-образа в GHCR (`.github/workflows/release.yml`).
+- [x] Финальная нагрузочная проверка (`pnpm benchmark`) и стабильный релиз **`v1.0.0`**.
