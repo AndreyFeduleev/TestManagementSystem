@@ -97,6 +97,13 @@ describe('Stage 1: DB migrations, Health API, and LocalDiskStorage', () => {
 
     const csp = res.headers['content-security-policy'];
     expect(csp).toContain("default-src 'self'");
+
+    const specRes = await app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
+    expect(specRes.statusCode).toBe(200);
+    const spec = specRes.json() as { openapi: string; info: { version: string }; paths: Record<string, unknown> };
+    expect(spec.openapi).toBe('3.1.0');
+    expect(spec.info.version).toBe(APP_VERSION);
+    expect(spec.paths['/projects/{projectId}/automation/ingest']).toBeDefined();
     await app.close();
   });
 
