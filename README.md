@@ -1,12 +1,12 @@
-# Testfed — Self-Hosted Test Management System (v0.8.0)
+# Testfed — Self-Hosted Test Management System (v0.9.0)
 
 Легковесная автономная система управления тестированием (TMS) с веб-интерфейсом для десктопов (Windows/macOS/Linux) и мобильных устройств (iOS/Android/Linux). Работает без обязательных внешних облаков, CDN и сторонних сервисов.
 
 ## Документация и релизы
 
 - **[Установка, настройка и эксплуатация](docs/INSTALLATION.md)** — требования, локальный запуск, Docker Compose (SQLite / PostgreSQL), `systemd` + Nginx, все переменные `.env`, бэкапы и troubleshooting.
-- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, тест-планы (Milestones), сравнение прогонов (Run Diff), назначение исполнителей, прямые ссылки (deep links), дашборд проекта, Runner с горячими клавишами, упрощённое подключение CI (загрузка JSON, GitHub Actions Pull Sync и Push через `curl`/`uploader.mjs`), аналитика Playwright (`TESTFED_RUN_ID`, Flaky-детектор, уведомления Slack/Telegram/Webhook), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап с ротацией (`pnpm backup -- --rotate`) и RBAC.
-- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.8.0`) и планы на следующие релизы.
+- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, глобальный поиск `Cmd+K`, общие шаги (`Shared Steps`), кастомные поля проекта, комментарии к кейсам, публичные ссылки на HTML-отчёты (`/r/:token`), массовые операции и вложенный Drag & Drop, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, тест-планы (Milestones), сравнение прогонов (Run Diff), назначение исполнителей, прямые ссылки (deep links), дашборд проекта, Runner с горячими клавишами, универсальный CI-приём (`Playwright JSON`, `JUnit XML`, `Allure JSON`, GitHub Actions Pull Sync и Push через `curl`/`uploader.mjs`), Flaky-детектор, уведомления Slack/Telegram/Webhook, вложения, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап с ротацией и RBAC.
+- **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.9.0`) и планы на следующие релизы.
 - **[Архитектурный план](docs/PLAN.md)** — утверждённая архитектура и этапы развития.
 
 ---

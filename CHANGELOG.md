@@ -5,16 +5,25 @@
 
 ---
 
-## [Unreleased]
+## [0.9.0] - 2026-12-06
 
 ### Добавлено и улучшено (Added & Changed)
-- **Упрощённое подключение CI (3 способа на вкладке «Авто-тесты»):**
-  - Добавлена миграция [`011_github_ci_sync.ts`](apps/server/src/db/migrations/011_github_ci_sync.ts) (`project_github_configs`) и сервис [`githubSyncService.ts`](apps/server/src/services/githubSyncService.ts) для **Pull-синхронизации** завершённых workflow runs и ZIP-артефактов Playwright из GitHub Actions (работает даже при локальном запуске на `localhost`).
-  - В [`automation.ts`](apps/server/src/routes/automation.ts) добавлены публичный эндпоинт `GET /api/v1/automation/uploader.mjs` (не нужно копировать скрипт в чужие репозитории), приём сырого `playwright-report.json` в `POST /api/v1/projects/:projectId/automation/ingest` с query-метаданными и эндпоинты `/automation/github` + `/automation/github/sync`.
-  - Создан мастер [`CiConnectModal.tsx`](apps/web/src/components/CiConnectModal.tsx) с тремя вкладками: **Загрузить файл (`.json`)**, **Из GitHub Actions (Pull)** и **Авто-отправка из CI** (создание токена в 1 клик, режимы `curl` и `uploader.mjs`, предупреждение для `localhost`, кнопка тестового прогона).
-- **Автотесты:**
-  - Добавлены серверные тесты [`stage27-ci-onboarding-github-sync.test.ts`](apps/server/tests/stage27-ci-onboarding-github-sync.test.ts) (4 теста: raw ingest, `uploader.mjs`, GitHub Pull Sync + ZIP + 401, RBAC, синхронизация с ручным прогоном).
-  - Добавлены функциональные браузерные E2E-тесты Playwright [`e2e/ci-onboarding.spec.ts`](e2e/ci-onboarding.spec.ts) (`pnpm test:e2e`).
+- **Командная работа (`Cmd+K` поиск, комментарии к кейсам, публичные ссылки на отчёты):**
+  - Добавлена миграция [`012_comments_and_report_shares.ts`](apps/server/src/db/migrations/012_comments_and_report_shares.ts) (`test_item_comments`, `run_report_shares`), сервис [`collaborationService.ts`](apps/server/src/services/collaborationService.ts) и маршруты [`collaboration.ts`](apps/server/src/routes/collaboration.ts).
+  - Реализована глобальная палитра быстрого поиска **`Cmd+K` / `Ctrl+K`** ([`CommandPalette.tsx`](apps/web/src/components/CommandPalette.tsx), `GET /api/v1/search?q=...`) по проектам, тест-кейсам, прогонам и тест-планам с соблюдением проектной изоляции `viewer`.
+  - В карточке кейса [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) добавлена лента комментариев (`GET/POST /api/v1/items/:itemId/comments`, `DELETE /api/v1/comments/:commentId`).
+  - В [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) добавлена генерация и отзыв публичных read-only ссылок на HTML-отчёты (`/r/:token`, с опциональным сроком жизни и `X-Robots-Tag: noindex, nofollow`, без авторизации).
+- **Масштабирование библиотеки (`Shared Steps` и `Custom Fields`):**
+  - Добавлена миграция [`013_shared_steps_custom_fields.ts`](apps/server/src/db/migrations/013_shared_steps_custom_fields.ts) (`shared_steps`, `test_steps.shared_step_id`, `project_custom_fields`, `test_items.custom_fields_json`), сервис [`libraryService.ts`](apps/server/src/services/libraryService.ts) и маршруты [`library.ts`](apps/server/src/routes/library.ts).
+  - Переиспользуемые блоки **«Общие шаги»** ([`SharedStepsModal.tsx`](apps/web/src/components/SharedStepsModal.tsx)) можно вставлять в тест-кейсы в [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx): редактирование блока обновляет все ссылающиеся кейсы, при этом исторические снимки в уже созданных тест-прогонах остаются неизменными.
+  - Проектные **кастомные поля** (`text`, `select`, `url`, `boolean`) настраиваются в [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx), заполняются в редакторе, отображаются в карточке и поддерживают фильтрацию (`?cfKey=...&cfValue=...`).
+- **Упрощённое подключение и универсальный CI-приём (`Playwright`, `JUnit XML`, `Allure JSON`):**
+  - Добавлена миграция [`011_github_ci_sync.ts`](apps/server/src/db/migrations/011_github_ci_sync.ts) (`project_github_configs`), сервис [`githubSyncService.ts`](apps/server/src/services/githubSyncService.ts) (Pull-синхронизация GitHub Actions + ZIP-артефактов Playwright / JUnit XML / Allure JSON, работает даже на `localhost`) и чистые парсеры [`automationParsers.ts`](apps/server/src/services/automationParsers.ts) для **JUnit XML** (Pytest, Jest, Vitest, Cypress, Go, Java) и **Allure JSON**.
+  - В [`automation.ts`](apps/server/src/routes/automation.ts) добавлены `GET /api/v1/automation/uploader.mjs` и прямой приём сырого Playwright JSON, `Content-Type: application/xml` (JUnit XML) и Allure JSON в `POST /api/v1/projects/:projectId/automation/ingest`.
+  - Создан мастер [`CiConnectModal.tsx`](apps/web/src/components/CiConnectModal.tsx) (3 вкладки: Загрузить `.json`/`.xml`, Из GitHub Actions, Авто-отправка из CI с режимами `curl`, `uploader.mjs` и `JUnit XML`).
+- **Автотесты и GitHub Actions E2E:**
+  - Добавлены серверные тесты [`stage27`](apps/server/tests/stage27-ci-onboarding-github-sync.test.ts), [`stage28`](apps/server/tests/stage28-search-comments-shares.test.ts), [`stage29`](apps/server/tests/stage29-shared-steps-custom-fields.test.ts) и [`stage30`](apps/server/tests/stage30-universal-ci-parsers.test.ts) (всего 30 тестовых файлов, 83 теста).
+  - Добавлены браузерные E2E-тесты Playwright [`e2e/ci-onboarding.spec.ts`](e2e/ci-onboarding.spec.ts) (`pnpm test:e2e`, 4 теста) и подключены в [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ---
 
