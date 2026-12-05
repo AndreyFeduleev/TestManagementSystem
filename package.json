@@ -10,8 +10,9 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:visual": "playwright test --config=playwright.config.ts",
-    "test:visual:update": "playwright test --config=playwright.config.ts --update-snapshots",
+    "test:visual": "playwright test --config=playwright.config.ts e2e/visual.spec.ts",
+    "test:visual:update": "playwright test --config=playwright.config.ts e2e/visual.spec.ts --update-snapshots",
+    "test:e2e": "playwright test --config=playwright.config.ts e2e/ci-onboarding.spec.ts --project=desktop --workers=1",
     "benchmark": "pnpm --filter @testfed/server benchmark",
     "backup": "pnpm --filter @testfed/server backup",
     "start": "pnpm --filter @testfed/server start"

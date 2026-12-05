@@ -278,4 +278,298 @@ describe('Stage 27: Simplified CI Onboarding & GitHub Actions Pull Sync', () => 
     expect(s2.syncedCount).toBe(0);
     expect(s2.skippedCount).toBe(2);
   });
+
+  it('enforces RBAC, validates repoFullName, supports clearToken and config deletion', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ workflow_runs: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    const { app, adminCookie, projectId } = await setupApp(mockFetch);
+
+    // Create tester & viewer users
+    const testerRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/users',
+      headers: { cookie: adminCookie },
+      payload: {
+        email: 'tester@stage27.local',
+        password: 'Password123!',
+        displayName: 'Tester User',
+        role: 'tester',
+      },
+    });
+    expect(testerRes.statusCode).toBe(201);
+
+    const viewerRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/users',
+      headers: { cookie: adminCookie },
+      payload: {
+        email: 'viewer@stage27.local',
+        password: 'Password123!',
+        displayName: 'Viewer User',
+        role: 'viewer',
+      },
+    });
+    const viewerId = (viewerRes.json() as { user: { id: string } }).user.id;
+
+    // Assign viewer to project
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/members`,
+      headers: { cookie: adminCookie },
+      payload: { viewerIds: [viewerId] },
+    });
+
+    const login = async (email: string) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        payload: { email, password: 'Password123!' },
+      });
+      return extractCookie(res.headers['set-cookie']);
+    };
+
+    const testerCookie = await login('tester@stage27.local');
+    const viewerCookie = await login('viewer@stage27.local');
+    const rawReport = makeSamplePlaywrightReport('CI-1', 'expected');
+
+    // Viewer blocked from configuring, deleting, syncing, or ingesting
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/v1/projects/${projectId}/automation/github`,
+          headers: { cookie: viewerCookie },
+          payload: { repoFullName: 'acme/web' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/automation/github/sync`,
+          headers: { cookie: viewerCookie },
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/automation/ingest`,
+          headers: { cookie: viewerCookie },
+          payload: rawReport,
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    // Tester cannot configure/delete GitHub sync (403), but CAN ingest raw JSON (201)
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/v1/projects/${projectId}/automation/github`,
+          headers: { cookie: testerCookie },
+          payload: { repoFullName: 'acme/web' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/automation/ingest`,
+          headers: { cookie: testerCookie },
+          payload: rawReport,
+        })
+      ).statusCode,
+    ).toBe(201);
+
+    // Invalid repoFullName -> 400
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/v1/projects/${projectId}/automation/github`,
+          headers: { cookie: adminCookie },
+          payload: { repoFullName: 'not-a-repo' },
+        })
+      ).statusCode,
+    ).toBe(400);
+
+    // Admin configures with token -> clears token -> tester can trigger sync -> admin deletes config
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/automation/github`,
+      headers: { cookie: adminCookie },
+      payload: { repoFullName: 'acme/web', token: 'ghp_initialtoken' },
+    });
+    const clearedRes = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/automation/github`,
+      headers: { cookie: adminCookie },
+      payload: { repoFullName: 'acme/web', clearToken: true },
+    });
+    expect(clearedRes.statusCode).toBe(200);
+    expect((clearedRes.json() as { config: { hasToken: boolean; tokenPreview: string | null } }).config.hasToken).toBe(
+      false,
+    );
+    expect(
+      (clearedRes.json() as { config: { tokenPreview: string | null } }).config.tokenPreview,
+    ).toBeNull();
+
+    // Tester can trigger sync (200)
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/automation/github/sync`,
+          headers: { cookie: testerCookie },
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    // Delete config -> GET returns null -> sync returns 400
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/api/v1/projects/${projectId}/automation/github`,
+          headers: { cookie: adminCookie },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const afterGet = await app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${projectId}/automation/github`,
+      headers: { cookie: adminCookie },
+    });
+    expect((afterGet.json() as { config: unknown }).config).toBeNull();
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/projects/${projectId}/automation/github/sync`,
+          headers: { cookie: adminCookie },
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
+  it('syncs raw Playwright JSON into linked manual run preserving manual verdicts and records GitHub 401 errors', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ message: 'Bad credentials' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    const { app, adminCookie, projectId } = await setupApp(mockFetch);
+
+    // Create second item CI-2
+    const item2Res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/items`,
+      headers: { cookie: adminCookie },
+      payload: { kind: 'case', title: 'Checkout flow' },
+    });
+    const item2Id = (item2Res.json() as { item: { id: string } }).item.id;
+
+    // Create manual run with CI-1 and CI-2
+    const runRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/runs`,
+      headers: { cookie: adminCookie },
+      payload: { title: 'Linked Manual Run', includeAllActive: true },
+    });
+    const runData = runRes.json() as {
+      run: { id: string };
+      items: Array<{ id: string; testItemId: string; snapshot: { code: string } }>;
+    };
+    const runId = runData.run.id;
+    const ri2 = runData.items.find((i) => i.testItemId === item2Id)!;
+
+    // Manually mark CI-2 as blocked
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/run-items/${ri2.id}`,
+      headers: { cookie: adminCookie },
+      payload: { status: 'blocked' },
+    });
+
+    // Ingest raw Playwright JSON with both CI-1 and CI-2 passing
+    const rawReport = {
+      suites: [
+        {
+          title: 'suite.spec.ts',
+          specs: [
+            {
+              title: '[CI-1] Login',
+              tags: [],
+              tests: [{ projectName: 'chromium', status: 'expected', results: [{ status: 'passed', duration: 100 }] }],
+            },
+            {
+              title: '[CI-2] Checkout',
+              tags: [],
+              tests: [{ projectName: 'chromium', status: 'expected', results: [{ status: 'passed', duration: 120 }] }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const ingestRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/automation/ingest?linkedRunId=${runId}&autoMarkAutomated=true`,
+      headers: { cookie: adminCookie },
+      payload: rawReport,
+    });
+    expect(ingestRes.statusCode).toBe(201);
+
+    // Check linked run items: CI-1 updated to passed (automation), CI-2 preserved as blocked (manual)
+    const runCheck = await app.inject({
+      method: 'GET',
+      url: `/api/v1/runs/${runId}`,
+      headers: { cookie: adminCookie },
+    });
+    const checkedItems = (runCheck.json() as {
+      items: Array<{ snapshot: { code: string }; status: string; resultSource: string | null }>;
+    }).items;
+    const ci1 = checkedItems.find((i) => i.snapshot.code === 'CI-1')!;
+    const ci2 = checkedItems.find((i) => i.snapshot.code === 'CI-2')!;
+    expect(ci1.status).toBe('passed');
+    expect(ci1.resultSource).toBe('automation');
+    expect(ci2.status).toBe('blocked');
+    expect(ci2.resultSource).toBe('manual');
+
+    // Check GitHub 401 error handling
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/projects/${projectId}/automation/github`,
+      headers: { cookie: adminCookie },
+      payload: { repoFullName: 'acme/private-repo', token: 'ghp_bad' },
+    });
+    const syncErr = await app.inject({
+      method: 'POST',
+      url: `/api/v1/projects/${projectId}/automation/github/sync`,
+      headers: { cookie: adminCookie },
+      payload: {},
+    });
+    expect(syncErr.statusCode).toBe(502);
+
+    const cfgAfterErr = await app.inject({
+      method: 'GET',
+      url: `/api/v1/projects/${projectId}/automation/github`,
+      headers: { cookie: adminCookie },
+    });
+    const cfgObj = (cfgAfterErr.json() as { config: { lastSyncStatus: string; lastSyncMessage: string } }).config;
+    expect(cfgObj.lastSyncStatus).toBe('error');
+    expect(cfgObj.lastSyncMessage).toContain('HTTP 401');
+  });
 });

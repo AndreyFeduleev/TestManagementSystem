@@ -5,6 +5,19 @@
 
 ---
 
+## [Unreleased]
+
+### Добавлено и улучшено (Added & Changed)
+- **Упрощённое подключение CI (3 способа на вкладке «Авто-тесты»):**
+  - Добавлена миграция [`011_github_ci_sync.ts`](apps/server/src/db/migrations/011_github_ci_sync.ts) (`project_github_configs`) и сервис [`githubSyncService.ts`](apps/server/src/services/githubSyncService.ts) для **Pull-синхронизации** завершённых workflow runs и ZIP-артефактов Playwright из GitHub Actions (работает даже при локальном запуске на `localhost`).
+  - В [`automation.ts`](apps/server/src/routes/automation.ts) добавлены публичный эндпоинт `GET /api/v1/automation/uploader.mjs` (не нужно копировать скрипт в чужие репозитории), приём сырого `playwright-report.json` в `POST /api/v1/projects/:projectId/automation/ingest` с query-метаданными и эндпоинты `/automation/github` + `/automation/github/sync`.
+  - Создан мастер [`CiConnectModal.tsx`](apps/web/src/components/CiConnectModal.tsx) с тремя вкладками: **Загрузить файл (`.json`)**, **Из GitHub Actions (Pull)** и **Авто-отправка из CI** (создание токена в 1 клик, режимы `curl` и `uploader.mjs`, предупреждение для `localhost`, кнопка тестового прогона).
+- **Автотесты:**
+  - Добавлены серверные тесты [`stage27-ci-onboarding-github-sync.test.ts`](apps/server/tests/stage27-ci-onboarding-github-sync.test.ts) (4 теста: raw ingest, `uploader.mjs`, GitHub Pull Sync + ZIP + 401, RBAC, синхронизация с ручным прогоном).
+  - Добавлены функциональные браузерные E2E-тесты Playwright [`e2e/ci-onboarding.spec.ts`](e2e/ci-onboarding.spec.ts) (`pnpm test:e2e`).
+
+---
+
 ## [0.8.0] - 2026-12-04
 
 ### Добавлено и улучшено (Added & Changed)

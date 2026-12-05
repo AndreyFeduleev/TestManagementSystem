@@ -243,12 +243,14 @@ curl http://127.0.0.1:3000/api/v1/health
 
 pnpm typecheck          # проверка TypeScript
 pnpm test               # все unit- и интеграционные тесты
+pnpm test:e2e           # функциональные браузерные E2E-тесты Playwright (CI Onboarding)
 pnpm test:visual        # эталонные скриншотные тесты Playwright (Desktop / Tablet / Mobile)
 pnpm test:visual:update # обновление эталонных скриншотов после изменений дизайна
 pnpm benchmark          # нагрузочный тест на 5 000 кейсов и чек-листов
 ```
 
-### Переменные CI-загрузчика Playwright (`scripts/testfed-playwright-upload.mjs`)
+### Подключение CI-загрузчика Playwright (`uploader.mjs` / прямой `curl`)
+Сервер раздаёт встроенный скрипт без зависимостей по адресу `GET /api/v1/automation/uploader.mjs` (также можно отправлять сырой `playwright-report.json` напрямую через `POST /api/v1/projects/:projectId/automation/ingest` с заголовком `Authorization: Bearer $TESTFED_API_TOKEN`). При использовании `uploader.mjs` поддерживаются переменные:
 | Переменная | Обязательна | Описание |
 |---|---|---|
 | `TESTFED_URL` | Да | Базовый URL сервера Testfed (например, `https://tms.company.com`) |

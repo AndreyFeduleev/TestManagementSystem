@@ -5,7 +5,7 @@
 ## Документация и релизы
 
 - **[Установка, настройка и эксплуатация](docs/INSTALLATION.md)** — требования, локальный запуск, Docker Compose (SQLite / PostgreSQL), `systemd` + Nginx, все переменные `.env`, бэкапы и troubleshooting.
-- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, тест-планы (Milestones), сравнение прогонов (Run Diff), назначение исполнителей, прямые ссылки (deep links), дашборд проекта, Runner с горячими клавишами, синхронизация и CI-аналитика Playwright (`TESTFED_RUN_ID`, Flaky-детектор, уведомления Slack/Telegram/Webhook), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап с ротацией (`pnpm backup -- --rotate`) и RBAC.
+- **[Руководство пользователя](docs/USER_GUIDE.md)** — проекты, светлая/тёмная тема, разделённая панель разделов, массовые операции и вложенный Drag & Drop, просмотр карточек, история версий, импорт CSV/XLSX/Markdown/JSON и экспорт, тест-планы (Milestones), сравнение прогонов (Run Diff), назначение исполнителей, прямые ссылки (deep links), дашборд проекта, Runner с горячими клавишами, упрощённое подключение CI (загрузка JSON, GitHub Actions Pull Sync и Push через `curl`/`uploader.mjs`), аналитика Playwright (`TESTFED_RUN_ID`, Flaky-детектор, уведомления Slack/Telegram/Webhook), вложения, HTML/PDF-отчёты, интеграции с YouTrack и Jira, SSO (OIDC/LDAP), ZIP-бэкап с ротацией (`pnpm backup -- --rotate`) и RBAC.
 - **[Release Notes (`CHANGELOG.md`)](CHANGELOG.md)** — история версий (`v0.1.0` – `v0.8.0`) и планы на следующие релизы.
 - **[Архитектурный план](docs/PLAN.md)** — утверждённая архитектура и этапы развития.
 
@@ -89,6 +89,7 @@ docker compose --profile postgres up -d --build
 ```bash
 pnpm typecheck
 pnpm test
+pnpm test:e2e    # функциональные браузерные E2E-тесты Playwright
 pnpm test:visual # эталонные скриншотные тесты Playwright (Desktop / Tablet / Mobile × Light / Dark)
 pnpm benchmark   # генерация 5 000 кейсов/чек-листов, замер поиска, экспорта CSV и RAM
 ```
