@@ -12,6 +12,7 @@
   - Выравнена кнопка **«Общие шаги»** в тулбаре [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) и расширен триггер глобального поиска `Cmd+K` в [`Layout.tsx`](apps/web/src/components/Layout.tsx).
   - Добавлено закрытие редактора [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) по клавише `Escape` и клику по фону, кнопка **«Удалить»** в футере `ItemDetailSheet` и `ItemEditorModal`, а также убрана дублирующая кнопка **«Изменить»** из шапки [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) (оставлена в футере).
   - В [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) длительность CI отформатирована в читаемый вид (`мс` / `с`), а ссылка `CI` оформлена в виде компактной пилюли.
+  - Перебалансирована ширина фильтров в [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx): списки «Все приоритеты» и «Все теги» больше не обрезаются.
 - **Проекты и настройки:**
   - Убран дублирующий верхний баннер ошибки при клиентской валидации кода проекта в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx), унифицированы и сокращены подсказки и ограничения (`maxLength=16` для кода, `maxLength=120` и подсказка для названия проекта во всех формах создания, редактирования и клонирования).
   - В [`Select.tsx`](apps/web/src/components/ui/Select.tsx) и [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлены выравнивание выпадающего списка (`align="end"`), ограничение высоты и стрелки прокрутки.

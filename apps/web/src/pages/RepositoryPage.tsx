@@ -1000,69 +1000,73 @@ export function RepositoryPage({
           )}
 
           {/* Filters */}
-          <Card className="p-2.5 sm:p-3 space-y-2 sm:space-y-0 sm:grid sm:grid-cols-4 sm:gap-2">
-            <div className="flex items-center gap-2 sm:col-span-2">
-              <Input
-                type="text"
-                uiSize="sm"
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                placeholder={t('search')}
-                className="flex-1 min-w-0"
-              />
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen((v) => !v)}
-                className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium shrink-0 cursor-pointer ${
-                  mobileFiltersOpen || kindFilter || priorityFilter || tagFilter
-                    ? 'border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{t('filtersBtn')}</span>
-              </button>
-            </div>
-            <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block`}>
-              <AppSelect
-                value={kindFilter}
-                onValueChange={setKindFilter}
-                className="w-full"
-                options={[
-                  { value: '', label: t('allKinds') },
-                  { value: 'case', label: t('kindCase') },
-                  { value: 'checklist', label: t('kindChecklist') },
-                ]}
-              />
-            </div>
-            <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2`}>
-              <AppSelect
-                value={priorityFilter}
-                onValueChange={setPriorityFilter}
-                className="w-full"
-                options={[
-                  { value: '', label: t('allPriorities') },
-                  { value: 'critical', label: tPriority('critical') },
-                  { value: 'high', label: tPriority('high') },
-                  { value: 'medium', label: tPriority('medium') },
-                  { value: 'low', label: tPriority('low') },
-                ]}
-              />
-              {tags.length > 0 && (
+          <Card className="p-2.5 sm:p-3 space-y-2">
+            <div className="space-y-2 sm:space-y-0 sm:flex sm:flex-wrap lg:flex-nowrap sm:items-center sm:gap-2">
+              <div className="flex items-center gap-2 sm:flex-1 sm:min-w-[180px]">
+                <Input
+                  type="text"
+                  uiSize="sm"
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  placeholder={t('search')}
+                  className="flex-1 min-w-0"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium shrink-0 cursor-pointer ${
+                    mobileFiltersOpen || kindFilter || priorityFilter || tagFilter
+                      ? 'border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{t('filtersBtn')}</span>
+                </button>
+              </div>
+              <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block sm:w-36 sm:shrink-0`}>
                 <AppSelect
-                  value={tagFilter}
-                  onValueChange={setTagFilter}
+                  value={kindFilter}
+                  onValueChange={setKindFilter}
                   className="w-full"
                   options={[
-                    { value: '', label: t('allTags') },
-                    ...tags.map((tg) => ({ value: tg.name, label: `#${tg.name}` })),
+                    { value: '', label: t('allKinds') },
+                    { value: 'case', label: t('kindCase') },
+                    { value: 'checklist', label: t('kindChecklist') },
                   ]}
                 />
+              </div>
+              <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block sm:w-44 sm:shrink-0`}>
+                <AppSelect
+                  value={priorityFilter}
+                  onValueChange={setPriorityFilter}
+                  className="w-full"
+                  options={[
+                    { value: '', label: t('allPriorities') },
+                    { value: 'critical', label: tPriority('critical') },
+                    { value: 'high', label: tPriority('high') },
+                    { value: 'medium', label: tPriority('medium') },
+                    { value: 'low', label: tPriority('low') },
+                  ]}
+                />
+              </div>
+              {tags.length > 0 && (
+                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} sm:block sm:w-36 sm:shrink-0`}>
+                  <AppSelect
+                    value={tagFilter}
+                    onValueChange={setTagFilter}
+                    className="w-full"
+                    options={[
+                      { value: '', label: t('allTags') },
+                      ...tags.map((tg) => ({ value: tg.name, label: `#${tg.name}` })),
+                    ]}
+                  />
+                </div>
               )}
             </div>
             {customFields.length > 0 && (
               <div
-                className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2 sm:col-span-4 sm:pt-2 sm:border-t sm:border-slate-100 dark:sm:border-slate-800`}
+                className={`${mobileFiltersOpen ? 'flex' : 'hidden'} sm:flex gap-2 sm:pt-2 sm:border-t sm:border-slate-100 dark:sm:border-slate-800`}
               >
                 <div className="w-48 shrink-0">
                   <AppSelect
