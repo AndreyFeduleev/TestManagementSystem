@@ -35,9 +35,10 @@ export const DICT = {
     newProject: 'Новый проект',
     projectKey: 'Код проекта (префикс тестов)',
     projectKeyPlaceholder: 'Например: WEB, SHOP_API или TEST-PRJ',
-    projectKeyHint: '2–16 символов: латинские буквы A–Z, цифры 0–9, дефис «-» и подчёркивание «_», без пробелов (начинается с буквы). Пример: WEB, SHOP_API, TEST-PRJ → WEB-1, WEB-2…',
+    projectKeyHint: '2–16 символов: начинается с A–Z, далее A–Z, 0–9, «_» или «-», без пробелов.',
     projectName: 'Название проекта',
     projectNamePlaceholder: 'Например: Веб-приложение магазина',
+    projectNameHint: '1–120 символов, любые буквы, цифры и пробелы.',
     projectDesc: 'Описание (необязательно)',
     projectDescPlaceholder: 'Кратко: что тестируется в этом проекте',
     repository: 'Библиотека',
@@ -268,7 +269,7 @@ export const DICT = {
     errNetworkOffline:
       'Нет связи с сервером Testfed. Убедитесь, что сервер запущен (pnpm start) и доступен.',
     errProjectKeyFormat:
-      'Код проекта должен начинаться с латинской буквы A–Z и состоять из одного слова без пробелов (2–16 символов: буквы A–Z, цифры, "_" или "-"). Например: SHIEKH_WEB или WEB.',
+      'Код проекта: 2–16 символов, начинается с латинской буквы A–Z, далее A–Z, 0–9, «_» или «-», без пробелов.',
     errValidationPrefix: 'Проверьте правильность заполнения полей',
     errUnauthorized: 'Требуется авторизация. Пожалуйста, войдите в систему.',
     errForbidden: 'Недостаточно прав для выполнения этого действия.',
@@ -704,9 +705,10 @@ export const DICT = {
     newProject: 'New Project',
     projectKey: 'Project Code (test prefix)',
     projectKeyPlaceholder: 'e.g. WEB, SHOP_API or TEST-PRJ',
-    projectKeyHint: '2–16 chars: Latin A–Z, digits 0–9, "-" or "_", no spaces (starts with a letter). Examples: WEB, SHOP_API, TEST-PRJ → WEB-1, WEB-2…',
+    projectKeyHint: '2–16 chars: starts with A–Z, then A–Z, 0–9, "_" or "-", no spaces.',
     projectName: 'Project Name',
     projectNamePlaceholder: 'e.g. Storefront Web App',
+    projectNameHint: '1–120 characters, any letters, digits, or spaces.',
     projectDesc: 'Description (optional)',
     projectDescPlaceholder: 'Briefly describe what is tested in this project',
     repository: 'Repository',
@@ -932,7 +934,7 @@ export const DICT = {
     errNetworkOffline:
       'Cannot reach Testfed server. Make sure the server is running (pnpm start) and accessible.',
     errProjectKeyFormat:
-      'Project code must start with a Latin letter A–Z and be a single word without spaces (2–16 chars: A–Z, digits, "_" or "-"). Example: SHIEKH_WEB or WEB.',
+      'Project code: 2–16 chars, starts with Latin A–Z, then A–Z, 0–9, "_" or "-", no spaces.',
     errValidationPrefix: 'Please check the form fields',
     errUnauthorized: 'Authentication required. Please sign in.',
     errForbidden: 'You do not have permission for this action.',

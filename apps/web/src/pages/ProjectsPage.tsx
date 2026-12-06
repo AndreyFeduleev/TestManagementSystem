@@ -282,6 +282,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 <Input
                   type="text"
                   required
+                  maxLength={16}
                   placeholder={t('projectKeyPlaceholder')}
                   value={key}
                   onChange={(e) => {
@@ -308,10 +309,12 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 <Input
                   type="text"
                   required
+                  maxLength={120}
                   placeholder={t('projectNamePlaceholder')}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('projectNameHint')}</p>
               </div>
             </div>
             <div>
@@ -521,9 +524,11 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               <Input
                 type="text"
                 required
+                maxLength={120}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
               />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('projectNameHint')}</p>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -568,6 +573,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               <Input
                 type="text"
                 required
+                maxLength={16}
                 placeholder={t('projectKeyPlaceholder')}
                 value={cloneKey}
                 onChange={(e) => setCloneKey(e.target.value.toUpperCase())}
@@ -582,9 +588,11 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               <Input
                 type="text"
                 required
+                maxLength={120}
                 value={cloneName}
                 onChange={(e) => setCloneName(e.target.value)}
               />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{t('projectNameHint')}</p>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

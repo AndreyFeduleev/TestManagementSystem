@@ -13,7 +13,7 @@
   - Добавлено закрытие редактора [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) по клавише `Escape` и клику по фону, а также кнопка **«Удалить»** в футере как [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx), так и `ItemEditorModal`.
   - В [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) длительность CI отформатирована в читаемый вид (`мс` / `с`), а ссылка `CI` оформлена в виде компактной пилюли.
 - **Проекты и настройки:**
-  - Убран дублирующий верхний баннер ошибки при клиентской валидации кода проекта в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) и уточнено требование начала кода с латинской буквы `A–Z`.
+  - Убран дублирующий верхний баннер ошибки при клиентской валидации кода проекта в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx), унифицированы и сокращены подсказки и ограничения (`maxLength=16` для кода, `maxLength=120` и подсказка для названия проекта во всех формах создания, редактирования и клонирования).
   - В [`Select.tsx`](apps/web/src/components/ui/Select.tsx) и [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлены выравнивание выпадающего списка (`align="end"`), ограничение высоты и стрелки прокрутки.
 - **Прогоны (Runner) и публичные отчёты:**
   - Исправлен циклический переход **«Следующий непройденный →»** в [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) (без зацикливания между двумя тестами).
