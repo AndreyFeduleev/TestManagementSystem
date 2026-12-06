@@ -631,20 +631,29 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         if (isChecklist) {
           const ciList = selectedItem.snapshot.checklistItems;
           if (e.code === 'ArrowDown' || e.code === 'KeyJ') {
-            e.preventDefault();
-            const nextIdx = Math.min(focusedChecklistIdx + 1, ciList.length - 1);
-            setFocusedChecklistIdx(nextIdx);
-            document
-              .querySelector(`[data-checklist-idx="${nextIdx}"]`)
-              ?.scrollIntoView({ block: 'nearest' });
+            if (focusedChecklistIdx < ciList.length - 1) {
+              e.preventDefault();
+              const nextIdx = focusedChecklistIdx + 1;
+              setFocusedChecklistIdx(nextIdx);
+              document
+                .querySelector(`[data-checklist-idx="${nextIdx}"]`)
+                ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            } else if (e.code === 'KeyJ') {
+              e.preventDefault();
+              window.scrollBy({ top: 120, behavior: 'smooth' });
+            }
           } else if (e.code === 'ArrowUp' || e.code === 'KeyK') {
-            e.preventDefault();
-            const prevIdx =
-              focusedChecklistIdx <= 0 ? 0 : Math.max(focusedChecklistIdx - 1, 0);
-            setFocusedChecklistIdx(prevIdx);
-            document
-              .querySelector(`[data-checklist-idx="${prevIdx}"]`)
-              ?.scrollIntoView({ block: 'nearest' });
+            if (focusedChecklistIdx > 0) {
+              e.preventDefault();
+              const prevIdx = focusedChecklistIdx - 1;
+              setFocusedChecklistIdx(prevIdx);
+              document
+                .querySelector(`[data-checklist-idx="${prevIdx}"]`)
+                ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            } else if (e.code === 'KeyK') {
+              e.preventDefault();
+              window.scrollBy({ top: -120, behavior: 'smooth' });
+            }
           } else if (focusedChecklistIdx >= 0 && canInteractiveMark) {
             const ci = ciList[focusedChecklistIdx];
             if (!ci) return;
@@ -1348,7 +1357,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         key={ci.id}
                         data-checklist-idx={ciIdx}
                         onClick={() => setFocusedChecklistIdx(ciIdx)}
-                        className={`p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors ${
+                        className={`p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors scroll-mt-24 scroll-mb-24 ${
                           isFocused
                             ? 'ring-2 ring-indigo-500 border-indigo-400 dark:border-indigo-500'
                             : 'border-slate-200 dark:border-slate-700'

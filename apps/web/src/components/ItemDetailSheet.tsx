@@ -145,12 +145,6 @@ export function ItemDetailSheet({
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Link2 className="w-3.5 h-3.5" />}
             <span>{copiedLink ? t('linkCopied') : t('copyLink')}</span>
           </Button>
-          {canWrite && (
-            <Button size="sm" variant="primary" onClick={() => onEdit(item)}>
-              <Edit2 className="w-3.5 h-3.5" />
-              <span>{t('edit')}</span>
-            </Button>
-          )}
         </div>
       }
       footer={
