@@ -266,4 +266,35 @@ describe('Stage 4: CSV Engine, Import Preview, Round-Trip & Upsert', () => {
 
     await app.close();
   });
+
+  it('splits arrow expected hints in CSV checklist imports when expected column is empty', () => {
+    const singleChkCsv = [
+      'step_section,title,step_expected',
+      'AUTH,Sign in with email -> Redirects to projects,',
+      'AUTH,Sign out -> Returns to login screen,Already set',
+    ].join('\n');
+
+    const singleParsed = parseTestItemsFromCsv(singleChkCsv, {
+      rowMode: 'single_checklist',
+      defaultChecklistTitle: 'Checklist',
+    });
+    expect(singleParsed.items).toHaveLength(1);
+    expect(singleParsed.items[0]!.checklistItems).toEqual([
+      { section: 'AUTH', title: 'Sign in with email', expectedHint: 'Redirects to projects' },
+      {
+        section: 'AUTH',
+        title: 'Sign out -> Returns to login screen',
+        expectedHint: 'Already set',
+      },
+    ]);
+
+    const itemsCsv = [
+      'kind,title,step_section,step_action,step_expected',
+      'checklist,Auth Checklist,AUTH,Open modal → Modal opens,',
+    ].join('\n');
+    const itemsParsed = parseTestItemsFromCsv(itemsCsv, { rowMode: 'items' });
+    expect(itemsParsed.items[0]!.checklistItems).toEqual([
+      { section: 'AUTH', title: 'Open modal', expectedHint: 'Modal opens' },
+    ]);
+  });
 });

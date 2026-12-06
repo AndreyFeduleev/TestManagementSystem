@@ -14,6 +14,7 @@ interface ItemDetailSheetProps {
   currentUser?: PublicUser | null;
   onClose: () => void;
   onEdit: (item: TestItemDetail) => void;
+  onDelete?: (item: TestItemDetail) => void;
 }
 
 const PRIORITY_BADGE: Record<Priority, string> = {
@@ -31,6 +32,7 @@ export function ItemDetailSheet({
   currentUser,
   onClose,
   onEdit,
+  onDelete,
 }: ItemDetailSheetProps) {
   const { t, tPriority, tItemStatus, tAutomation } = useI18n();
   const [expandedHints, setExpandedHints] = useState<Set<string>>(new Set());
@@ -153,6 +155,17 @@ export function ItemDetailSheet({
       }
       footer={
         <>
+          {canWrite && onDelete && (
+            <Button
+              size="sm"
+              variant="danger"
+              className="mr-auto"
+              onClick={() => onDelete(item)}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{t('delete')}</span>
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onClose}>
             {t('close')}
           </Button>
@@ -414,14 +427,19 @@ export function ItemDetailSheet({
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">{h.branch}</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{h.durationMs}ms</span>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                    <span>
+                      {h.durationMs >= 1000
+                        ? `${(h.durationMs / 1000).toFixed(2)}s`
+                        : `${h.durationMs}ms`}
+                    </span>
                     {h.buildUrl && (
                       <a
                         href={h.buildUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-indigo-600 dark:text-indigo-400 hover:underline"
+                        title={h.buildUrl}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors"
                       >
                         <span>CI</span>
                         <ExternalLink className="w-3 h-3" />

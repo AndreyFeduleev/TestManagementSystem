@@ -319,20 +319,20 @@ export function parseMarkdownToImportItems(markdownText: string): {
       continue;
     }
 
-    // Numbered step: `1. Action -> _Expected:_ Result`
+    // Numbered step: `1. Action -> _Expected:_ Result` or `1. Action -> Result`
     const stepMatch = trimmed.match(/^\d+\.\s+(.+)$/);
     if (stepMatch && (sectionMode === 'steps' || sectionMode === 'desc')) {
       sectionMode = 'steps';
       const body = stepMatch[1]!;
-      const expSplit = body.split(/\s+->\s+_Expected:_\s*/i);
+      const expMatch = body.match(/^(.+?)\s+(?:->|→)\s+(?:_Expected:_\s*)?(.+)$/i);
       current.steps.push({
-        action: expSplit[0]!.trim(),
-        expectedResult: (expSplit[1] ?? '').trim(),
+        action: expMatch ? expMatch[1]!.trim() : body.trim(),
+        expectedResult: expMatch ? expMatch[2]!.trim() : '',
       });
       continue;
     }
 
-    // Checklist item: `- [ ] [Section] Title — _Hint_`
+    // Checklist item: `- [ ] [Section] Title — _Hint_` or `- [ ] [Section] Title -> Hint`
     const chkMatch = trimmed.match(/^[-*]\s+\[[ xX]\]\s+(.+)$/);
     if (chkMatch) {
       sectionMode = 'checklist';
@@ -345,10 +345,14 @@ export function parseMarkdownToImportItems(markdownText: string): {
         rest = secMatch[2]!.trim();
       }
       let expectedHint: string | null = null;
-      const hintMatch = rest.match(/^(.+?)\s+—\s+_(.+)_$/);
-      if (hintMatch) {
-        rest = hintMatch[1]!.trim();
-        expectedHint = hintMatch[2]!.trim();
+      const emDashMatch = rest.match(/^(.+?)\s+—\s+_(.+)_$/);
+      const arrowMatch = !emDashMatch ? rest.match(/^(.+?)\s+(?:->|→)\s+(.+)$/) : null;
+      if (emDashMatch) {
+        rest = emDashMatch[1]!.trim();
+        expectedHint = emDashMatch[2]!.trim();
+      } else if (arrowMatch) {
+        rest = arrowMatch[1]!.trim();
+        expectedHint = arrowMatch[2]!.trim();
       }
       current.checklistItems.push({
         section,

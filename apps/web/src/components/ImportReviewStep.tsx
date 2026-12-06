@@ -50,8 +50,7 @@ export function ImportReviewStep({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
         <div className="font-semibold text-slate-800 dark:text-slate-100">
-          {t('importTotalItems')}: {items.length}
-          {totalParsedCount > items.length ? ` / ${totalParsedCount}` : ''} ({t('casesCount')}:{' '}
+          {t('importTotalItems')}: {items.length} ({t('casesCount')}:{' '}
           {casesCount}, {t('checklistsCount')}: {checklistsCount})
         </div>
         <div className="text-slate-500 dark:text-slate-400">{t('importReviewHint')}</div>

@@ -5,6 +5,29 @@
 
 ---
 
+## [Unreleased]
+
+### Исправлено и улучшено (Fixed & Improved)
+- **Библиотека, карточка теста и редактор:**
+  - Выравнена кнопка **«Общие шаги»** в тулбаре [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) и расширен триггер глобального поиска `Cmd+K` в [`Layout.tsx`](apps/web/src/components/Layout.tsx).
+  - Добавлено закрытие редактора [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) по клавише `Escape` и клику по фону, а также кнопка **«Удалить»** в футере как [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx), так и `ItemEditorModal`.
+  - В [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) длительность CI отформатирована в читаемый вид (`мс` / `с`), а ссылка `CI` оформлена в виде компактной пилюли.
+- **Проекты и настройки:**
+  - Убран дублирующий верхний баннер ошибки при клиентской валидации кода проекта в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) и уточнено требование начала кода с латинской буквы `A–Z`.
+  - В [`Select.tsx`](apps/web/src/components/ui/Select.tsx) и [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлены выравнивание выпадающего списка (`align="end"`), ограничение высоты и стрелки прокрутки.
+- **Прогоны (Runner) и публичные отчёты:**
+  - Исправлен циклический переход **«Следующий непройденный →»** в [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) (без зацикливания между двумя тестами).
+  - Повторный клик по активному статусу (или повторное нажатие клавиш `1–4`, а также повторная отметка `Ошибка`/`Блок`/`Пропуск` у пункта чек-листа) снимает статус обратно в `untested`.
+  - Добавлена навигация с клавиатуры по пунктам чек-листа и тестам (`↑`/`↓` или `J`/`K`, `Space`/`Enter` — отметить/снять `ОК`, `F`/`B`/`S` — `Ошибка`/`Блок`/`Пропуск`).
+  - Фильтр **«Без исполнителя»** автоматически скрывается, когда все тесты в прогоне уже назначены.
+  - Расширена модалка **«Публичная ссылка на отчёт»** (`max-w-lg`, сетка `6+3+3` без переноса кнопки).
+- **Импорт и CI-онбординг:**
+  - В [`CsvImportModal.tsx`](apps/web/src/components/CsvImportModal.tsx) добавлена кнопка удаления загруженного файла / очистки текста на шаге 1, исправлено живое обновление счётчика `Импортировать (N)` при удалении строк на шаге 3, убран лишний символ `+` в кнопке `+ Добавить шаг`, а пример `SAMPLE_MD` приведён к каноническому формату.
+  - В [`formatsService.ts`](apps/server/src/services/formatsService.ts) и [`csvEngine.ts`](apps/server/src/services/csvEngine.ts) добавлено корректное разделение `->` / `→` в `expectedHint` («Детали») при импорте чек-листов из Markdown и CSV/XLSX.
+  - В [`i18n.tsx`](apps/web/src/i18n.tsx) обновлены тексты вкладки загрузки файла в `CiConnectModal` с указанием поддержки **Playwright JSON, JUnit XML и Allure JSON** (`.json / .xml`).
+
+---
+
 ## [1.0.0] - 2026-12-06
 
 ### Стабильный релиз (General Availability)

@@ -6,6 +6,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createDatabase, type DbHandle } from '../src/db/connection.js';
 import { runMigrations } from '../src/db/migrate.js';
+import { parseMarkdownToImportItems } from '../src/services/formatsService.js';
 
 describe('Stage 20: Markdown Import/Export Parity & Nested Suite Reorder', () => {
   const handles: DbHandle[] = [];
@@ -266,5 +267,42 @@ describe('Stage 20: Markdown Import/Export Parity & Nested Suite Reorder', () =>
     expect(cycleRes.statusCode).toBe(400);
 
     await app.close();
+  });
+
+  it('splits arrow expected hints cleanly in Markdown checklist items and numbered steps', () => {
+    const md = `## Auth & Login
+
+### Login works
+- **Type:** Case | **Priority:** high
+
+**Steps:**
+1. Open login page -> Form is visible
+2. Submit valid credentials → Dashboard opens
+
+### Smoke Checklist
+- **Type:** Checklist | **Priority:** medium
+
+**Checklist:**
+- [ ] [Auth] Sign in with email -> Redirects to projects
+- [ ] [Auth] Sign out → Returns to login screen
+- [ ] [Auth] Remember me — _Session stays active_
+`;
+    const { items } = parseMarkdownToImportItems(md);
+    expect(items).toHaveLength(2);
+
+    const tc = items[0]!;
+    expect(tc.kind).toBe('case');
+    expect(tc.steps).toEqual([
+      { action: 'Open login page', expectedResult: 'Form is visible' },
+      { action: 'Submit valid credentials', expectedResult: 'Dashboard opens' },
+    ]);
+
+    const chk = items[1]!;
+    expect(chk.kind).toBe('checklist');
+    expect(chk.checklistItems).toEqual([
+      { section: 'Auth', title: 'Sign in with email', expectedHint: 'Redirects to projects' },
+      { section: 'Auth', title: 'Sign out', expectedHint: 'Returns to login screen' },
+      { section: 'Auth', title: 'Remember me', expectedHint: 'Session stays active' },
+    ]);
   });
 });

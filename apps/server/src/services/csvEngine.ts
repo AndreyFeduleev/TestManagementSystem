@@ -90,6 +90,19 @@ export function detectDelimiter(csvText: string): CsvDelimiter {
   return semicolonCount > commaCount ? ';' : ',';
 }
 
+function splitChecklistTitleAndHint(
+  rawTitle: string,
+  rawHint: string | null,
+): { title: string; expectedHint: string | null } {
+  if (!rawHint) {
+    const m = rawTitle.match(/^(.+?)\s+(?:->|→)\s+(.+)$/);
+    if (m) {
+      return { title: m[1]!.trim(), expectedHint: m[2]!.trim() };
+    }
+  }
+  return { title: rawTitle, expectedHint: rawHint };
+}
+
 export function parseCsvRows(
   csvText: string,
   explicitDelimiter?: CsvDelimiter,
@@ -534,8 +547,9 @@ export function parseTestItemsFromRows(
       const itemTitle = getCell(row, 'title') || getCell(row, 'step_action');
       if (!itemTitle) continue;
       const section = getCell(row, 'step_section') || getCell(row, 'suite_path') || null;
-      const expectedHint = getCell(row, 'step_expected') || getCell(row, 'description') || null;
-      checklistItems.push({ section, title: itemTitle, expectedHint });
+      const rawHint = getCell(row, 'step_expected') || getCell(row, 'description') || null;
+      const { title, expectedHint } = splitChecklistTitleAndHint(itemTitle, rawHint);
+      checklistItems.push({ section, title, expectedHint });
     }
 
     if (checklistItems.length === 0) {
@@ -599,10 +613,14 @@ export function parseTestItemsFromRows(
         );
         for (const s of splitSteps) {
           if (current.kind === 'checklist') {
+            const { title: itemTitle, expectedHint } = splitChecklistTitleAndHint(
+              s.action,
+              s.expectedResult || null,
+            );
             current.checklistItems.push({
               section: stepSection || null,
-              title: s.action,
-              expectedHint: s.expectedResult || null,
+              title: itemTitle,
+              expectedHint,
             });
           } else {
             current.steps.push(s);
@@ -660,10 +678,14 @@ export function parseTestItemsFromRows(
       );
       for (const s of splitSteps) {
         if (kind === 'checklist') {
+          const { title: itemTitle, expectedHint } = splitChecklistTitleAndHint(
+            s.action,
+            s.expectedResult || null,
+          );
           current.checklistItems.push({
             section: stepSection || null,
-            title: s.action,
-            expectedHint: s.expectedResult || null,
+            title: itemTitle,
+            expectedHint,
           });
         } else {
           current.steps.push(s);

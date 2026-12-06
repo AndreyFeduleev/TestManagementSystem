@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { FileSpreadsheet, Upload, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { FileSpreadsheet, Trash2, Upload, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
 import { SAMPLE_CSV } from '../sampleCsv';
@@ -17,25 +17,21 @@ import { ImportMappingStep } from './ImportMappingStep';
 import { ImportReviewStep } from './ImportReviewStep';
 import { AppSelect, AutoTextarea, Button } from './ui';
 
-const SAMPLE_MD = `# Auth & Login
+const SAMPLE_MD = `## Auth & Login
 
-## Login works
+### Login works
+- **Type:** Case | **Priority:** high
 
-- Priority: high
+**Preconditions:** User has a registered account.
 
-### Preconditions
-User has a registered account.
+**Steps:**
+1. Open login page -> _Expected:_ Form is visible
+2. Submit valid credentials -> _Expected:_ Dashboard opens
 
-### Steps
-1. Open login page -> Form is visible
-2. Submit valid credentials -> Dashboard opens
+### Smoke Checklist
+- **Type:** Checklist | **Priority:** medium
 
-## Smoke Checklist
-
-- Kind: checklist
-- Priority: medium
-
-### Checklist
+**Checklist:**
 - [ ] [Auth] Sign in with email -> Redirects to projects
 - [ ] [Auth] Sign out -> Returns to login screen
 `;
@@ -55,6 +51,8 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
   const [csvText, setCsvText] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [mdText, setMdText] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadedFileName, setUploadedFileName] = useState('');
   const [xlsxBase64, setXlsxBase64] = useState('');
   const [xlsxFileName, setXlsxFileName] = useState('');
   const [xlsxSizeBytes, setXlsxSizeBytes] = useState(0);
@@ -150,11 +148,13 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
       const b64 = await fileToBase64(file);
       setXlsxBase64(b64);
       setXlsxFileName(file.name);
+      setUploadedFileName(file.name);
       setXlsxSizeBytes(file.size);
       resetWizardState();
       return;
     }
     const text = await file.text();
+    setUploadedFileName(file.name);
     if (formatTab === 'json') {
       setJsonText(text);
     } else if (formatTab === 'md') {
@@ -164,6 +164,27 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
       setCsvText(text);
       resetWizardState();
     }
+  };
+
+  const handleClearFile = () => {
+    setUploadedFileName('');
+    setSummary(null);
+    setError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (formatTab === 'xlsx') {
+      setXlsxBase64('');
+      setXlsxFileName('');
+      setXlsxSizeBytes(0);
+    } else if (formatTab === 'json') {
+      setJsonText('');
+    } else if (formatTab === 'md') {
+      setMdText('');
+    } else {
+      setCsvText('');
+    }
+    resetWizardState();
   };
 
   const handleInsertSample = () => {
@@ -458,16 +479,41 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                               )
                             </div>
                             <div className="text-xs text-indigo-700/80 dark:text-indigo-300/80">
-                              {xlsxFileName && formatTab === 'xlsx'
-                                ? `${t('xlsxSelectedFile')}: ${xlsxFileName}`
-                                : t('importDropzoneSub')}
+                              {uploadedFileName
+                                ? `${t('xlsxSelectedFile')}: ${uploadedFileName}`
+                                : xlsxFileName && formatTab === 'xlsx'
+                                  ? `${t('xlsxSelectedFile')}: ${xlsxFileName}`
+                                  : t('importDropzoneSub')}
                             </div>
                           </div>
                         </div>
-                        <span className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium shadow-xs shrink-0">
-                          {t('importDropzonePrimary')}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(uploadedFileName ||
+                            (formatTab === 'xlsx' && xlsxBase64) ||
+                            (formatTab === 'csv' && csvText.trim()) ||
+                            (formatTab === 'md' && mdText.trim()) ||
+                            (formatTab === 'json' && jsonText.trim())) && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleClearFile();
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-medium hover:bg-rose-100 dark:hover:bg-rose-500/25 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>
+                                {uploadedFileName ? t('importClearFile') : t('importClearContent')}
+                              </span>
+                            </button>
+                          )}
+                          <span className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium shadow-xs">
+                            {t('importDropzonePrimary')}
+                          </span>
+                        </div>
                         <input
+                          ref={fileInputRef}
                           type="file"
                           accept={
                             formatTab === 'json'
@@ -675,7 +721,7 @@ export function CsvImportModal({ projectId, suites = [], onClose, onImported }: 
                     >
                       {loading
                         ? '...'
-                        : `${t('csvImportBtn')} (${preview?.parsedItemsCount ?? editableItems.length})`}
+                        : `${t('csvImportBtn')} (${editableItems.length})`}
                     </Button>
                   )}
                 </div>

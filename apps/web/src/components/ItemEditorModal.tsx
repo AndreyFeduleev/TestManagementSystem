@@ -25,6 +25,7 @@ interface ItemEditorModalProps {
   editingItem: TestItemDetail | null;
   onClose: () => void;
   onSaved: () => void;
+  onDelete?: (item: TestItemDetail) => void;
 }
 
 export function ItemEditorModal({
@@ -35,6 +36,7 @@ export function ItemEditorModal({
   editingItem,
   onClose,
   onSaved,
+  onDelete,
 }: ItemEditorModalProps) {
   const { t, tPriority, tItemStatus, tAutomation } = useI18n();
   const kind: TestItemKind = editingItem ? editingItem.kind : initialKind;
@@ -314,6 +316,17 @@ export function ItemEditorModal({
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !restoreTarget) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, restoreTarget]);
+
   const modalTitle = editingItem
     ? kind === 'case'
       ? `${t('editCase')} (${editingItem.code})`
@@ -323,7 +336,12 @@ export function ItemEditorModal({
       : t('createChecklist');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 flex items-stretch justify-center sm:p-3 md:p-5">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 flex items-stretch justify-center sm:p-3 md:p-5"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !restoreTarget) onClose();
+      }}
+    >
       <div className="bg-white dark:bg-slate-900 sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full h-full flex flex-col overflow-hidden">
         <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900">
           <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">{modalTitle}</h2>
@@ -1031,6 +1049,17 @@ export function ItemEditorModal({
           </div>
 
           <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex justify-end gap-2 shrink-0">
+            {editingItem && onDelete && (
+              <Button
+                type="button"
+                variant="danger"
+                className="mr-auto"
+                onClick={() => onDelete(editingItem)}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{t('delete')}</span>
+              </Button>
+            )}
             <Button variant="outline" onClick={onClose}>
               {t('cancel')}
             </Button>

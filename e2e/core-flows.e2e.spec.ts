@@ -115,7 +115,7 @@ test.describe('Core User Flows E2E (v1.0.0 Quality Gate)', () => {
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByPlaceholder('Метка (например: Для заказчика)').fill('E2E Stakeholder');
+    await dialog.getByPlaceholder('Название ссылки (необяз.)').fill('E2E Stakeholder');
     await dialog.getByRole('button', { name: 'Создать ссылку' }).click();
 
     await expect(dialog.getByText('E2E Stakeholder')).toBeVisible();
@@ -183,6 +183,158 @@ test.describe('Core User Flows E2E (v1.0.0 Quality Gate)', () => {
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(overflow).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('runner UX: status toggle/uncheck, cyclic next-untested, checklist keyboard nav, and unassigned filter hiding', async ({
+    page,
+    request,
+  }) => {
+    const { projectId } = readSeed();
+    const errors = await prepareRuPage(page);
+
+    const c1 = await request.post(`/api/v1/projects/${projectId}/items`, {
+      data: { kind: 'case', title: 'E2E Nav Case 1', priority: 'medium' },
+    });
+    const c2 = await request.post(`/api/v1/projects/${projectId}/items`, {
+      data: { kind: 'case', title: 'E2E Nav Case 2', priority: 'medium' },
+    });
+    const chk = await request.post(`/api/v1/projects/${projectId}/items`, {
+      data: {
+        kind: 'checklist',
+        title: 'E2E Nav Checklist',
+        priority: 'medium',
+        checklistItems: [
+          { section: 'AUTH', title: 'Check Alpha', expectedHint: 'Alpha ok' },
+          { section: 'AUTH', title: 'Check Beta', expectedHint: null },
+        ],
+      },
+    });
+    expect(c1.status()).toBe(201);
+    expect(c2.status()).toBe(201);
+    expect(chk.status()).toBe(201);
+
+    const itemIds = [
+      (await c1.json()).item.id as string,
+      (await c2.json()).item.id as string,
+      (await chk.json()).item.id as string,
+    ];
+
+    const runRes = await request.post(`/api/v1/projects/${projectId}/runs`, {
+      data: { title: 'E2E Runner UX', environment: 'staging', itemIds },
+    });
+    expect(runRes.status()).toBe(201);
+    const runId = (await runRes.json()).run.id as string;
+
+    await page.goto(`/runs/${runId}`);
+    await expect(page.getByRole('heading', { name: 'E2E Nav Case 1' })).toBeVisible();
+
+    // 1. Toggle status Passed -> Untested by clicking active button
+    await page.getByRole('button', { name: /Успешно/ }).last().click();
+    await expect(page.getByRole('button', { name: 'Не пройден (2)' })).toBeVisible();
+    await page.getByRole('button', { name: /Успешно/ }).last().click();
+    await expect(page.getByRole('button', { name: 'Не пройден (3)' })).toBeVisible();
+
+    // 2. Cyclic next-untested visits all 3 items without ping-ponging
+    const nextBtn = page.getByRole('button', { name: /Следующий непройденный/ });
+    await nextBtn.click();
+    await expect(page.getByRole('heading', { name: 'E2E Nav Case 2' })).toBeVisible();
+    await nextBtn.click();
+    await expect(page.getByRole('heading', { name: 'E2E Nav Checklist' })).toBeVisible();
+    await nextBtn.click();
+    await expect(page.getByRole('heading', { name: 'E2E Nav Case 1' })).toBeVisible();
+
+    // 3. Checklist keyboard navigation (ArrowDown + Space)
+    await page.getByText('E2E Nav Checklist').first().click();
+    await expect(page.getByRole('heading', { name: 'E2E Nav Checklist' })).toBeVisible();
+    const firstCheckBtn = page.locator('[data-checklist-idx="0"] button[aria-pressed]').first();
+    await expect(firstCheckBtn).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await expect(firstCheckBtn).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Space');
+    await expect(firstCheckBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 4. Unassigned filter disappears once all items in the run are assigned
+    const singleRunRes = await request.post(`/api/v1/projects/${projectId}/runs`, {
+      data: { title: 'E2E Assigned Filter', itemIds: [itemIds[0]!] },
+    });
+    const singleRunId = (await singleRunRes.json()).run.id as string;
+    await page.goto(`/runs/${singleRunId}`);
+    await expect(page.getByRole('button', { name: 'Без исполнителя' })).toBeVisible();
+    await page.getByRole('button', { name: 'Взять себе' }).click();
+    await expect(page.getByRole('button', { name: 'Без исполнителя' })).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('repository & editor UX: Escape closes editor and Delete works from detail sheet & editor modal', async ({
+    page,
+    request,
+  }) => {
+    const { projectId } = readSeed();
+    const errors = await prepareRuPage(page);
+
+    const d1 = await request.post(`/api/v1/projects/${projectId}/items`, {
+      data: { kind: 'case', title: 'E2E Delete Sheet', priority: 'low' },
+    });
+    const d2 = await request.post(`/api/v1/projects/${projectId}/items`, {
+      data: { kind: 'case', title: 'E2E Delete Editor', priority: 'low' },
+    });
+    expect(d1.status()).toBe(201);
+    expect(d2.status()).toBe(201);
+
+    await page.goto(`/projects/${projectId}/repository`);
+
+    // Escape closes editor modal
+    await page.getByRole('button', { name: '+ Тест-кейс' }).click();
+    await expect(page.getByRole('heading', { name: 'Новый тест-кейс' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Новый тест-кейс' })).toHaveCount(0);
+
+    // Delete from ItemDetailSheet
+    await page.getByText('E2E Delete Sheet').first().click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Удалить', exact: true }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(page.getByText('E2E Delete Sheet')).toHaveCount(0);
+
+    // Delete from ItemEditorModal
+    await page.getByText('E2E Delete Editor').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Изменить' }).first().click();
+    await expect(page.getByRole('heading', { name: /Редактировать тест-кейс/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Удалить', exact: true }).last().click();
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(page.getByText('E2E Delete Editor')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('import modal UX: file clear button and live step-3 item counter on row delete', async ({
+    page,
+  }) => {
+    const { projectId } = readSeed();
+    const errors = await prepareRuPage(page);
+
+    await page.goto(`/projects/${projectId}/repository`);
+    await page.getByRole('button', { name: 'Импорт' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Импорт тест-кейсов и чек-листов' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'MD', exact: true }).click();
+    await page.getByRole('button', { name: 'Вставить пример MD' }).click();
+    await page.getByRole('button', { name: /Далее: проверка и правка/ }).click();
+
+    await expect(page.getByRole('button', { name: 'Импортировать (2)' })).toBeVisible();
+    await page.locator('tbody tr').first().locator('button').last().click();
+    await expect(page.getByRole('button', { name: 'Импортировать (1)' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Назад/ }).click();
+    await page.getByText('Очистить', { exact: true }).click();
+    await expect(page.getByText('Очистить', { exact: true })).toHaveCount(0);
+
     expect(errors).toEqual([]);
   });
 });

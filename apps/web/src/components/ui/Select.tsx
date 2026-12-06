@@ -1,6 +1,6 @@
 import React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 export interface SelectOption {
   value: string;
@@ -16,6 +16,7 @@ interface AppSelectProps {
   disabled?: boolean;
   className?: string;
   size?: 'sm' | 'md';
+  align?: 'start' | 'center' | 'end';
   ariaLabel?: string;
 }
 
@@ -29,6 +30,7 @@ export function AppSelect({
   disabled = false,
   className = '',
   size = 'md',
+  align = 'start',
   ariaLabel,
 }: AppSelectProps) {
   const internalValue = value === '' ? EMPTY_SENTINEL : value;
@@ -59,12 +61,15 @@ export function AppSelect({
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
-          align="start"
+          align={align}
           sideOffset={4}
           collisionPadding={12}
-          className="z-[90] min-w-[var(--radix-select-trigger-width)] max-w-[min(24rem,calc(100vw-24px))] max-h-72 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg dark:shadow-black/50"
+          className="z-[90] min-w-[var(--radix-select-trigger-width)] max-w-[min(22rem,calc(100vw-24px))] max-h-[min(16rem,var(--radix-select-content-available-height))] flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg dark:shadow-black/50"
         >
-          <SelectPrimitive.Viewport className="p-1 max-h-72 overflow-y-auto">
+          <SelectPrimitive.ScrollUpButton className="flex items-center justify-center py-1 text-slate-400 bg-white dark:bg-slate-800 cursor-default">
+            <ChevronUp className="w-3.5 h-3.5" />
+          </SelectPrimitive.ScrollUpButton>
+          <SelectPrimitive.Viewport className="p-1 overflow-y-auto flex-1">
             {options.map((opt) => {
               const itemVal = opt.value === '' ? EMPTY_SENTINEL : opt.value;
               return (
@@ -84,6 +89,9 @@ export function AppSelect({
               );
             })}
           </SelectPrimitive.Viewport>
+          <SelectPrimitive.ScrollDownButton className="flex items-center justify-center py-1 text-slate-400 bg-white dark:bg-slate-800 cursor-default">
+            <ChevronDown className="w-3.5 h-3.5" />
+          </SelectPrimitive.ScrollDownButton>
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>

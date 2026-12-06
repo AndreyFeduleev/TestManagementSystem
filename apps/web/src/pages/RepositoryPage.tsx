@@ -932,14 +932,16 @@ export function RepositoryPage({
               })()}
             </DropdownMenuContent>
           </DropdownMenu>
-          <button
-            type="button"
-            onClick={() => setSharedStepsOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
-          >
-            <span>{t('sharedStepsTitle')}</span>
-          </button>
         </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => setSharedStepsOpen(true)}
+          className="hidden md:inline-flex whitespace-nowrap"
+        >
+          <span>{t('sharedStepsTitle')}</span>
+        </Button>
         {canRun && (
           <button
             type="button"
@@ -1468,6 +1470,14 @@ export function RepositoryPage({
           setDetailItem(null);
           setEditorState({ open: true, kind: item.kind, editing: item });
         }}
+        onDelete={(item) => {
+          setDetailItem(null);
+          setConfirmAction({
+            title: t('confirmDeleteTitle'),
+            message: `${item.code} (${item.title}): ${t('confirmDeleteItem')}`,
+            run: () => handleTrashItem(item.id),
+          });
+        }}
       />
 
       {editorState.open && (
@@ -1484,6 +1494,18 @@ export function RepositoryPage({
             setEditorState({ ...editorState, open: false });
             void loadData();
           }}
+          onDelete={
+            canWrite
+              ? (item) => {
+                  setEditorState({ ...editorState, open: false });
+                  setConfirmAction({
+                    title: t('confirmDeleteTitle'),
+                    message: `${item.code} (${item.title}): ${t('confirmDeleteItem')}`,
+                    run: () => handleTrashItem(item.id),
+                  });
+                }
+              : undefined
+          }
         />
       )}
 

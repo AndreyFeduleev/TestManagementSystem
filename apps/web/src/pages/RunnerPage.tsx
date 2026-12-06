@@ -82,6 +82,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [shareExpiry, setShareExpiry] = useState<'never' | '7' | '30'>('30');
   const [creatingShare, setCreatingShare] = useState(false);
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
+  const [focusedChecklistIdx, setFocusedChecklistIdx] = useState(-1);
 
   const canWrite = can(user.role, 'runs.write');
 
@@ -156,16 +157,19 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
   const updateStatus = async (runItem: RunItem, status: RunItemStatus) => {
     setActionError(null);
+    const nextStatus: RunItemStatus = runItem.status === status ? 'untested' : status;
     if (isViewerSandbox) {
       setItems((prev) => {
-        const nextList = prev.map((it) => (it.id === runItem.id ? { ...it, status } : it));
+        const nextList = prev.map((it) =>
+          it.id === runItem.id ? { ...it, status: nextStatus } : it,
+        );
         setRun((r) => (r ? { ...r, stats: computeLocalStats(nextList) } : r));
         return nextList;
       });
       return;
     }
     try {
-      const res = await api.updateRunItem(runItem.id, { status });
+      const res = await api.updateRunItem(runItem.id, { status: nextStatus });
       setItems((prev) => prev.map((it) => (it.id === runItem.id ? res.runItem : it)));
       setRun((prev) => (prev ? { ...prev, stats: res.stats } : prev));
     } catch (err) {
@@ -536,15 +540,32 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   });
   const selectedItem =
     filteredItems.find((i) => i.id === activeId) ?? filteredItems[0] ?? null;
-  const nextUntestedItem = items.find(
-    (i) => i.status === 'untested' && i.id !== selectedItem?.id,
-  );
+
+  useEffect(() => {
+    setFocusedChecklistIdx(-1);
+  }, [selectedItem?.id]);
+
+  useEffect(() => {
+    if (assigneeFilter === 'unassigned' && !items.some((i) => !i.assignedTo)) {
+      setAssigneeFilter('all');
+    }
+  }, [items, assigneeFilter]);
+  const nextUntestedItem = (() => {
+    if (items.length === 0) return undefined;
+    const currentIdx = selectedItem ? items.findIndex((i) => i.id === selectedItem.id) : -1;
+    if (currentIdx >= 0) {
+      const after = items.slice(currentIdx + 1).find((i) => i.status === 'untested');
+      if (after) return after;
+      return items.slice(0, currentIdx).find((i) => i.status === 'untested');
+    }
+    return items.find((i) => i.status === 'untested');
+  })();
 
   useEffect(() => {
     if (loading || !run) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (bugModalOpen || Boolean(statusLinkId)) return;
+      if (shareModalOpen || bugModalOpen || Boolean(statusLinkId)) return;
 
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -602,6 +623,78 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         if (prev) {
           e.preventDefault();
           selectItem(prev);
+        }
+      } else if (selectedItem) {
+        const isChecklist =
+          selectedItem.snapshot.kind === 'checklist' &&
+          selectedItem.snapshot.checklistItems.length > 0;
+        if (isChecklist) {
+          const ciList = selectedItem.snapshot.checklistItems;
+          if (e.code === 'ArrowDown' || e.code === 'KeyJ') {
+            e.preventDefault();
+            const nextIdx = Math.min(focusedChecklistIdx + 1, ciList.length - 1);
+            setFocusedChecklistIdx(nextIdx);
+            document
+              .querySelector(`[data-checklist-idx="${nextIdx}"]`)
+              ?.scrollIntoView({ block: 'nearest' });
+          } else if (e.code === 'ArrowUp' || e.code === 'KeyK') {
+            e.preventDefault();
+            const prevIdx =
+              focusedChecklistIdx <= 0 ? 0 : Math.max(focusedChecklistIdx - 1, 0);
+            setFocusedChecklistIdx(prevIdx);
+            document
+              .querySelector(`[data-checklist-idx="${prevIdx}"]`)
+              ?.scrollIntoView({ block: 'nearest' });
+          } else if (focusedChecklistIdx >= 0 && canInteractiveMark) {
+            const ci = ciList[focusedChecklistIdx];
+            if (!ci) return;
+            const curStatus =
+              selectedItem.itemResults.find((r) => r.itemId === ci.id)?.status ?? 'untested';
+            if (e.code === 'Space' || e.code === 'Enter') {
+              e.preventDefault();
+              void updateChecklistSubItem(
+                selectedItem,
+                ci.id,
+                curStatus === 'passed' ? 'untested' : 'passed',
+              );
+            } else if (e.code === 'KeyF') {
+              e.preventDefault();
+              void updateChecklistSubItem(
+                selectedItem,
+                ci.id,
+                curStatus === 'failed' ? 'untested' : 'failed',
+              );
+            } else if (e.code === 'KeyB') {
+              e.preventDefault();
+              void updateChecklistSubItem(
+                selectedItem,
+                ci.id,
+                curStatus === 'blocked' ? 'untested' : 'blocked',
+              );
+            } else if (e.code === 'KeyS') {
+              e.preventDefault();
+              void updateChecklistSubItem(
+                selectedItem,
+                ci.id,
+                curStatus === 'skipped' ? 'untested' : 'skipped',
+              );
+            }
+          }
+        } else if (filteredItems.length > 0) {
+          const idx = filteredItems.findIndex((i) => i.id === selectedItem.id);
+          if (e.code === 'ArrowDown' || e.code === 'KeyJ') {
+            const next = filteredItems[idx + 1];
+            if (next) {
+              e.preventDefault();
+              selectItem(next);
+            }
+          } else if (e.code === 'ArrowUp' || e.code === 'KeyK') {
+            const prev = idx > 0 ? filteredItems[idx - 1] : undefined;
+            if (prev) {
+              e.preventDefault();
+              selectItem(prev);
+            }
+          }
         }
       }
     };
@@ -779,7 +872,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'mine', 'unassigned'] as const).map((af) => (
+            {(['all', 'mine', ...(items.some((i) => !i.assignedTo) ? (['unassigned'] as const) : [])] as const).map(
+              (af) => (
               <button
                 key={af}
                 type="button"
@@ -1241,17 +1335,24 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {t('checklistItems')}
                   </div>
-                  {selectedItem.snapshot.checklistItems.map((ci) => {
+                  {selectedItem.snapshot.checklistItems.map((ci, ciIdx) => {
                     const subStatus =
                       selectedItem.itemResults.find((r) => r.itemId === ci.id)?.status ??
                       'untested';
                     const isPassed = subStatus === 'passed';
                     const hasHint = Boolean(ci.expectedHint?.trim());
                     const isHintExpanded = expandedChecklistIds.has(ci.id);
+                    const isFocused = focusedChecklistIdx === ciIdx;
                     return (
                       <div
                         key={ci.id}
-                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5"
+                        data-checklist-idx={ciIdx}
+                        onClick={() => setFocusedChecklistIdx(ciIdx)}
+                        className={`p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors ${
+                          isFocused
+                            ? 'ring-2 ring-indigo-500 border-indigo-400 dark:border-indigo-500'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
                       >
                         <div className="flex items-start gap-3 min-w-0 flex-1">
                           {canInteractiveMark && (
@@ -1320,7 +1421,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                               <button
                                 key={st}
                                 type="button"
-                                onClick={() => updateChecklistSubItem(selectedItem, ci.id, st)}
+                                onClick={() =>
+                                  updateChecklistSubItem(
+                                    selectedItem,
+                                    ci.id,
+                                    subStatus === st ? 'untested' : st,
+                                  )
+                                }
                                 className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 rounded-lg text-xs font-medium border cursor-pointer text-center ${
                                   subStatus === st
                                     ? STATUS_STYLE[st] + ' border-current'
@@ -1881,6 +1988,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           onOpenChange={setShareModalOpen}
           title={t('shareReportTitle')}
           description={t('shareReportDesc')}
+          maxWidthClass="max-w-lg"
         >
           <div className="space-y-4">
             <form
@@ -1900,9 +2008,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   setCreatingShare(false);
                 }
               }}
-              className="grid grid-cols-1 sm:grid-cols-6 gap-2 items-end"
+              className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end"
             >
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-6">
                 <Input
                   uiSize="sm"
                   value={shareLabel}
@@ -1910,7 +2018,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   placeholder={t('shareReportLabelPlaceholder')}
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-3">
                 <AppSelect
                   size="sm"
                   className="w-full"
@@ -1923,13 +2031,13 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   ]}
                 />
               </div>
-              <div className="sm:col-span-1">
+              <div className="sm:col-span-3">
                 <Button
                   type="submit"
                   size="sm"
                   variant="primary"
                   disabled={creatingShare}
-                  className="w-full"
+                  className="w-full whitespace-nowrap"
                 >
                   {t('shareReportCreateBtn')}
                 </Button>

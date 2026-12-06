@@ -479,6 +479,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             {projects.length > 0 && (
               <AppSelect
                 size="sm"
+                align="end"
                 value={selectedProjectId}
                 onValueChange={setSelectedProjectId}
                 options={projects.map((p) => ({
@@ -681,6 +682,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
             </div>
             <AppSelect
               size="sm"
+              align="end"
               value={selectedProjectId}
               onValueChange={setSelectedProjectId}
               options={projects.map((p) => ({

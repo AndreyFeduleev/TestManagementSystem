@@ -105,11 +105,13 @@ export function Layout({
                 onClick={() => setCmdOpen(true)}
                 aria-label={t('cmdPaletteTrigger')}
                 title="Cmd+K / Ctrl+K"
-                className="inline-flex items-center justify-center gap-2 h-9 px-2.5 sm:px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center justify-center sm:justify-between gap-2 h-9 px-2.5 sm:px-3 sm:w-52 md:w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
               >
-                <Search className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">{t('cmdPaletteTrigger')}</span>
-                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <Search className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline truncate">{t('cmdPaletteTrigger')}</span>
+                </span>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0">
                   ⌘K
                 </kbd>
               </button>

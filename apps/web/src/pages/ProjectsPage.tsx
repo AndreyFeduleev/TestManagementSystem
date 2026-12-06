@@ -89,7 +89,6 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     const kErr = validateProjectKey(key);
     setKeyError(kErr);
     if (kErr) {
-      setError(kErr);
       return;
     }
     try {
