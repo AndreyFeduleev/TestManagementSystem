@@ -48,8 +48,13 @@ export function createDatabase(config: AppConfig): DbHandle {
 
   const sqlite = new DatabaseConstructor(sqlitePath);
   sqlite.pragma('foreign_keys = ON');
+  sqlite.pragma('busy_timeout = 10000');
+  sqlite.pragma('temp_store = MEMORY');
   if (sqlitePath !== ':memory:') {
     sqlite.pragma('journal_mode = WAL');
+    sqlite.pragma('synchronous = NORMAL');
+    sqlite.pragma('cache_size = -64000');
+    sqlite.pragma('mmap_size = 268435456');
   }
 
   const db = new Kysely<Database>({
@@ -62,6 +67,13 @@ export function createDatabase(config: AppConfig): DbHandle {
     sqlite,
     sqlitePath,
     close: async () => {
+      if (sqlitePath !== ':memory:') {
+        try {
+          sqlite.pragma('optimize');
+        } catch {
+          // ignore if database is already closing
+        }
+      }
       await db.destroy();
     },
   };

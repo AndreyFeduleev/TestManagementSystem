@@ -1,5 +1,6 @@
 services:
   postgres:
+    profiles: ["postgres"]
     image: postgres:16-alpine
     container_name: testfed-postgres
     environment:
@@ -17,11 +18,8 @@ services:
 
   testfed:
     build: .
-    image: testfed:0.8.0
+    image: testfed:1.0.0
     container_name: testfed-app
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -30,7 +28,7 @@ services:
       COOKIE_SECURE: "true"
       TRUST_PROXY: "true"
       DATA_DIR: /data
-      DATABASE_URL: postgres://${POSTGRES_USER:-testfed}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-testfed}
+      DATABASE_URL: ${DATABASE_URL:-}
       APP_BASE_URL: ${APP_BASE_URL:?set APP_BASE_URL}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
       BACKUP_SCHEDULE_HOURS: ${BACKUP_SCHEDULE_HOURS:-24}
@@ -49,7 +47,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-    mem_limit: 512m
+    mem_limit: 1536m
     restart: unless-stopped
 
   caddy:

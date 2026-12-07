@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Изменено (Changed — Инфраструктура, Этап 3)
+- **Production-усиление SQLite (с сохранением поддержки PostgreSQL):**
+  - В [`connection.ts`](apps/server/src/db/connection.ts) добавлены production PRAGMA для SQLite: `busy_timeout = 10000`, `temp_store = MEMORY`, а для файловой БД также `journal_mode = WAL`, `synchronous = NORMAL`, `cache_size = -64000` (64 МБ), `mmap_size = 268435456` (256 МБ) и `PRAGMA optimize` при корректном закрытии соединения.
+  - В [`docker-compose.prod.yml`](docker-compose.prod.yml) production-конфигурация переведена на **SQLite по умолчанию** (`DATABASE_URL` опционален, `mem_limit: 1536m`, `BACKUP_SCHEDULE_HOURS=24`, `BACKUP_RETENTION_COUNT=14`), а сервис `postgres` вынесен в профиль `--profile postgres` (поддержка PostgreSQL в коде полностью сохранена для масштабирования). В [`docker-compose.yml`](docker-compose.yml) `mem_limit` также увеличен до `1536m`.
+  - Добавлен тест [`stage31-sqlite-hardening.test.ts`](apps/server/tests/stage31-sqlite-hardening.test.ts), проверяющий все PRAGMA и онлайн ZIP-бэкап.
+
 ### Изменено (Changed — Инфраструктура, Этап 2)
 - **Frontend-стек и тест-раннер:**
   - Обновлены **`react`** и **`react-dom`** до **`^19.3.1`** (вместе с `@types/react@^19.3.3` и `@types/react-dom@^19.3.0`) в [`apps/web/package.json`](apps/web/package.json).
