@@ -296,12 +296,14 @@ describe('Stage 18: QA Fixes (YouTrack Custom Fields, Audit RBAC, Validation, Pe
         name: 'System',
         required: true,
         type: 'owned',
+        rawType: 'SingleOwnedIssueCustomField',
         options: ['Frontend', 'Backend'],
       },
       {
         name: 'Priority',
         required: false,
         type: 'enum',
+        rawType: 'SingleEnumIssueCustomField',
         options: ['Normal', 'Critical'],
       },
     ]);

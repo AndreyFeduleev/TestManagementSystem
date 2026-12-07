@@ -12,7 +12,8 @@
   - Выравнена кнопка **«Общие шаги»** в тулбаре [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) и расширен триггер глобального поиска `Cmd+K` в [`Layout.tsx`](apps/web/src/components/Layout.tsx).
   - Добавлено закрытие редактора [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) по клавише `Escape` и клику по фону, кнопка **«Удалить»** в футере `ItemDetailSheet` и `ItemEditorModal`, а также убрана дублирующая кнопка **«Изменить»** из шапки [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) (оставлена в футере).
   - В [`ItemDetailSheet.tsx`](apps/web/src/components/ItemDetailSheet.tsx) длительность CI отформатирована в читаемый вид (`мс` / `с`), а ссылка `CI` оформлена в виде компактной пилюли.
-  - Перебалансирована ширина фильтров в [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx): списки «Все приоритеты» и «Все теги» больше не обрезаются.
+  - Перебалансирована ширина фильтров в [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx): списки «Все приоритеты» и «Все теги» больше не обрезаются; добавлена кнопка очистки поиска `×` и кнопка **«Сбросить фильтры и поиск»** в пустом состоянии.
+  - В [`ItemEditorModal.tsx`](apps/web/src/components/ItemEditorModal.tsx) добавлено прикрепление изображений/файлов (включая мультивыбор и вставку скриншотов через **`Ctrl+V` / `Cmd+V`**) уже на этапе создания нового тест-кейса или чек-листа.
 - **Проекты и настройки:**
   - Убран дублирующий верхний баннер ошибки при клиентской валидации кода проекта в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx), унифицированы и сокращены подсказки и ограничения (`maxLength=16` для кода, `maxLength=120` и подсказка для названия проекта во всех формах создания, редактирования и клонирования).
   - В [`Select.tsx`](apps/web/src/components/ui/Select.tsx) и [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx) добавлены выравнивание выпадающего списка (`align="end"`), ограничение высоты и стрелки прокрутки.
@@ -22,6 +23,12 @@
   - Добавлена навигация с клавиатуры по пунктам чек-листа и тестам (`↑`/`↓` или `J`/`K` с плавным центрированием и доскроллом страницы на границах списка, `Space`/`Enter` — отметить/снять `ОК`, `F`/`B`/`S` — `Ошибка`/`Блок`/`Пропуск`).
   - Фильтр **«Без исполнителя»** автоматически скрывается, когда все тесты в прогоне уже назначены.
   - Расширена модалка **«Публичная ссылка на отчёт»** (`max-w-lg`, сетка `6+3+3` без переноса кнопки).
+- **Интеграция с YouTrack и создание багов:**
+  - В [`youtrackAdapter.ts`](apps/server/src/services/trackers/youtrackAdapter.ts) добавлено получение схемы полей без прав Project Admin (fallback через `/api/issues` и `/api/users/me/drafts`), разворачивание групп пользователей (`users(login)`) и передача точного `$type` (`MultiEnumIssueCustomField`, `SingleOwnedIssueCustomField`, `SingleUserIssueCustomField`, `StateIssueCustomField` и др.) — устранена ошибка `Incompatible field type`.
+  - Переработана модалка **«Создать баг в трекере»** в [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx): кнопка создания бага на каждом пункте чек-листа, фильтрация только `failed`/`blocked` пунктов в общем шаблоне, поля **«Версия билда»** (сохраняется на прогон) и **«Стенд / окружение»**, отключение авто-выбора значений по умолчанию с проверкой обязательных полей, умные подсказки для `Estimation` / `Start date` и выбор доп. полей внизу списка с подсветкой и скроллом.
+- **Нагрузочное тестирование и документация:**
+  - Добавлен многопользовательский HTTP-сценарий нагрузочного тестирования [`loadtest.ts`](apps/server/src/scripts/loadtest.ts) (`pnpm loadtest`: 1 пользователь + команда 5 чел., проверено на SQLite и PostgreSQL 16).
+  - В [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) добавлена сравнительная таблица «Мастер в проекте vs Настройки» для подключения CI/CD.
 - **Импорт и CI-онбординг:**
   - В [`CsvImportModal.tsx`](apps/web/src/components/CsvImportModal.tsx) добавлена кнопка удаления загруженного файла / очистки текста на шаге 1, исправлено живое обновление счётчика `Импортировать (N)` при удалении строк на шаге 3, убран лишний символ `+` в кнопке `+ Добавить шаг`, а пример `SAMPLE_MD` приведён к каноническому формату.
   - В [`formatsService.ts`](apps/server/src/services/formatsService.ts) и [`csvEngine.ts`](apps/server/src/services/csvEngine.ts) добавлено корректное разделение `->` / `→` в `expectedHint` («Детали») при импорте чек-листов из Markdown и CSV/XLSX.

@@ -130,13 +130,15 @@ test.describe('Core User Flows E2E (v1.0.0 Quality Gate)', () => {
     const html = await pubRes.text();
     expect(html).toContain('Testfed');
 
-    // Revoke share link (click trash button inside the share row)
-    await dialog.locator('button').last().click();
-    await expect(dialog.getByText('E2E Stakeholder')).toHaveCount(0);
+    // Revoke this exact share link (click trash button inside the share row)
+    const shareRow = dialog.locator(`a[href="${shareHref}"]`).locator('../..');
+    await shareRow.locator('button').last().click();
+    await expect(dialog.locator(`a[href="${shareHref}"]`)).toHaveCount(0);
 
     // Revoked link must now return 404
-    const afterRevRes = await request.get(shareHref!);
-    expect(afterRevRes.status()).toBe(404);
+    await expect
+      .poll(async () => (await request.get(shareHref!)).status(), { timeout: 5000 })
+      .toBe(404);
     expect(errors).toEqual([]);
   });
 

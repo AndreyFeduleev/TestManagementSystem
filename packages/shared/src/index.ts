@@ -565,7 +565,15 @@ export const TrackerCustomFieldTypeSchema = z.enum([
   'multi_enum',
   'text',
   'owned',
+  'multi_owned',
   'state',
+  'user',
+  'multi_user',
+  'version',
+  'multi_version',
+  'build',
+  'date',
+  'period',
 ]);
 export type TrackerCustomFieldType = z.infer<typeof TrackerCustomFieldTypeSchema>;
 
@@ -573,6 +581,7 @@ export const TrackerCustomFieldInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   value: z.string().trim().min(1).max(500),
   type: TrackerCustomFieldTypeSchema.default('enum'),
+  rawType: z.string().trim().max(120).optional(),
 });
 export type TrackerCustomFieldInput = z.infer<typeof TrackerCustomFieldInputSchema>;
 
@@ -580,6 +589,8 @@ export interface RemoteTrackerFieldMeta {
   name: string;
   required: boolean;
   type: TrackerCustomFieldType;
+  rawType?: string;
+  defaultValue?: string;
   options: string[];
 }
 

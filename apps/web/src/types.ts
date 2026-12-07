@@ -420,18 +420,34 @@ export interface ProjectMemberOption {
   isActive?: boolean;
 }
 
-export type TrackerCustomFieldType = 'enum' | 'multi_enum' | 'text' | 'owned' | 'state';
+export type TrackerCustomFieldType =
+  | 'enum'
+  | 'multi_enum'
+  | 'text'
+  | 'owned'
+  | 'multi_owned'
+  | 'state'
+  | 'user'
+  | 'multi_user'
+  | 'version'
+  | 'multi_version'
+  | 'build'
+  | 'date'
+  | 'period';
 
 export interface TrackerCustomFieldInput {
   name: string;
   value: string;
   type: TrackerCustomFieldType;
+  rawType?: string;
 }
 
 export interface RemoteTrackerFieldMeta {
   name: string;
   required: boolean;
   type: TrackerCustomFieldType;
+  rawType?: string;
+  defaultValue?: string;
   options: string[];
 }
 

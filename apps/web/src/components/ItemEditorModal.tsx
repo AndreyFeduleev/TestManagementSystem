@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, FileText, GripVertical, History, Layers, Paperclip, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, fileToBase64 } from '../api';
 import { useI18n } from '../i18n';
@@ -113,6 +113,11 @@ export function ItemEditorModal({
   const [attachments, setAttachments] = useState<Attachment[]>(
     editingItem?.attachments ?? [],
   );
+  const [pendingFiles, setPendingFiles] = useState<
+    Array<{ id: string; file: File; previewUrl: string | null }>
+  >([]);
+  const pendingFilesRef = useRef(pendingFiles);
+  pendingFilesRef.current = pendingFiles;
   const [uploadingFile, setUploadingFile] = useState(false);
   const [activeTab, setActiveTab] = useState<'editor' | 'history'>('editor');
   const [revisions, setRevisions] = useState<TestItemRevision[]>([]);
@@ -181,26 +186,93 @@ export function ItemEditorModal({
     return diffs;
   };
 
+  useEffect(() => {
+    return () => {
+      for (const pf of pendingFilesRef.current) {
+        if (pf.previewUrl) URL.revokeObjectURL(pf.previewUrl);
+      }
+    };
+  }, []);
+
+  const addFiles = useCallback(
+    async (fileList: FileList | File[]) => {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      if (!editingItem) {
+        const queued = files.map((file) => ({
+          id: crypto.randomUUID(),
+          file,
+          previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+        }));
+        setPendingFiles((prev) => [...prev, ...queued]);
+        return;
+      }
+
+      setUploadingFile(true);
+      setError(null);
+      try {
+        for (const file of files) {
+          const dataBase64 = await fileToBase64(file);
+          const res = await api.uploadItemAttachment(editingItem.id, {
+            fileName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            dataBase64,
+          });
+          setAttachments((prev) => [...prev, res.attachment]);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Upload failed');
+      } finally {
+        setUploadingFile(false);
+      }
+    },
+    [editingItem],
+  );
+
   const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
-    if (!file || !editingItem) return;
-    setUploadingFile(true);
-    setError(null);
-    try {
-      const dataBase64 = await fileToBase64(file);
-      const res = await api.uploadItemAttachment(editingItem.id, {
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        dataBase64,
-      });
-      setAttachments((prev) => [...prev, res.attachment]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setUploadingFile(false);
+    if (files.length > 0) {
+      await addFiles(files);
     }
   };
+
+  const handleRemovePendingFile = (id: string) => {
+    setPendingFiles((prev) => {
+      const target = prev.find((p) => p.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== id);
+    });
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'editor' || restoreTarget) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const pastedImages: File[] = [];
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) {
+            const ext = item.type.split('/')[1] || 'png';
+            const named =
+              f.name && f.name !== 'image.png'
+                ? f
+                : new File([f], `screenshot-${Date.now()}.${ext}`, { type: f.type });
+            pastedImages.push(named);
+          }
+        }
+      }
+      if (pastedImages.length > 0) {
+        e.preventDefault();
+        void addFiles(pastedImages);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [activeTab, restoreTarget, addFiles]);
 
   const handleDeleteAttachment = async (attachmentId: string) => {
     setError(null);
@@ -294,7 +366,7 @@ export function ItemEditorModal({
           ...(kind === 'case' ? { steps: cleanSteps } : { checklistItems: cleanChecklist }),
         });
       } else {
-        await api.createItem(projectId, {
+        const { item: created } = await api.createItem(projectId, {
           suiteId: suiteId || null,
           kind,
           title: title.trim(),
@@ -307,6 +379,14 @@ export function ItemEditorModal({
           customFields: customFieldValues,
           ...(kind === 'case' ? { steps: cleanSteps } : { checklistItems: cleanChecklist }),
         });
+        for (const pf of pendingFiles) {
+          const dataBase64 = await fileToBase64(pf.file);
+          await api.uploadItemAttachment(created.id, {
+            fileName: pf.file.name,
+            mimeType: pf.file.type || 'application/octet-stream',
+            dataBase64,
+          });
+        }
       }
       onSaved();
     } catch (err) {
@@ -988,63 +1068,95 @@ export function ItemEditorModal({
             </div>
           )}
 
-          {editingItem && (
-            <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                   {t('attachments')}
                 </span>
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-                  <Paperclip className="w-3.5 h-3.5" />
-                  <span>{uploadingFile ? t('uploading') : t('attachFile')}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,.txt,.log,.json,.csv,.pdf,.zip"
-                    disabled={uploadingFile}
-                    onChange={handleUploadAttachment}
-                    className="hidden"
-                  />
-                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('attachPasteHint')}
+                </p>
               </div>
-              {attachments.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2"
-                    >
-                      <a
-                        href={att.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-2 min-w-0 flex-1 hover:text-indigo-700 dark:hover:text-indigo-400"
-                      >
-                        {att.mimeType.startsWith('image/') ? (
-                          <img
-                            src={att.url}
-                            alt={att.fileName}
-                            className="w-9 h-9 object-cover rounded border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
-                          />
-                        ) : (
-                          <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        )}
-                        <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {att.fileName}
-                        </span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAttachment(att.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>{uploadingFile ? t('uploading') : t('attachFile')}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/gif,.txt,.log,.json,.csv,.pdf,.zip"
+                  disabled={uploadingFile}
+                  onChange={handleUploadAttachment}
+                  className="hidden"
+                />
+              </label>
             </div>
-          )}
+            {(attachments.length > 0 || pendingFiles.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {attachments.map((att) => (
+                  <div
+                    key={att.id}
+                    className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2"
+                  >
+                    <a
+                      href={att.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2 min-w-0 flex-1 hover:text-indigo-700 dark:hover:text-indigo-400"
+                    >
+                      {att.mimeType.startsWith('image/') ? (
+                        <img
+                          src={att.url}
+                          alt={att.fileName}
+                          className="w-9 h-9 object-cover rounded border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
+                        />
+                      ) : (
+                        <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {att.fileName}
+                      </span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAttachment(att.id)}
+                      className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                {pendingFiles.map((pf) => (
+                  <div
+                    key={pf.id}
+                    className="p-2 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-500/10 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      {pf.previewUrl ? (
+                        <img
+                          src={pf.previewUrl}
+                          alt={pf.file.name}
+                          className="w-9 h-9 object-cover rounded border border-slate-200 dark:border-slate-700 shrink-0 bg-white dark:bg-slate-900"
+                        />
+                      ) : (
+                        <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {pf.file.name}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePendingFile(pf.id)}
+                      className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           </div>
           </div>
 

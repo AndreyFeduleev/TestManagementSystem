@@ -58,6 +58,10 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [bugDesc, setBugDesc] = useState('');
   const [bugFieldsMeta, setBugFieldsMeta] = useState<RemoteTrackerFieldMeta[]>([]);
   const [bugCustomFields, setBugCustomFields] = useState<TrackerCustomFieldInput[]>([]);
+  const [bugFieldsLoading, setBugFieldsLoading] = useState(false);
+  const [lastAddedFieldIdx, setLastAddedFieldIdx] = useState<number | null>(null);
+  const [bugBuild, setBugBuild] = useState('');
+  const [bugEnv, setBugEnv] = useState('');
   const [bugSubmitting, setBugSubmitting] = useState(false);
   const [bugError, setBugError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -361,6 +365,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
       setBugCustomFields([]);
       return;
     }
+    setBugFieldsLoading(true);
     try {
       const res = await api.getIntegrationFields(intId);
       setBugFieldsMeta(res.fields);
@@ -369,39 +374,101 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           .filter((f) => f.required)
           .map((f) => ({
             name: f.name,
-            value: f.options[0] ?? '',
+            value: '',
             type: f.type,
+            ...(f.rawType ? { rawType: f.rawType } : {}),
           })),
       );
     } catch {
       setBugFieldsMeta([]);
       setBugCustomFields([]);
+    } finally {
+      setBugFieldsLoading(false);
     }
   };
 
-  const openBugModal = (runItem: RunItem) => {
+  const syncBugContextLine = (desc: string, label: string, nextValue: string): string => {
+    const lines = desc.split('\n');
+    const prefix = `${label}: `;
+    const idx = lines.findIndex((l) => l.startsWith(prefix));
+    const trimmed = nextValue.trim();
+    if (trimmed) {
+      if (idx >= 0) {
+        lines[idx] = `${prefix}${trimmed}`;
+      } else {
+        const runIdx = lines.findIndex((l) => l.startsWith('Run: '));
+        lines.splice(runIdx >= 0 ? runIdx + 1 : 0, 0, `${prefix}${trimmed}`);
+      }
+    } else if (idx >= 0) {
+      lines.splice(idx, 1);
+    }
+    return lines.join('\n');
+  };
+
+  const openBugModal = (
+    runItem: RunItem,
+    targetCi?: RunItem['snapshot']['checklistItems'][number],
+  ) => {
     const firstInt = integrations[0];
     const intId = firstInt?.id ?? '';
     setBugIntegrationId(intId);
-    setBugTitle(`[${runItem.snapshot.code}] ${runItem.snapshot.title}`);
+
+    const savedBuild =
+      (typeof window !== 'undefined'
+        ? window.localStorage.getItem(`testfed_run_build_${runId}`)
+        : null) ?? '';
+    const initialEnv = run?.environment ?? '';
+    setBugBuild(savedBuild);
+    setBugEnv(initialEnv);
+
+    setBugTitle(
+      targetCi
+        ? `[${runItem.snapshot.code}] ${targetCi.title}`
+        : `[${runItem.snapshot.code}] ${runItem.snapshot.title}`,
+    );
 
     const lines: string[] = [];
-    if (run?.environment) lines.push(`Environment: ${run.environment}`);
+    if (run) lines.push(`Run: ${run.title}`);
+    if (savedBuild.trim()) lines.push(`Build: ${savedBuild.trim()}`);
+    if (initialEnv.trim()) lines.push(`Environment: ${initialEnv.trim()}`);
+    const executorName = runItem.assignedToName || user.displayName;
+    if (executorName) lines.push(`Executor: ${executorName}`);
+    lines.push(`Test Item: [${runItem.snapshot.code}] ${runItem.snapshot.title}`);
+
     if (runItem.snapshot.preconditions) {
-      lines.push(`Preconditions: ${runItem.snapshot.preconditions}`);
+      lines.push('', `Preconditions: ${runItem.snapshot.preconditions}`);
     }
     if (runItem.snapshot.kind === 'case' && runItem.snapshot.steps.length > 0) {
       lines.push('', 'Steps:');
       runItem.snapshot.steps.forEach((s, i) => {
-        lines.push(`${i + 1}. ${s.action} -> ${s.expectedResult}`);
+        lines.push(`${i + 1}. ${s.action}${s.expectedResult ? ` -> ${s.expectedResult}` : ''}`);
       });
     } else if (runItem.snapshot.checklistItems.length > 0) {
-      lines.push('', 'Checklist:');
-      runItem.snapshot.checklistItems.forEach((ci) => {
+      if (targetCi) {
         const st =
-          runItem.itemResults.find((r) => r.itemId === ci.id)?.status ?? 'untested';
-        lines.push(`- [${st}] ${ci.title}`);
-      });
+          runItem.itemResults.find((r) => r.itemId === targetCi.id)?.status ?? 'untested';
+        lines.push(
+          '',
+          'Checklist item:',
+          `- [${st}] ${targetCi.section ? `[${targetCi.section}] ` : ''}${targetCi.title}`,
+        );
+        if (targetCi.expectedHint) {
+          lines.push(`Expected: ${targetCi.expectedHint}`);
+        }
+      } else {
+        const failedOrBlocked = runItem.snapshot.checklistItems.filter((ci) => {
+          const st = runItem.itemResults.find((r) => r.itemId === ci.id)?.status ?? 'untested';
+          return st === 'failed' || st === 'blocked';
+        });
+        if (failedOrBlocked.length > 0) {
+          lines.push('', 'Failed / blocked checklist items:');
+          failedOrBlocked.forEach((ci) => {
+            const st = runItem.itemResults.find((r) => r.itemId === ci.id)?.status ?? 'failed';
+            lines.push(`- [${st}] ${ci.section ? `[${ci.section}] ` : ''}${ci.title}`);
+            if (ci.expectedHint) lines.push(`  Expected: ${ci.expectedHint}`);
+          });
+        }
+      }
     }
     if (actualDraft.trim()) lines.push('', `Actual result: ${actualDraft.trim()}`);
     if (commentDraft.trim()) lines.push(`Comment: ${commentDraft.trim()}`);
@@ -429,6 +496,24 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
   const handleCreateBugSubmit = async (e: React.FormEvent, runItem: RunItem) => {
     e.preventDefault();
+    const missingReqIdx = bugCustomFields.findIndex((cf) => {
+      const meta = bugFieldsMeta.find((m) => m.name.toLowerCase() === cf.name.toLowerCase());
+      return Boolean(meta?.required && !cf.value.trim());
+    });
+    if (missingReqIdx >= 0) {
+      const missingNames = bugCustomFields
+        .filter((cf) => {
+          const meta = bugFieldsMeta.find((m) => m.name.toLowerCase() === cf.name.toLowerCase());
+          return Boolean(meta?.required && !cf.value.trim());
+        })
+        .map((cf) => cf.name);
+      setBugError(`${t('bugMissingRequiredFields')}: ${missingNames.join(', ')}`);
+      document
+        .querySelector(`[data-bug-field-idx="${missingReqIdx}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+
     setBugSubmitting(true);
     setBugError(null);
     try {
@@ -438,6 +523,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           name: f.name.trim(),
           value: f.value.trim(),
           type: f.type,
+          ...(f.rawType ? { rawType: f.rawType } : {}),
         }));
       await api.createRemoteBug(runItem.id, {
         integrationId: bugIntegrationId || undefined,
@@ -1450,6 +1536,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                                     : t('checkSkipShort')}
                               </button>
                             ))}
+                            {canWrite && integrations.length > 0 && (
+                              <button
+                                type="button"
+                                title={t('bugCreateForChecklistItem')}
+                                onClick={() => openBugModal(selectedItem, ci)}
+                                className="hidden sm:inline-flex items-center justify-center h-9 w-9 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 cursor-pointer"
+                              >
+                                <Bug className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span
@@ -1818,7 +1914,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           open={bugModalOpen}
           onOpenChange={setBugModalOpen}
           title={t('createBugTitle')}
-          maxWidthClass="max-w-lg"
+          maxWidthClass="max-w-xl"
         >
           <div className="space-y-4">
             {bugError && (
@@ -1843,7 +1939,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {t('bugTitleLabel')}
+                  {t('bugTitleLabel')} *
                 </label>
                 <Input
                   type="text"
@@ -1852,43 +1948,194 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                   onChange={(e) => setBugTitle(e.target.value)}
                 />
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('bugBuildLabel')}
+                  </label>
+                  <Input
+                    type="text"
+                    uiSize="sm"
+                    value={bugBuild}
+                    placeholder={t('bugBuildPlaceholder')}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setBugBuild(next);
+                      window.localStorage.setItem(`testfed_run_build_${runId}`, next);
+                      setBugDesc((prev) => syncBugContextLine(prev, 'Build', next));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    {t('bugEnvLabel')}
+                  </label>
+                  <Input
+                    type="text"
+                    uiSize="sm"
+                    value={bugEnv}
+                    placeholder={t('bugEnvPlaceholder')}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setBugEnv(next);
+                      setBugDesc((prev) => syncBugContextLine(prev, 'Environment', next));
+                    }}
+                  />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {t('bugDescLabel')}
                 </label>
                 <AutoTextarea
-                  minHeightPx={100}
-                  maxHeightPx={200}
+                  minHeightPx={110}
+                  maxHeightPx={220}
                   value={bugDesc}
                   onChange={(e) => setBugDesc(e.target.value)}
-                  className="font-mono"
+                  className="font-mono text-xs"
                 />
               </div>
 
-              <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                     {t('bugCustomFieldsTitle')}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBugCustomFields((prev) => [
-                        ...prev,
-                        { name: '', value: '', type: 'enum' },
-                      ])
-                    }
-                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer"
-                  >
-                    {t('bugAddCustomField')}
-                  </button>
                 </div>
+
+                {bugFieldsLoading && (
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {t('bugLoadingFields')}
+                  </div>
+                )}
+
                 {bugCustomFields.map((cf, idx) => {
                   const meta = bugFieldsMeta.find(
                     (m) => m.name.toLowerCase() === cf.name.toLowerCase(),
                   );
+                  const isMulti = Boolean(meta && meta.type.startsWith('multi_'));
+                  const selectedMulti = isMulti
+                    ? cf.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    : [];
+                  const isHighlighted = lastAddedFieldIdx === idx;
+
+                  if (meta) {
+                    const fieldPlaceholder =
+                      meta.type === 'period'
+                        ? t('bugEstimationPlaceholder')
+                        : meta.type === 'date'
+                          ? t('bugDatePlaceholder')
+                          : t('bugCustomFieldValue');
+                    return (
+                      <div
+                        key={idx}
+                        data-bug-field-idx={idx}
+                        className={`p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border space-y-1.5 transition-all ${
+                          isHighlighted
+                            ? 'border-indigo-500 ring-2 ring-indigo-500/40'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            className="text-xs font-medium text-slate-800 dark:text-slate-200"
+                            title={meta.required ? t('bugRequiredFieldHint') : undefined}
+                          >
+                            {meta.name}
+                            {meta.required && <span className="text-rose-500 ml-0.5">*</span>}
+                          </label>
+                          {!meta.required && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBugCustomFields((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-0.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        {meta.options.length > 0 ? (
+                          isMulti ? (
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                                {meta.options.map((opt) => {
+                                  const active = selectedMulti.includes(opt);
+                                  return (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => {
+                                        const next = active
+                                          ? selectedMulti.filter((x) => x !== opt)
+                                          : [...selectedMulti, opt];
+                                        setBugCustomFields((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx ? { ...row, value: next.join(', ') } : row,
+                                          ),
+                                        );
+                                      }}
+                                      className={`px-2 py-0.5 rounded-md text-xs font-medium border cursor-pointer transition-colors ${
+                                        active
+                                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-400'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <p className="text-[11px] text-slate-400">{t('bugMultiSelectHint')}</p>
+                            </div>
+                          ) : (
+                            <AppSelect
+                              size="sm"
+                              value={cf.value}
+                              onValueChange={(val) =>
+                                setBugCustomFields((prev) =>
+                                  prev.map((row, i) => (i === idx ? { ...row, value: val } : row)),
+                                )
+                              }
+                              options={[
+                                { value: '', label: t('bugSelectPlaceholder') },
+                                ...meta.options.map((opt) => ({ value: opt, label: opt })),
+                              ]}
+                              className="w-full"
+                            />
+                          )
+                        ) : (
+                          <Input
+                            type="text"
+                            uiSize="sm"
+                            required={meta.required}
+                            value={cf.value}
+                            placeholder={fieldPlaceholder}
+                            onChange={(e) =>
+                              setBugCustomFields((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, value: e.target.value } : row,
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                    <div
+                      key={idx}
+                      data-bug-field-idx={idx}
+                      className={`grid grid-cols-12 gap-1.5 items-center p-1.5 rounded-lg transition-all ${
+                        isHighlighted ? 'ring-2 ring-indigo-500/40 bg-indigo-50/30 dark:bg-indigo-500/10' : ''
+                      }`}
+                    >
                       <Input
                         type="text"
                         uiSize="sm"
@@ -1903,37 +2150,20 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         }
                         className="col-span-4 text-xs"
                       />
-                      {meta && meta.options.length > 0 ? (
-                        <AppSelect
-                          size="sm"
-                          value={cf.value}
-                          onValueChange={(val) =>
-                            setBugCustomFields((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, value: val } : row)),
-                            )
-                          }
-                          options={[
-                            { value: '', label: '—' },
-                            ...meta.options.map((opt) => ({ value: opt, label: opt })),
-                          ]}
-                          className="col-span-5"
-                        />
-                      ) : (
-                        <Input
-                          type="text"
-                          uiSize="sm"
-                          value={cf.value}
-                          placeholder={t('bugCustomFieldValue')}
-                          onChange={(e) =>
-                            setBugCustomFields((prev) =>
-                              prev.map((row, i) =>
-                                i === idx ? { ...row, value: e.target.value } : row,
-                              ),
-                            )
-                          }
-                          className="col-span-5 text-xs"
-                        />
-                      )}
+                      <Input
+                        type="text"
+                        uiSize="sm"
+                        value={cf.value}
+                        placeholder={t('bugCustomFieldValue')}
+                        onChange={(e) =>
+                          setBugCustomFields((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, value: e.target.value } : row,
+                            ),
+                          )
+                        }
+                        className="col-span-5 text-xs"
+                      />
                       <AppSelect
                         size="sm"
                         value={cf.type}
@@ -1948,10 +2178,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         }
                         options={[
                           { value: 'enum', label: 'Enum' },
+                          { value: 'multi_enum', label: 'Multi' },
                           { value: 'state', label: 'State' },
                           { value: 'owned', label: 'Owned' },
+                          { value: 'user', label: 'User' },
                           { value: 'text', label: 'Text' },
-                          { value: 'multi_enum', label: 'Multi' },
                         ]}
                         className="col-span-2"
                       />
@@ -1967,6 +2198,50 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     </div>
                   );
                 })}
+
+                <AppSelect
+                  size="sm"
+                  value=""
+                  onValueChange={(val) => {
+                    if (!val) return;
+                    const newIdx = bugCustomFields.length;
+                    if (val === '__custom__') {
+                      setBugCustomFields((prev) => [...prev, { name: '', value: '', type: 'enum' }]);
+                    } else {
+                      const chosen = bugFieldsMeta.find((m) => m.name === val);
+                      if (!chosen) return;
+                      setBugCustomFields((prev) => [
+                        ...prev,
+                        {
+                          name: chosen.name,
+                          value: '',
+                          type: chosen.type,
+                          ...(chosen.rawType ? { rawType: chosen.rawType } : {}),
+                        },
+                      ]);
+                    }
+                    setLastAddedFieldIdx(newIdx);
+                    setTimeout(() => {
+                      document
+                        .querySelector(`[data-bug-field-idx="${newIdx}"]`)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 40);
+                    setTimeout(() => setLastAddedFieldIdx((cur) => (cur === newIdx ? null : cur)), 1500);
+                  }}
+                  options={[
+                    { value: '', label: t('bugAddOptionalFieldPlaceholder') },
+                    ...bugFieldsMeta
+                      .filter(
+                        (m) =>
+                          !bugCustomFields.some(
+                            (cf) => cf.name.toLowerCase() === m.name.toLowerCase(),
+                          ),
+                      )
+                      .map((m) => ({ value: m.name, label: m.name })),
+                    { value: '__custom__', label: t('bugAddCustomFieldOption') },
+                  ]}
+                  className="w-full"
+                />
               </div>
 
               <div className="flex justify-end gap-2">
@@ -2119,6 +2394,50 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     </div>
                   );
                 })}
+
+                <AppSelect
+                  size="sm"
+                  value=""
+                  onValueChange={(val) => {
+                    if (!val) return;
+                    const newIdx = bugCustomFields.length;
+                    if (val === '__custom__') {
+                      setBugCustomFields((prev) => [...prev, { name: '', value: '', type: 'enum' }]);
+                    } else {
+                      const chosen = bugFieldsMeta.find((m) => m.name === val);
+                      if (!chosen) return;
+                      setBugCustomFields((prev) => [
+                        ...prev,
+                        {
+                          name: chosen.name,
+                          value: '',
+                          type: chosen.type,
+                          ...(chosen.rawType ? { rawType: chosen.rawType } : {}),
+                        },
+                      ]);
+                    }
+                    setLastAddedFieldIdx(newIdx);
+                    setTimeout(() => {
+                      document
+                        .querySelector(`[data-bug-field-idx="${newIdx}"]`)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 40);
+                    setTimeout(() => setLastAddedFieldIdx((cur) => (cur === newIdx ? null : cur)), 1500);
+                  }}
+                  options={[
+                    { value: '', label: t('bugAddOptionalFieldPlaceholder') },
+                    ...bugFieldsMeta
+                      .filter(
+                        (m) =>
+                          !bugCustomFields.some(
+                            (cf) => cf.name.toLowerCase() === m.name.toLowerCase(),
+                          ),
+                      )
+                      .map((m) => ({ value: m.name, label: m.name })),
+                    { value: '__custom__', label: t('bugAddCustomFieldOption') },
+                  ]}
+                  className="w-full"
+                />
               </div>
             )}
           </div>

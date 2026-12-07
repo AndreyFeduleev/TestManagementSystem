@@ -6,6 +6,7 @@ import { createDatabase, type DbHandle } from '../src/db/connection.js';
 import { runMigrations } from '../src/db/migrate.js';
 import { decryptSecret, encryptSecret } from '../src/services/cryptoService.js';
 import { validateTrackerBaseUrl } from '../src/services/trackerSecurity.js';
+import { YouTrackAdapter } from '../src/services/trackers/youtrackAdapter.js';
 
 function extractSessionCookie(setCookieHeader: string | string[] | undefined): string {
   const raw = Array.isArray(setCookieHeader) ? setCookieHeader[0] : setCookieHeader;
@@ -413,5 +414,114 @@ describe('Stage 7: Live YouTrack & Jira Integrations + Crypto & SSRF Guard', () 
     expect(delRes.statusCode).toBe(200);
 
     await app.close();
+  });
+
+  it('YouTrackAdapter falls back to /api/issues for field metadata when admin endpoint returns 403 and preserves exact $type on createIssue', async () => {
+    let capturedCreateBody: Record<string, unknown> | null = null;
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/admin/projects/QA')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      if (url.includes('/api/admin/projects?')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      if (url.includes('/api/issues?query=') && url.includes('project(id,shortName)')) {
+        return new Response(JSON.stringify([{ project: { id: '0-1', shortName: 'QA' } }]), {
+          status: 200,
+        });
+      }
+      if (url.includes('/api/admin/projects/0-1/customFields')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      if (url.includes('/api/issues?query=') && url.includes('projectCustomField')) {
+        return new Response(
+          JSON.stringify([
+            {
+              customFields: [
+                {
+                  $type: 'StateIssueCustomField',
+                  name: 'State',
+                  projectCustomField: {
+                    canBeEmpty: false,
+                    defaultValues: [{ name: 'Backlog' }],
+                    field: { name: 'State', fieldType: { id: 'state[1]', valueType: 'state' } },
+                    bundle: { values: [{ name: 'Backlog' }, { name: 'In Progress' }] },
+                  },
+                },
+                {
+                  $type: 'MultiEnumIssueCustomField',
+                  name: 'System',
+                  projectCustomField: {
+                    canBeEmpty: false,
+                    field: { name: 'System', fieldType: { id: 'enum[*]', valueType: 'enum' } },
+                    bundle: { values: [{ name: 'IFE' }, { name: 'FA' }] },
+                  },
+                },
+                {
+                  $type: 'SingleOwnedIssueCustomField',
+                  name: 'Team',
+                  projectCustomField: {
+                    canBeEmpty: false,
+                    field: { name: 'Team', fieldType: { id: 'ownedField[1]', valueType: 'ownedField' } },
+                    bundle: { values: [{ name: 'QA' }, { name: 'Mobile' }] },
+                  },
+                },
+              ],
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/issues?fields=') && init?.method === 'POST') {
+        capturedCreateBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            idReadable: 'QA-77',
+            summary: String(capturedCreateBody.summary ?? ''),
+            customFields: [{ name: 'State', value: { name: 'Backlog' } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const adapter = new YouTrackAdapter(mockFetch);
+    const cfg = {
+      baseUrl: 'https://yt.example.com',
+      authType: 'bearer' as const,
+      credentials: 'perm:test',
+      defaultProjectKey: 'QA',
+    };
+
+    const fields = await adapter.getRequiredFields(cfg);
+    expect(fields.map((f) => [f.name, f.type, f.rawType, f.required])).toEqual([
+      ['State', 'state', 'StateIssueCustomField', true],
+      ['System', 'multi_enum', 'MultiEnumIssueCustomField', true],
+      ['Team', 'owned', 'SingleOwnedIssueCustomField', true],
+    ]);
+
+    const created = await adapter.createIssue(cfg, {
+      title: 'Test bug',
+      description: 'Repro steps',
+      issueType: 'Bug',
+      customFields: [
+        { name: 'State', value: 'Backlog', type: 'state' },
+        { name: 'System', value: 'IFE, FA', type: 'enum' }, // even if caller omits rawType, adapter resolves MultiEnumIssueCustomField
+        { name: 'Team', value: 'QA', type: 'owned', rawType: 'SingleOwnedIssueCustomField' },
+      ],
+    });
+
+    expect(created.key).toBe('QA-77');
+    expect((capturedCreateBody as { customFields: unknown[] } | null)?.customFields).toEqual([
+      { $type: 'StateIssueCustomField', name: 'State', value: { name: 'Backlog' } },
+      {
+        $type: 'MultiEnumIssueCustomField',
+        name: 'System',
+        value: [{ name: 'IFE' }, { name: 'FA' }],
+      },
+      { $type: 'SingleOwnedIssueCustomField', name: 'Team', value: { name: 'QA' } },
+    ]);
   });
 });

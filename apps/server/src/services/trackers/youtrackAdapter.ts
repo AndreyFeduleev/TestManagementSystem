@@ -50,19 +50,148 @@ async function readErrorSnippet(res: Response): Promise<string> {
   }
 }
 
-function mapYouTrackCustomFields(fields?: TrackerCustomFieldInput[]) {
+interface YouTrackRawBundleValue {
+  name?: string;
+  login?: string;
+  fullName?: string;
+  users?: Array<{ login?: string; fullName?: string }>;
+}
+
+interface YouTrackRawProjectCustomField {
+  canBeEmpty?: boolean;
+  defaultValues?: Array<{ name?: string; login?: string }>;
+  field?: { name?: string; fieldType?: { id?: string; valueType?: string } };
+  bundle?: { values?: YouTrackRawBundleValue[] };
+}
+
+interface YouTrackRawIssueCustomField {
+  $type?: string;
+  name?: string;
+  projectCustomField?: YouTrackRawProjectCustomField;
+}
+
+function inferYouTrackRawType(valType: string, typeId: string): string {
+  const isMulti = /\*/.test(typeId) || /multi/i.test(typeId);
+  switch (valType) {
+    case 'state':
+      return 'StateIssueCustomField';
+    case 'ownedField':
+      return isMulti ? 'MultiOwnedIssueCustomField' : 'SingleOwnedIssueCustomField';
+    case 'user':
+      return isMulti ? 'MultiUserIssueCustomField' : 'SingleUserIssueCustomField';
+    case 'version':
+      return isMulti ? 'MultiVersionIssueCustomField' : 'SingleVersionIssueCustomField';
+    case 'build':
+      return isMulti ? 'MultiBuildIssueCustomField' : 'SingleBuildIssueCustomField';
+    case 'text':
+      return 'TextIssueCustomField';
+    case 'string':
+    case 'integer':
+    case 'float':
+    case 'date':
+    case 'period':
+      return 'SimpleIssueCustomField';
+    case 'enum':
+    default:
+      return isMulti ? 'MultiEnumIssueCustomField' : 'SingleEnumIssueCustomField';
+  }
+}
+
+function mapRawTypeToTrackerType(rawType: string, valType: string, typeId: string): TrackerCustomFieldType {
+  if (/MultiEnum/i.test(rawType)) return 'multi_enum';
+  if (/MultiOwned/i.test(rawType)) return 'multi_owned';
+  if (/SingleOwned/i.test(rawType) || valType === 'ownedField') return 'owned';
+  if (/State/i.test(rawType) || valType === 'state') return 'state';
+  if (/MultiUser/i.test(rawType)) return 'multi_user';
+  if (/SingleUser/i.test(rawType) || valType === 'user') return 'user';
+  if (/MultiVersion/i.test(rawType)) return 'multi_version';
+  if (/SingleVersion/i.test(rawType) || valType === 'version') return 'version';
+  if (/Build/i.test(rawType) || valType === 'build') return 'build';
+  if (/Text|Simple/i.test(rawType)) return 'text';
+  if (valType === 'enum' && (/\*/.test(typeId) || /multi/i.test(typeId))) return 'multi_enum';
+  if (valType === 'string' || valType === 'text' || valType === 'integer' || valType === 'float') return 'text';
+  if (valType === 'date') return 'date';
+  if (valType === 'period') return 'period';
+  return 'enum';
+}
+
+function mapYouTrackCustomFields(
+  fields?: TrackerCustomFieldInput[],
+  metaByName?: Map<string, RemoteTrackerFieldMeta>,
+) {
   if (!fields || fields.length === 0) return undefined;
   return fields.map((f) => {
+    const meta = metaByName?.get(f.name.toLowerCase());
+    const rawType = f.rawType || meta?.rawType;
+    const splitValues = () =>
+      f.value
+        .split(',')
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0);
+
+    if (rawType) {
+      if (/^MultiUser/i.test(rawType)) {
+        return {
+          $type: rawType,
+          name: f.name,
+          value: splitValues().map((login) => ({ login })),
+        };
+      }
+      if (/^Multi/i.test(rawType)) {
+        return {
+          $type: rawType,
+          name: f.name,
+          value: splitValues().map((name) => ({ name })),
+        };
+      }
+      if (/^SingleUser/i.test(rawType)) {
+        return {
+          $type: rawType,
+          name: f.name,
+          value: { login: f.value },
+        };
+      }
+      if (/^TextIssue/i.test(rawType)) {
+        return {
+          $type: rawType,
+          name: f.name,
+          value: { text: f.value },
+        };
+      }
+      if (/^Simple/i.test(rawType)) {
+        return {
+          $type: rawType,
+          name: f.name,
+          value: f.value,
+        };
+      }
+      return {
+        $type: rawType,
+        name: f.name,
+        value: { name: f.value },
+      };
+    }
+
     switch (f.type) {
       case 'multi_enum':
+      case 'multi_owned':
+      case 'multi_version':
         return {
-          $type: 'MultiEnumIssueCustomField',
+          $type: f.type === 'multi_owned' ? 'MultiOwnedIssueCustomField' : f.type === 'multi_version' ? 'MultiVersionIssueCustomField' : 'MultiEnumIssueCustomField',
           name: f.name,
-          value: f.value
-            .split(',')
-            .map((v) => v.trim())
-            .filter((v) => v.length > 0)
-            .map((name) => ({ name })),
+          value: splitValues().map((name) => ({ name })),
+        };
+      case 'multi_user':
+        return {
+          $type: 'MultiUserIssueCustomField',
+          name: f.name,
+          value: splitValues().map((login) => ({ login })),
+        };
+      case 'user':
+        return {
+          $type: 'SingleUserIssueCustomField',
+          name: f.name,
+          value: { login: f.value },
         };
       case 'owned':
         return {
@@ -73,6 +202,18 @@ function mapYouTrackCustomFields(fields?: TrackerCustomFieldInput[]) {
       case 'state':
         return {
           $type: 'StateIssueCustomField',
+          name: f.name,
+          value: { name: f.value },
+        };
+      case 'version':
+        return {
+          $type: 'SingleVersionIssueCustomField',
+          name: f.name,
+          value: { name: f.value },
+        };
+      case 'build':
+        return {
+          $type: 'SingleBuildIssueCustomField',
           name: f.name,
           value: { name: f.value },
         };
@@ -229,7 +370,12 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
     }
 
     const projectId = await this.resolveProjectId(base, config, projectKey);
-    const customFieldsPayload = mapYouTrackCustomFields(draft.customFields);
+    let metaByName: Map<string, RemoteTrackerFieldMeta> | undefined;
+    if (draft.customFields?.some((f) => !f.rawType)) {
+      const fieldsMeta = await this.getRequiredFields(config, projectKey);
+      metaByName = new Map(fieldsMeta.map((m) => [m.name.toLowerCase(), m]));
+    }
+    const customFieldsPayload = mapYouTrackCustomFields(draft.customFields, metaByName);
 
     const createRes = await this.fetchFn(
       `${base}/api/issues?fields=idReadable,summary,description,customFields(name,value(name))`,
@@ -361,6 +507,61 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
     return this.getIssue(config, key);
   }
 
+  private normalizeFieldRows(
+    rows: Array<{
+      rawType?: string;
+      name?: string;
+      pcf?: YouTrackRawProjectCustomField;
+    }>,
+  ): RemoteTrackerFieldMeta[] {
+    const seen = new Set<string>();
+    const result: RemoteTrackerFieldMeta[] = [];
+
+    for (const row of rows) {
+      const name = (row.name || row.pcf?.field?.name || '').trim();
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+
+      const valType = row.pcf?.field?.fieldType?.valueType ?? '';
+      const typeId = row.pcf?.field?.fieldType?.id ?? '';
+      const rawType = row.rawType || inferYouTrackRawType(valType, typeId);
+      const mappedType = mapRawTypeToTrackerType(rawType, valType, typeId);
+
+      const isUserField = mappedType === 'user' || mappedType === 'multi_user';
+      const optSet = new Set<string>();
+      for (const v of row.pcf?.bundle?.values ?? []) {
+        if (isUserField) {
+          if (v.login?.trim()) optSet.add(v.login.trim());
+          for (const u of v.users ?? []) {
+            if (u.login?.trim()) optSet.add(u.login.trim());
+          }
+        } else {
+          const label = (v.name || v.login || '').trim();
+          if (label) optSet.add(label);
+        }
+      }
+
+      const firstDef = row.pcf?.defaultValues?.[0];
+      const defaultValue = firstDef
+        ? (isUserField ? (firstDef.login || '').trim() : (firstDef.name || firstDef.login || '').trim()) || undefined
+        : undefined;
+
+      result.push({
+        name,
+        required: row.pcf?.canBeEmpty === false,
+        type: mappedType,
+        rawType,
+        ...(defaultValue ? { defaultValue } : {}),
+        options: Array.from(optSet),
+      });
+    }
+
+    return result.sort((a, b) => {
+      if (a.required !== b.required) return Number(b.required) - Number(a.required);
+      return a.name.localeCompare(b.name);
+    });
+  }
+
   async getRequiredFields(
     config: TrackerConfig,
     projectKey?: string,
@@ -371,43 +572,74 @@ export class YouTrackAdapter implements IssueTrackerAdapter {
 
     try {
       const projectId = await this.resolveProjectId(base, config, key);
-      const res = await this.fetchFn(
-        `${base}/api/admin/projects/${encodeURIComponent(projectId)}/customFields?fields=canBeEmpty,field(name,fieldType(id,valueType)),bundle(values(name))&$top=100`,
+
+      // 1. Admin endpoint (works when token has Project Admin rights)
+      const adminRes = await this.fetchFn(
+        `${base}/api/admin/projects/${encodeURIComponent(projectId)}/customFields?fields=canBeEmpty,defaultValues(name,login),field(name,fieldType(id,valueType)),bundle(values(name,login,fullName,users(login)))&$top=100`,
         { method: 'GET', headers: this.authHeaders(config), signal: AbortSignal.timeout(8000) },
       );
-      if (!res.ok) return [];
+      if (adminRes.ok) {
+        const rows = (await adminRes.json()) as YouTrackRawProjectCustomField[];
+        if (Array.isArray(rows) && rows.length > 0) {
+          return this.normalizeFieldRows(rows.map((pcf) => ({ name: pcf.field?.name, pcf })));
+        }
+      }
 
-      const rows = (await res.json()) as {
-        canBeEmpty?: boolean;
-        field?: { name?: string; fieldType?: { id?: string; valueType?: string } };
-        bundle?: { values?: { name?: string }[] };
-      }[];
+      // 2. Fallback for standard QA tokens: inspect customFields on recent project issues
+      const cfFields =
+        'customFields($type,name,projectCustomField(canBeEmpty,defaultValues(name,login),field(name,fieldType(id,valueType)),bundle(values(name,login,fullName,users(login)))))';
+      const issuesRes = await this.fetchFn(
+        `${base}/api/issues?query=${encodeURIComponent(`project: {${key}}`)}&$top=3&fields=${encodeURIComponent(cfFields)}`,
+        { method: 'GET', headers: this.authHeaders(config), signal: AbortSignal.timeout(8000) },
+      );
+      if (issuesRes.ok) {
+        const issues = (await issuesRes.json()) as Array<{ customFields?: YouTrackRawIssueCustomField[] }>;
+        const firstWithFields = issues.find((i) => Array.isArray(i.customFields) && i.customFields.length > 0);
+        if (firstWithFields?.customFields) {
+          return this.normalizeFieldRows(
+            firstWithFields.customFields.map((cf) => ({
+              rawType: cf.$type,
+              name: cf.name,
+              pcf: cf.projectCustomField,
+            })),
+          );
+        }
+      }
 
-      return rows
-        .filter((r) => Boolean(r.field?.name))
-        .map((r) => {
-          const valType = r.field?.fieldType?.valueType ?? '';
-          const typeId = r.field?.fieldType?.id ?? '';
-          let mappedType: TrackerCustomFieldType = 'enum';
-          if (valType === 'ownedField') mappedType = 'owned';
-          else if (valType === 'state') mappedType = 'state';
-          else if (valType === 'enum' && /multi/i.test(typeId)) mappedType = 'multi_enum';
-          else if (valType === 'string' || valType === 'text' || valType === 'integer' || valType === 'float') {
-            mappedType = 'text';
-          }
+      // 3. Fallback when project has 0 issues yet: create & immediately delete a temporary draft
+      const draftRes = await this.fetchFn(
+        `${base}/api/users/me/drafts?fields=${encodeURIComponent(`id,${cfFields}`)}`,
+        {
+          method: 'POST',
+          headers: this.authHeaders(config),
+          body: JSON.stringify({ project: { id: projectId } }),
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (draftRes.ok) {
+        const draft = (await draftRes.json()) as {
+          id?: string;
+          customFields?: YouTrackRawIssueCustomField[];
+        };
+        if (draft.id) {
+          await this.fetchFn(`${base}/api/users/me/drafts/${encodeURIComponent(draft.id)}`, {
+            method: 'DELETE',
+            headers: this.authHeaders(config),
+            signal: AbortSignal.timeout(5000),
+          }).catch(() => undefined);
+        }
+        if (Array.isArray(draft.customFields) && draft.customFields.length > 0) {
+          return this.normalizeFieldRows(
+            draft.customFields.map((cf) => ({
+              rawType: cf.$type,
+              name: cf.name,
+              pcf: cf.projectCustomField,
+            })),
+          );
+        }
+      }
 
-          const options = (r.bundle?.values ?? [])
-            .map((v) => v.name ?? '')
-            .filter((n) => n.length > 0);
-
-          return {
-            name: r.field!.name!,
-            required: r.canBeEmpty === false,
-            type: mappedType,
-            options,
-          };
-        })
-        .sort((a, b) => Number(b.required) - Number(a.required));
+      return [];
     } catch {
       return [];
     }

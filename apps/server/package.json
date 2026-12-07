@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "benchmark": "tsx src/scripts/benchmark5k.ts",
+    "loadtest": "tsx src/scripts/loadtest.ts",
     "backup": "tsx src/scripts/backup.ts",
     "start": "node dist/index.js"
   },

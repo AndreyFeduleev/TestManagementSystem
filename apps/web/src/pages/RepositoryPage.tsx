@@ -1003,14 +1003,26 @@ export function RepositoryPage({
           <Card className="p-2.5 sm:p-3 space-y-2">
             <div className="space-y-2 sm:space-y-0 sm:flex sm:flex-wrap lg:flex-nowrap sm:items-center sm:gap-2">
               <div className="flex items-center gap-2 sm:flex-1 sm:min-w-[180px]">
-                <Input
-                  type="text"
-                  uiSize="sm"
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                  placeholder={t('search')}
-                  className="flex-1 min-w-0"
-                />
+                <div className="relative flex-1 min-w-0">
+                  <Input
+                    type="text"
+                    uiSize="sm"
+                    value={searchQ}
+                    onChange={(e) => setSearchQ(e.target.value)}
+                    placeholder={t('search')}
+                    className={`w-full ${searchQ ? 'pr-8' : ''}`}
+                  />
+                  {searchQ && (
+                    <button
+                      type="button"
+                      aria-label={t('clearSearch')}
+                      onClick={() => setSearchQ('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileFiltersOpen((v) => !v)}
@@ -1170,8 +1182,26 @@ export function RepositoryPage({
                 )}
               </Card>
             ) : (
-              <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                {t('emptyRepoFiltered')}
+              <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400 space-y-3">
+                <p>{t('emptyRepoFiltered')}</p>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearchQ('');
+                      setKindFilter('');
+                      setPriorityFilter('');
+                      setTagFilter('');
+                      setCfFilterKey('');
+                      setCfFilterValue('');
+                    }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t('resetFiltersBtn')}</span>
+                  </Button>
+                )}
               </Card>
             )
           ) : (
