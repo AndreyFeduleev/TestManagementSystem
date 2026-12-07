@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Изменено (Changed — Инфраструктура, Этап 1)
+- **Runtime и сборка:**
+  - Среда выполнения обновлена до **Node.js 26 LTS** (`v26.14.0`): добавлен [`.nvmrc`](.nvmrc), поле `"engines": { "node": ">=26.0.0" }` в [`package.json`](package.json), обновлены [`Dockerfile`](Dockerfile) (`node:26-bookworm-slim`) и workflows GitHub Actions ([`ci.yml`](.github/workflows/ci.yml), [`release.yml`](.github/workflows/release.yml)).
+  - Компилятор **TypeScript** обновлён до **`6.0.3`** во всех workspace-пакетах ([`packages/shared/package.json`](packages/shared/package.json), [`apps/server/package.json`](apps/server/package.json), [`apps/web/package.json`](apps/web/package.json)), добавлен [`apps/web/src/vite-env.d.ts`](apps/web/src/vite-env.d.ts) и обновлён тип `JsonWebKey` в [`ssoService.ts`](apps/server/src/services/ssoService.ts).
+  - Драйвер SQLite **`better-sqlite3`** обновлён до **`^13.2.0`** (вместе с `@types/better-sqlite3@^9.6.0` и `@types/node@^26.6.11` в [`apps/server/package.json`](apps/server/package.json)).
+
 ### Исправлено и улучшено (Fixed & Improved)
 - **Библиотека, карточка теста и редактор:**
   - Выравнена кнопка **«Общие шаги»** в тулбаре [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) и расширен триггер глобального поиска `Cmd+K` в [`Layout.tsx`](apps/web/src/components/Layout.tsx).

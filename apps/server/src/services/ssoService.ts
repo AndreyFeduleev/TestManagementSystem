@@ -164,7 +164,7 @@ export async function verifyIdTokenJwt(
   }
 
   const publicKey = crypto.createPublicKey({
-    key: matchingKey as crypto.JsonWebKey,
+    key: matchingKey as crypto.webcrypto.JsonWebKey,
     format: 'jwk',
   });
   const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, 'utf8');

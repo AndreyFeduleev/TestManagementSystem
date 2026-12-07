@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@10.12.4 --activate
 
@@ -18,7 +18,7 @@ COPY apps/server ./apps/server
 
 RUN pnpm build && pnpm --filter @testfed/server --prod deploy --legacy /prod/server
 
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 WORKDIR /app
 
 RUN groupadd --system --gid 1001 testfed \
