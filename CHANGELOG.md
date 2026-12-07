@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Изменено (Changed — Инфраструктура, Этап 2)
+- **Frontend-стек и тест-раннер:**
+  - Обновлены **`react`** и **`react-dom`** до **`^19.3.1`** (вместе с `@types/react@^19.3.3` и `@types/react-dom@^19.3.0`) в [`apps/web/package.json`](apps/web/package.json).
+  - Сборщик обновлён до **Vite `^8.4.1`** (`@vitejs/plugin-react@^6.3.1`), а **Tailwind CSS** и `@tailwindcss/vite` — до **`^4.3.5`**; `manualChunks` в [`apps/web/vite.config.ts`](apps/web/vite.config.ts) переведён на функциональный синтаксис для совместимости с Rolldown в Vite 8.
+  - Тест-раннер **Vitest** обновлён до **`^5.1.2`** в [`apps/web/package.json`](apps/web/package.json) и [`apps/server/package.json`](apps/server/package.json).
+
 ### Изменено (Changed — Инфраструктура, Этап 1)
 - **Runtime и сборка:**
   - Среда выполнения обновлена до **Node.js 26 LTS** (`v26.14.0`): добавлен [`.nvmrc`](.nvmrc), поле `"engines": { "node": ">=26.0.0" }` в [`package.json`](package.json), обновлены [`Dockerfile`](Dockerfile) (`node:26-bookworm-slim`) и workflows GitHub Actions ([`ci.yml`](.github/workflows/ci.yml), [`release.yml`](.github/workflows/release.yml)).
