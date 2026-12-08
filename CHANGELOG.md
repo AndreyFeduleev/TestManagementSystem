@@ -7,12 +7,11 @@
 
 ## [Unreleased]
 
-### Изменено (Changed — UI-прототип, Этап 4)
-- **Apple UIKit / HIG прототип (шапка + «Библиотека тестов» + «Runner»):**
-  - В [`index.css`](apps/web/src/index.css) добавлена система токенов Apple UIKit (Light `#F5F5F7` / Dark `#0D0D10`, System Blue `#007AFF` / `#0A84FF`, системные цвета Apple, тонкие hairline-бордеры, шрифтовой стек `-apple-system` / SF Pro) и утилиты `.uikit-glass-header`, `.uikit-card`, `.uikit-segmented`.
-  - В [`Layout.tsx`](apps/web/src/components/Layout.tsx) верхняя панель переведена на полупрозрачный frosted-glass (`backdrop-filter: saturate(180%) blur(20px)`) и акценты System Blue.
-  - Прототип применён к двум ключевым экранам QA для оценки перед раскаткой на остальные страницы: [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) (Segmented Control подменю, групповые карточки `uikit-card`, System Blue CTA) и [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) (Segmented Control фильтров, семантический прогресс-бар, карточки и выделение активного теста).
-  - Добавлен альтернативный концепт **Apple Liquid Glass** (`data-ui-style="liquid"` в [`theme.tsx`](apps/web/src/theme.tsx) и [`index.css`](apps/web/src/index.css)): атмосферный mesh-фон, полупрозрачные стеклянные карточки со specular-бликами и капсульные Segmented Controls. Переключение между **`Apple UIKit`** и **`Liquid Glass`** доступно в 1 клик в меню темы в [`Layout.tsx`](apps/web/src/components/Layout.tsx).
+### Изменено (Changed — UI-дизайн, Этап 4)
+- **Единая дизайн-система Apple Liquid Glass на всех страницах:**
+  - Убран временный переключатель `Apple UIKit / Liquid Glass` — **Apple Liquid Glass** сделан единым постоянным стилем оформления для всего приложения ([`index.css`](apps/web/src/index.css), [`theme.tsx`](apps/web/src/theme.tsx), [`Layout.tsx`](apps/web/src/components/Layout.tsx)).
+  - Все общие UI-примитивы ([`Card.tsx`](apps/web/src/components/ui/Card.tsx), [`Button.tsx`](apps/web/src/components/ui/Button.tsx), [`Input.tsx`](apps/web/src/components/ui/Input.tsx), [`Textarea.tsx`](apps/web/src/components/ui/Textarea.tsx), [`Select.tsx`](apps/web/src/components/ui/Select.tsx), [`Dialog.tsx`](apps/web/src/components/ui/Dialog.tsx), [`Sheet.tsx`](apps/web/src/components/ui/Sheet.tsx), [`DropdownMenu.tsx`](apps/web/src/components/ui/DropdownMenu.tsx), [`Badge.tsx`](apps/web/src/components/ui/Badge.tsx)) переведены на стеклянные поверхности, капсульную геометрию, System Blue (`#007AFF` / `#0A84FF`) и системные цвета Apple.
+  - Капсульные Segmented Control вкладки и бейджи проектов унифицированы на всех страницах проекта: [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx), [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx), [`RunsPage.tsx`](apps/web/src/pages/RunsPage.tsx), [`AutomationPage.tsx`](apps/web/src/pages/AutomationPage.tsx), [`DashboardPage.tsx`](apps/web/src/pages/DashboardPage.tsx).
 
 ### Изменено (Changed — Инфраструктура, Этап 3)
 - **Production-усиление SQLite (с сохранением поддержки PostgreSQL):**

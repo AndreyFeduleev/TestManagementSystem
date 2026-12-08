@@ -26,12 +26,12 @@ export function Dialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-slate-900/45 dark:bg-black/65 backdrop-blur-[1px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-slate-900/35 dark:bg-black/60 backdrop-blur-xs" />
         <DialogPrimitive.Content
           aria-describedby={description ? undefined : undefined}
-          className={`fixed left-1/2 top-1/2 z-[75] -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-24px)] ${maxWidthClass} max-h-[92vh] flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl focus:outline-none`}
+          className={`fixed left-1/2 top-1/2 z-[75] -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-24px)] ${maxWidthClass} max-h-[92vh] flex flex-col rounded-2xl border border-white/70 dark:border-white/15 bg-white/86 dark:bg-[#161A26]/88 backdrop-blur-2xl shadow-2xl focus:outline-none`}
         >
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
+          <div className="px-5 py-4 border-b border-black/[0.08] dark:border-white/[0.10] flex items-start justify-between gap-3 shrink-0">
             <div className="flex items-start gap-2.5 min-w-0">
               {icon}
               <div className="min-w-0">
@@ -56,7 +56,7 @@ export function Dialog({
           <div className="p-5 overflow-y-auto flex-1">{children}</div>
 
           {footer && (
-            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-end gap-2 shrink-0">
+            <div className="px-5 py-3 border-t border-black/[0.08] dark:border-white/[0.10] bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-end gap-2 shrink-0">
               {footer}
             </div>
           )}

@@ -46,7 +46,7 @@ export function AppSelect({
       <SelectPrimitive.Trigger
         aria-label={ariaLabel}
         title={selectedOption?.label}
-        className={`inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors hover:border-slate-400 dark:hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-800/60 disabled:text-slate-400 dark:disabled:text-slate-500 cursor-pointer min-w-0 ${
+        className={`inline-flex items-center justify-between gap-2 rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white/70 dark:bg-[#1C1C1E]/70 backdrop-blur-md text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors hover:border-black/[0.18] dark:hover:border-white/[0.22] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/50 dark:focus:ring-[#0A84FF]/50 disabled:cursor-not-allowed disabled:bg-black/[0.04] dark:disabled:bg-white/[0.04] disabled:text-[#86868B] dark:disabled:text-[#8E8E93] cursor-pointer min-w-0 ${
           size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-sm'
         } ${className}`}
       >
@@ -64,7 +64,7 @@ export function AppSelect({
           align={align}
           sideOffset={4}
           collisionPadding={12}
-          className="z-[90] min-w-[var(--radix-select-trigger-width)] max-w-[min(22rem,calc(100vw-24px))] max-h-[min(16rem,var(--radix-select-content-available-height))] flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg dark:shadow-black/50"
+          className="z-[90] min-w-[var(--radix-select-trigger-width)] max-w-[min(22rem,calc(100vw-24px))] max-h-[min(16rem,var(--radix-select-content-available-height))] flex flex-col overflow-hidden rounded-2xl border border-white/70 dark:border-white/15 bg-white/88 dark:bg-[#1A1E2A]/90 backdrop-blur-2xl shadow-xl dark:shadow-black/50"
         >
           <SelectPrimitive.ScrollUpButton className="flex items-center justify-center py-1 text-slate-400 bg-white dark:bg-slate-800 cursor-default">
             <ChevronUp className="w-3.5 h-3.5" />

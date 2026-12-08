@@ -283,44 +283,46 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-mono text-xs font-semibold">
+        <div className="flex items-center gap-2.5">
+          <span className="px-2 py-0.5 rounded-md bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-mono text-xs font-semibold">
             {project?.key ?? '...'}
           </span>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
             {project?.name} — {t('testRuns')}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            {t('repository')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
-          >
-            {t('testRuns')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            {t('navAutomation')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/dashboard`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            {t('navDashboard')}
-          </button>
+          <div className="hidden md:inline-flex uikit-segmented">
+            <button
+              type="button"
+              onClick={() => onNavigate(`/projects/${projectId}/repository`)}
+              className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+            >
+              {t('repository')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/projects/${projectId}/runs`)}
+              className="uikit-segment uikit-segment-active px-3 py-1 text-xs cursor-pointer"
+            >
+              {t('testRuns')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/projects/${projectId}/automation`)}
+              className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+            >
+              {t('navAutomation')}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/projects/${projectId}/dashboard`)}
+              className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+            >
+              {t('navDashboard')}
+            </button>
+          </div>
           {runs.length >= 2 && (
             <button
               type="button"

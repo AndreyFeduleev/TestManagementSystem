@@ -24,12 +24,12 @@ export function Sheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-slate-900/45 dark:bg-black/65 backdrop-blur-[1px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-slate-900/35 dark:bg-black/60 backdrop-blur-xs" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-[65] w-full sm:max-w-2xl bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col focus:outline-none"
+          className="fixed inset-y-0 right-0 z-[65] w-full sm:max-w-2xl bg-white/88 dark:bg-[#161A26]/90 backdrop-blur-2xl shadow-2xl border-l border-white/70 dark:border-white/15 flex flex-col focus:outline-none"
         >
-          <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
+          <div className="px-4 sm:px-6 py-3.5 border-b border-black/[0.08] dark:border-white/[0.10] flex items-start justify-between gap-3 shrink-0 bg-white/40 dark:bg-white/[0.03]">
             <div className="min-w-0 flex-1 space-y-1">
               {subtitle && <div className="flex flex-wrap items-center gap-1.5">{subtitle}</div>}
               <DialogPrimitive.Title className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 break-words">
@@ -50,7 +50,7 @@ export function Sheet({
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">{children}</div>
 
           {footer && (
-            <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center justify-end gap-2 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-t border-black/[0.08] dark:border-white/[0.10] bg-black/[0.02] dark:bg-white/[0.03] flex items-center justify-end gap-2 shrink-0">
               {footer}
             </div>
           )}

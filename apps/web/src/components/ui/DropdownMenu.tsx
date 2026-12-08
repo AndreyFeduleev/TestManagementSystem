@@ -18,7 +18,7 @@ export function DropdownMenuContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
-        className={`z-[90] min-w-[180px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 shadow-lg dark:shadow-black/50 ${className}`}
+        className={`z-[90] min-w-[180px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-white/70 dark:border-white/15 bg-white/88 dark:bg-[#1A1E2A]/90 backdrop-blur-2xl p-1 shadow-xl dark:shadow-black/50 ${className}`}
         {...props}
       >
         {children}
@@ -34,10 +34,10 @@ export function DropdownMenuItem({
 }: DropdownMenuPrimitive.DropdownMenuItemProps & { destructive?: boolean }) {
   return (
     <DropdownMenuPrimitive.Item
-      className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs sm:text-sm outline-none select-none cursor-pointer transition-colors data-[disabled]:opacity-40 data-[disabled]:pointer-events-none ${
+      className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs sm:text-sm outline-none select-none cursor-pointer transition-colors data-[disabled]:opacity-40 data-[disabled]:pointer-events-none ${
         destructive
-          ? 'text-rose-700 dark:text-rose-300 data-[highlighted]:bg-rose-50 dark:data-[highlighted]:bg-rose-500/15'
-          : 'text-slate-700 dark:text-slate-200 data-[highlighted]:bg-indigo-50 dark:data-[highlighted]:bg-indigo-500/20 data-[highlighted]:text-indigo-800 dark:data-[highlighted]:text-indigo-200'
+          ? 'text-[#FF3B30] dark:text-[#FF453A] data-[highlighted]:bg-[#FF3B30]/10 dark:data-[highlighted]:bg-[#FF453A]/15'
+          : 'text-[#1D1D1F] dark:text-[#F5F5F7] data-[highlighted]:bg-[#007AFF]/12 dark:data-[highlighted]:bg-[#0A84FF]/20 data-[highlighted]:text-[#007AFF] dark:data-[highlighted]:text-[#0A84FF]'
       } ${className}`}
       {...props}
     />

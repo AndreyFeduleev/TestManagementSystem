@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, Layers, LogOut, Monitor, Moon, Play, Search, Settings, Sparkles, Sun } from 'lucide-react';
+import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme, type ThemePreference } from '../theme';
 import type { AuthMode, PublicUser } from '../types';
@@ -29,7 +29,7 @@ export function Layout({
   children,
 }: LayoutProps) {
   const { lang, toggleLang, t, tRole } = useI18n();
-  const { theme, resolvedTheme, setTheme, uiStyle, setUiStyle } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const [cmdOpen, setCmdOpen] = useState(false);
 
   useEffect(() => {
@@ -53,11 +53,7 @@ export function Layout({
   const isSettings = currentPath.startsWith('/settings');
 
   return (
-    <div
-      className={`min-h-screen flex flex-col text-[var(--text-primary)] ${
-        uiStyle === 'liquid' ? 'bg-transparent' : 'bg-[var(--surface-canvas)]'
-      }`}
-    >
+    <div className="min-h-screen flex flex-col bg-transparent text-[var(--text-primary)]">
       <header className="sticky top-0 z-30 uikit-glass-header">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 md:gap-5">
@@ -158,27 +154,6 @@ export function Layout({
                     </DropdownMenuItem>
                   );
                 })}
-                <div className="my-1 border-t border-black/[0.08] dark:border-white/[0.10]" />
-                <DropdownMenuItem
-                  onSelect={() => setUiStyle('uikit')}
-                  className="justify-between"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Layers className="w-4 h-4" />
-                    <span>Apple UIKit</span>
-                  </span>
-                  {uiStyle === 'uikit' && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => setUiStyle('liquid')}
-                  className="justify-between"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" />
-                    <span>Liquid Glass</span>
-                  </span>
-                  {uiStyle === 'liquid' && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -223,7 +198,7 @@ export function Layout({
       {user && (
         <nav
           aria-label="Mobile navigation"
-          className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 h-14 grid ${
+          className={`md:hidden fixed bottom-0 inset-x-0 z-30 uikit-glass-header !border-b-0 !border-t border-white/60 dark:border-white/15 h-14 grid ${
             activeProjectId ? 'grid-cols-5' : 'grid-cols-2'
           }`}
         >
@@ -232,8 +207,8 @@ export function Layout({
             onClick={() => onNavigate('/projects')}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
               isProjects && !isRepoTab && !isRunsTab && !isAutomationTab
-                ? 'text-indigo-600 dark:text-indigo-400'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                ? 'text-[#007AFF] dark:text-[#0A84FF]'
+                : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
             }`}
           >
             <FolderKanban className="w-5 h-5" />
@@ -246,7 +221,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/repository`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isRepoTab ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  isRepoTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <FolderOpen className="w-5 h-5" />
@@ -256,7 +231,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/runs`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isRunsTab ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  isRunsTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <Play className="w-5 h-5" />
@@ -266,7 +241,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/automation`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isAutomationTab ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  isAutomationTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <Activity className="w-5 h-5" />
@@ -279,7 +254,7 @@ export function Layout({
             type="button"
             onClick={() => onNavigate('/settings')}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-              isSettings ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              isSettings ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
             }`}
           >
             <Settings className="w-5 h-5" />
