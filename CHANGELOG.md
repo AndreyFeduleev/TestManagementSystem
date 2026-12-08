@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Изменено (Changed — UI-прототип, Этап 4)
+- **Apple UIKit / HIG прототип (шапка + «Библиотека тестов» + «Runner»):**
+  - В [`index.css`](apps/web/src/index.css) добавлена система токенов Apple UIKit (Light `#F5F5F7` / Dark `#0D0D10`, System Blue `#007AFF` / `#0A84FF`, системные цвета Apple, тонкие hairline-бордеры, шрифтовой стек `-apple-system` / SF Pro) и утилиты `.uikit-glass-header`, `.uikit-card`, `.uikit-segmented`.
+  - В [`Layout.tsx`](apps/web/src/components/Layout.tsx) верхняя панель переведена на полупрозрачный frosted-glass (`backdrop-filter: saturate(180%) blur(20px)`) и акценты System Blue.
+  - Прототип применён к двум ключевым экранам QA для оценки перед раскаткой на остальные страницы: [`RepositoryPage.tsx`](apps/web/src/pages/RepositoryPage.tsx) (Segmented Control подменю, групповые карточки `uikit-card`, System Blue CTA) и [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) (Segmented Control фильтров, семантический прогресс-бар, карточки и выделение активного теста).
+
 ### Изменено (Changed — Инфраструктура, Этап 3)
 - **Production-усиление SQLite (с сохранением поддержки PostgreSQL):**
   - В [`connection.ts`](apps/server/src/db/connection.ts) добавлены production PRAGMA для SQLite: `busy_timeout = 10000`, `temp_store = MEMORY`, а для файловой БД также `journal_mode = WAL`, `synchronous = NORMAL`, `cache_size = -64000` (64 МБ), `mmap_size = 268435456` (256 МБ) и `PRAGMA optimize` при корректном закрытии соединения.

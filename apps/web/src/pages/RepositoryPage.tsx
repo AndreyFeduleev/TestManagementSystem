@@ -777,16 +777,16 @@ export function RepositoryPage({
   return (
     <div className="space-y-4">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex items-center gap-1.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
         <span>/</span>
-        <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
+        <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
           {project?.name ?? '...'}
         </span>
       </div>
@@ -797,46 +797,46 @@ export function RepositoryPage({
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="lg:hidden p-2 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-[var(--surface-card)] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.08] cursor-pointer"
           >
             <Menu className="w-4 h-4" />
           </button>
-          <div className="hidden md:flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-mono text-xs font-semibold">
+          <div className="hidden md:flex items-center gap-2.5">
+            <span className="px-2 py-0.5 rounded-md bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-mono text-xs font-semibold">
               {project?.key ?? '...'}
             </span>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
               {project?.name ?? t('loading')}
             </h1>
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden md:inline-flex uikit-segmented">
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
+            className="uikit-segment uikit-segment-active px-3 py-1 text-xs cursor-pointer"
           >
             {t('repository')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
           >
             {t('testRuns')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
           >
             {t('navAutomation')}
           </button>
           <button
             type="button"
             onClick={() => onNavigate(`/projects/${projectId}/dashboard`)}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
           >
             {t('navDashboard')}
           </button>
@@ -845,7 +845,7 @@ export function RepositoryPage({
 
       {/* Action bar */}
       {actionError && (
-        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+        <div className="p-3 rounded-xl bg-[#FF3B30]/10 dark:bg-[#FF453A]/15 border border-[#FF3B30]/25 dark:border-[#FF453A]/35 text-[#FF3B30] dark:text-[#FF453A] text-xs">
           {actionError}
         </div>
       )}
@@ -859,7 +859,7 @@ export function RepositoryPage({
               onClick={() =>
                 setEditorState({ open: true, kind: 'case', editing: null })
               }
-              className="whitespace-nowrap"
+              className="whitespace-nowrap !bg-[#007AFF] hover:!bg-[#0066D6] dark:!bg-[#0A84FF] dark:hover:!bg-[#409CFF] !rounded-[10px] !shadow-[0_1px_2px_rgba(0,122,255,0.28)]"
             >
               <span className="sm:hidden">{t('newCaseShort')}</span>
               <span className="hidden sm:inline">{t('newCase')}</span>
@@ -871,7 +871,7 @@ export function RepositoryPage({
               onClick={() =>
                 setEditorState({ open: true, kind: 'checklist', editing: null })
               }
-              className="whitespace-nowrap"
+              className="whitespace-nowrap !bg-[#34C759] hover:!bg-[#2BB34D] dark:!bg-[#30D158] dark:hover:!bg-[#28B94C] !rounded-[10px]"
             >
               <span className="sm:hidden">{t('newChecklistShort')}</span>
               <span className="hidden sm:inline">{t('newChecklist')}</span>
@@ -881,7 +881,7 @@ export function RepositoryPage({
               variant="secondary"
               size="sm"
               onClick={() => setCsvOpen(true)}
-              className="hidden md:inline-flex"
+              className="hidden md:inline-flex !rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{t('importCsv')}</span>
@@ -891,10 +891,15 @@ export function RepositoryPage({
         <div className="hidden md:inline-block">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="secondary" size="sm">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="!rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
+              >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('exportBtn')}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#86868B]" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
@@ -938,7 +943,7 @@ export function RepositoryPage({
           variant="secondary"
           size="sm"
           onClick={() => setSharedStepsOpen(true)}
-          className="hidden md:inline-flex whitespace-nowrap"
+          className="hidden md:inline-flex whitespace-nowrap !rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
         >
           <span>{t('sharedStepsTitle')}</span>
         </Button>
@@ -946,7 +951,7 @@ export function RepositoryPage({
           <button
             type="button"
             onClick={openQuickRunPrompt}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer md:ml-auto whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#007AFF]/25 dark:border-[#0A84FF]/35 bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF] text-xs sm:text-sm font-semibold hover:bg-[#007AFF]/20 dark:hover:bg-[#0A84FF]/28 cursor-pointer md:ml-auto whitespace-nowrap transition-colors"
           >
             <Play className="w-3.5 h-3.5" />
             <span className="sm:hidden">{t('startRunShort')}</span>
@@ -957,7 +962,7 @@ export function RepositoryPage({
 
       {/* 2-pane workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <Card className="hidden lg:block lg:col-span-3 p-3.5">
+        <Card className="hidden lg:block lg:col-span-3 p-3.5 uikit-card">
           {sidebarContent}
         </Card>
 
@@ -1000,7 +1005,7 @@ export function RepositoryPage({
           )}
 
           {/* Filters */}
-          <Card className="p-2.5 sm:p-3 space-y-2">
+          <Card className="p-2.5 sm:p-3 space-y-2 uikit-card">
             <div className="space-y-2 sm:space-y-0 sm:flex sm:flex-wrap lg:flex-nowrap sm:items-center sm:gap-2">
               <div className="flex items-center gap-2 sm:flex-1 sm:min-w-[180px]">
                 <div className="relative flex-1 min-w-0">
@@ -1207,8 +1212,8 @@ export function RepositoryPage({
           ) : (
             <div className="space-y-2">
               {!trashMode && (canWrite || canRun) && items.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl text-xs">
-                  <label className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.10] rounded-xl text-xs">
+                  <label className="inline-flex items-center gap-2 font-medium text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={
@@ -1216,13 +1221,14 @@ export function RepositoryPage({
                         items.every((it) => selectedIds.includes(it.id))
                       }
                       onChange={toggleSelectAll}
+                      className="accent-[#007AFF] dark:accent-[#0A84FF]"
                     />
                     <span>
                       {t('bulkSelectAll')} ({items.length})
                     </span>
                   </label>
                   {selectedIds.length > 0 && (
-                    <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                    <span className="font-semibold text-[#007AFF] dark:text-[#0A84FF]">
                       {t('bulkSelectedCount')}: {selectedIds.length}
                     </span>
                   )}
@@ -1230,8 +1236,8 @@ export function RepositoryPage({
               )}
 
               {!trashMode && selectedIds.length > 0 && (
-                <div className="sticky top-2 z-20 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/90 border border-indigo-200 dark:border-indigo-500/40 shadow-sm flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2 py-1 rounded-md bg-indigo-600 text-white font-semibold">
+                <div className="sticky top-16 z-20 p-2.5 rounded-2xl bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-md border border-[#007AFF]/30 dark:border-[#0A84FF]/40 shadow-sm flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#007AFF] dark:bg-[#0A84FF] text-white font-semibold">
                     {t('bulkSelectedCount')}: {selectedIds.length}
                   </span>
                   {canWrite && (
@@ -1333,10 +1339,10 @@ export function RepositoryPage({
                     setDraggingIds([]);
                     setDropTargetSuite(null);
                   }}
-                  className={`bg-white dark:bg-slate-900 rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                  className={`uikit-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                     isChecked
-                      ? 'border-indigo-400 dark:border-indigo-500 bg-indigo-50/30 dark:bg-indigo-500/10'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-500/60'
+                      ? '!border-[#007AFF] dark:!border-[#0A84FF] !bg-[#007AFF]/[0.05] dark:!bg-[#0A84FF]/[0.10]'
+                      : 'hover:!border-black/[0.16] dark:hover:!border-white/[0.18]'
                   }`}
                 >
                   <div className="flex items-start gap-2.5 min-w-0 flex-1">

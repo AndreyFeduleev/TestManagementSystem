@@ -809,11 +809,11 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   return (
     <div className="space-y-4">
       {/* Breadcrumb */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex items-center gap-1.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
@@ -821,12 +821,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-          className="hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer"
+          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
         >
           {t('testRuns')}
         </button>
         <span>/</span>
-        <span className="font-medium text-slate-700 dark:text-slate-300 truncate">{run.title}</span>
+        <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate">{run.title}</span>
       </div>
 
       {/* Header */}
@@ -843,26 +843,26 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         </div>
       )}
 
-      <Card className="p-4 space-y-3">
+      <Card className="p-4 space-y-3 uikit-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="p-1.5 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">{run.title}</h1>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{run.title}</h1>
               {run.environment && (
-                <div className="text-xs text-slate-500 dark:text-slate-400">{run.environment}</div>
+                <div className="text-xs text-[#6E6E73] dark:text-[#98989D]">{run.environment}</div>
               )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <span className="px-2.5 py-1 rounded-[10px] bg-black/[0.05] dark:bg-white/[0.08] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
               {progressPct}% {t('progressCompleted')}
             </span>
             <button
@@ -929,36 +929,36 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           </div>
         </div>
 
-        <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+        <div className="w-full h-2 rounded-full bg-black/[0.06] dark:bg-white/[0.10] overflow-hidden flex">
           <div
-            className="bg-emerald-500"
+            className="bg-[#34C759] dark:bg-[#30D158]"
             style={{ width: `${(run.stats.passed / total) * 100}%` }}
           />
           <div
-            className="bg-rose-500"
+            className="bg-[#FF3B30] dark:bg-[#FF453A]"
             style={{ width: `${(run.stats.failed / total) * 100}%` }}
           />
           <div
-            className="bg-amber-400"
+            className="bg-[#FF9500] dark:bg-[#FF9F0A]"
             style={{ width: `${(run.stats.blocked / total) * 100}%` }}
           />
           <div
-            className="bg-slate-400"
+            className="bg-[#8E8E93]"
             style={{ width: `${(run.stats.skipped / total) * 100}%` }}
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5 max-w-full">
+          <div className="uikit-segmented overflow-x-auto max-w-full">
             {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+                className={`uikit-segment px-2.5 py-1 text-xs cursor-pointer shrink-0 whitespace-nowrap ${
                   filter === f
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'uikit-segment-active'
+                    : 'font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 {f === 'all' ? `${t('all')} (${run.stats.total})` : `${t(f)} (${run.stats[f]})`}
@@ -966,17 +966,18 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="uikit-segmented">
             {(['all', 'mine', ...(items.some((i) => !i.assignedTo) ? (['unassigned'] as const) : [])] as const).map(
               (af) => (
               <button
                 key={af}
                 type="button"
                 onClick={() => setAssigneeFilter(af)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap ${
+                className={`uikit-segment px-2.5 py-1 text-xs cursor-pointer shrink-0 whitespace-nowrap ${
                   assigneeFilter === af
-                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'uikit-segment-active'
+                    : 'font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 {af === 'all'
@@ -986,6 +987,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                     : t('assigneeUnassigned')}
               </button>
             ))}
+            </div>
             {editable && assignees.length > 0 && filteredItems.length > 0 && (
               <div className="w-52 max-w-full">
                 <AppSelect
@@ -1089,14 +1091,14 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 selectItem(it);
                 setMobileTab('test');
               }}
-              className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+              className={`w-full text-left p-3 rounded-2xl border transition-colors cursor-pointer ${
                 selectedItem?.id === it.id
-                  ? 'bg-indigo-50/70 dark:bg-indigo-500/15 border-indigo-400 dark:border-indigo-500'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'bg-[#007AFF]/[0.09] dark:bg-[#0A84FF]/[0.15] border-[#007AFF]/50 dark:border-[#0A84FF]/60 shadow-[0_1px_2px_rgba(0,122,255,0.12)]'
+                  : 'bg-[var(--surface-card)] border-black/[0.08] dark:border-white/[0.10] hover:border-black/[0.18] dark:hover:border-white/[0.20]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="font-mono text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <span className="font-mono text-xs font-semibold text-[#007AFF] dark:text-[#0A84FF]">
                   {it.snapshot.code}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -1146,12 +1148,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <Card
           className={`${
             mobileTab === 'test' ? 'block' : 'hidden'
-          } md:block md:col-span-8 p-4 sm:p-5 space-y-4`}
+          } md:block md:col-span-8 p-4 sm:p-5 space-y-4 uikit-card`}
         >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF]">
                     {selectedItem.snapshot.code}
                   </span>
                   <span
@@ -1241,7 +1243,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       }
                       selectItem(nextUntestedItem);
                     }}
-                    className="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-500/25 cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-[10px] border border-[#007AFF]/25 dark:border-[#0A84FF]/35 bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF] text-xs font-semibold hover:bg-[#007AFF]/20 dark:hover:bg-[#0A84FF]/28 cursor-pointer shrink-0 transition-colors"
                   >
                     <span className="sm:hidden">{t('nextShort')}</span>
                     <span className="hidden sm:inline">{t('nextUntested')}</span>
@@ -1379,10 +1381,10 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       key={st}
                       type="button"
                       onClick={() => updateStatus(selectedItem, st)}
-                      className={`py-2.5 px-3 rounded-lg text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                      className={`py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         selectedItem.status === st
-                          ? 'ring-2 ring-indigo-500 border-transparent ' + STATUS_STYLE[st]
-                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF] border-transparent ' + STATUS_STYLE[st]
+                          : 'bg-[var(--surface-card)] border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                       }`}
                     >
                       <span>{t(st)}</span>
@@ -1443,10 +1445,10 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         key={ci.id}
                         data-checklist-idx={ciIdx}
                         onClick={() => setFocusedChecklistIdx(ciIdx)}
-                        className={`p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors scroll-mt-24 scroll-mb-24 ${
+                        className={`p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors scroll-mt-24 scroll-mb-24 ${
                           isFocused
-                            ? 'ring-2 ring-indigo-500 border-indigo-400 dark:border-indigo-500'
-                            : 'border-slate-200 dark:border-slate-700'
+                            ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF] border-[#007AFF]/60 dark:border-[#0A84FF]/60'
+                            : 'border-black/[0.08] dark:border-white/[0.10]'
                         }`}
                       >
                         <div className="flex items-start gap-3 min-w-0 flex-1">

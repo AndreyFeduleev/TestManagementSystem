@@ -54,29 +54,29 @@ export function Layout({
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <header className="sticky top-0 z-30 uikit-glass-header">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 md:gap-5">
             <button
               type="button"
               onClick={() => onNavigate('/projects')}
-              className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+              className="flex items-center gap-2 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:text-[#007AFF] dark:hover:text-[#0A84FF] transition-colors cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-[10px] bg-[#007AFF] dark:bg-[#0A84FF] text-white flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,122,255,0.3)]">
                 <CheckSquare className="w-4 h-4" />
               </span>
               <span className="text-base tracking-tight">{t('brand')}</span>
             </button>
 
             {user && (
-              <nav className="hidden md:flex items-center gap-1.5">
+              <nav className="hidden md:flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onNavigate('/projects')}
-                  className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
                     isProjects
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-semibold'
+                      : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   <FolderKanban className="w-4 h-4 shrink-0" />
@@ -85,10 +85,10 @@ export function Layout({
                 <button
                   type="button"
                   onClick={() => onNavigate('/settings')}
-                  className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
                     isSettings
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-semibold'
+                      : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   <Settings className="w-4 h-4 shrink-0" />
@@ -105,13 +105,13 @@ export function Layout({
                 onClick={() => setCmdOpen(true)}
                 aria-label={t('cmdPaletteTrigger')}
                 title="Cmd+K / Ctrl+K"
-                className="inline-flex items-center justify-center sm:justify-between gap-2 h-9 px-2.5 sm:px-3 sm:w-52 md:w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center sm:justify-between gap-2 h-8 px-2.5 sm:px-3 sm:w-52 md:w-64 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-xs text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <Search className="w-4 h-4 shrink-0" />
+                  <Search className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline truncate">{t('cmdPaletteTrigger')}</span>
                 </span>
-                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 shrink-0">
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white/80 dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.10] text-[#6E6E73] dark:text-[#98989D] shrink-0">
                   ⌘K
                 </kbd>
               </button>
@@ -122,7 +122,7 @@ export function Layout({
                   type="button"
                   aria-label={t('themeLabel')}
                   title={t('themeLabel')}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
                 >
                   {resolvedTheme === 'dark' ? (
                     <Moon className="w-4 h-4" />
@@ -150,7 +150,7 @@ export function Layout({
                         <Icon className="w-4 h-4" />
                         <span>{opt.label}</span>
                       </span>
-                      {theme === opt.id && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                      {theme === opt.id && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
                     </DropdownMenuItem>
                   );
                 })}
@@ -161,17 +161,17 @@ export function Layout({
               type="button"
               onClick={toggleLang}
               title="RU / EN"
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
             >
-              <Globe className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-[#6E6E73] dark:text-[#98989D] shrink-0" />
               <span>{lang.toUpperCase()}</span>
             </button>
 
             {user && (
-              <div className="flex items-center gap-2 md:pl-2 md:border-l md:border-slate-200 dark:md:border-slate-800">
+              <div className="flex items-center gap-2 md:pl-2 md:border-l md:border-black/[0.08] dark:md:border-white/[0.10]">
                 <div className="hidden lg:flex flex-col items-end leading-tight">
-                  <span className="text-xs font-medium text-slate-800 dark:text-slate-100">{user.displayName}</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">{user.displayName}</span>
+                  <span className="text-[11px] text-[#6E6E73] dark:text-[#98989D]">
                     {tRole(user.role)}
                   </span>
                 </div>
@@ -180,7 +180,7 @@ export function Layout({
                     type="button"
                     onClick={onLogout}
                     title={t('logout')}
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#FF3B30] dark:hover:text-[#FF453A] hover:bg-[#FF3B30]/10 cursor-pointer transition-colors"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
