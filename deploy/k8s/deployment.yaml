@@ -22,7 +22,7 @@ spec:
         fsGroup: 1001
       containers:
         - name: testfed
-          image: ghcr.io/feduleeff/testfed:v1.0.0
+          image: ghcr.io/feduleeff/testfed:v1.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

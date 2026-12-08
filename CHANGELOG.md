@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Добавлено и улучшено (Added & Improved — Палитры тем, Mattermost/Telegram и Mobile Runner MVP)
 - **Спокойные цветовые гаммы в стиле Chrome для светлой и тёмной темы ([`theme.tsx`](apps/web/src/theme.tsx), [`index.css`](apps/web/src/index.css), [`Layout.tsx`](apps/web/src/components/Layout.tsx)):**
   - В меню выбора темы в хедере добавлены 4 приглушённые палитры в стиле Chrome: **`Синий`** (`blue`), **`Стальной`** (`slate`), **`Лаванда`** (`lavender`) и **`Аква`** (`aqua`), работающие и в светлом, и в тёмном режиме (сохраняются в `localStorage`).
