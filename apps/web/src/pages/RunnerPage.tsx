@@ -807,7 +807,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const progressPct = Math.round((completedCount / total) * 100);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 uikit-liquid-scope">
       {/* Breadcrumb */}
       <div className="flex items-center gap-1.5 text-xs text-[#6E6E73] dark:text-[#98989D]">
         <button

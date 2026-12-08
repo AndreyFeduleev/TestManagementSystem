@@ -104,3 +104,115 @@
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36);
 }
+
+/* ============================================================================
+   Apple Liquid Glass Concept (macOS Tahoe / iOS 26)
+   ============================================================================ */
+
+html[data-ui-style="liquid"] body {
+  background-color: #eef2f7;
+  background-image:
+    radial-gradient(62% 52% at 10% 0%, rgba(0, 122, 255, 0.11) 0%, transparent 65%),
+    radial-gradient(50% 48% at 88% 8%, rgba(90, 200, 250, 0.12) 0%, transparent 62%),
+    radial-gradient(56% 52% at 55% 96%, rgba(175, 82, 222, 0.08) 0%, transparent 66%);
+  background-attachment: fixed;
+}
+
+html.dark[data-ui-style="liquid"] body {
+  background-color: #070b14;
+  background-image:
+    radial-gradient(60% 52% at 12% 0%, rgba(10, 132, 255, 0.18) 0%, transparent 65%),
+    radial-gradient(52% 48% at 90% 10%, rgba(100, 210, 255, 0.11) 0%, transparent 62%),
+    radial-gradient(58% 54% at 52% 96%, rgba(94, 92, 230, 0.14) 0%, transparent 68%);
+  background-attachment: fixed;
+}
+
+html[data-ui-style="liquid"] .uikit-glass-header {
+  background-color: rgba(255, 255, 255, 0.54);
+  backdrop-filter: saturate(210%) blur(28px);
+  -webkit-backdrop-filter: saturate(210%) blur(28px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+html.dark[data-ui-style="liquid"] .uikit-glass-header {
+  background-color: rgba(20, 24, 34, 0.56);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 32px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui-style="liquid"] .uikit-card {
+  background-color: rgba(255, 255, 255, 0.58);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 6px 22px rgba(15, 23, 42, 0.05);
+}
+
+html.dark[data-ui-style="liquid"] .uikit-card {
+  background-color: rgba(26, 30, 42, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+html[data-ui-style="liquid"] .uikit-segmented {
+  border-radius: 9999px;
+  padding: 3px;
+  background-color: rgba(255, 255, 255, 0.42);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.05);
+}
+
+html.dark[data-ui-style="liquid"] .uikit-segmented {
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+html[data-ui-style="liquid"] .uikit-segment {
+  border-radius: 9999px;
+}
+
+html[data-ui-style="liquid"] .uikit-segment-active {
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 252, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+html.dark[data-ui-style="liquid"] .uikit-segment-active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.38);
+}
+
+html[data-ui-style="liquid"] .uikit-liquid-scope button[class*="bg-[#007AFF]"] {
+  border-radius: 9999px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 4px 14px rgba(0, 122, 255, 0.32) !important;
+}
+
+html[data-ui-style="liquid"] .uikit-liquid-scope button[class*="bg-[#34C759]"] {
+  border-radius: 9999px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 4px 14px rgba(52, 199, 89, 0.28) !important;
+}
+
+html[data-ui-style="liquid"] .uikit-liquid-scope button[class*="rounded-[10px]"] {
+  border-radius: 9999px;
+}

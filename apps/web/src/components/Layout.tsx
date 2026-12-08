@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
+import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, Layers, LogOut, Monitor, Moon, Play, Search, Settings, Sparkles, Sun } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme, type ThemePreference } from '../theme';
 import type { AuthMode, PublicUser } from '../types';
@@ -29,7 +29,7 @@ export function Layout({
   children,
 }: LayoutProps) {
   const { lang, toggleLang, t, tRole } = useI18n();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme, uiStyle, setUiStyle } = useTheme();
   const [cmdOpen, setCmdOpen] = useState(false);
 
   useEffect(() => {
@@ -53,7 +53,11 @@ export function Layout({
   const isSettings = currentPath.startsWith('/settings');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div
+      className={`min-h-screen flex flex-col text-[var(--text-primary)] ${
+        uiStyle === 'liquid' ? 'bg-transparent' : 'bg-[var(--surface-canvas)]'
+      }`}
+    >
       <header className="sticky top-0 z-30 uikit-glass-header">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 md:gap-5">
@@ -154,6 +158,27 @@ export function Layout({
                     </DropdownMenuItem>
                   );
                 })}
+                <div className="my-1 border-t border-black/[0.08] dark:border-white/[0.10]" />
+                <DropdownMenuItem
+                  onSelect={() => setUiStyle('uikit')}
+                  className="justify-between"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Layers className="w-4 h-4" />
+                    <span>Apple UIKit</span>
+                  </span>
+                  {uiStyle === 'uikit' && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => setUiStyle('liquid')}
+                  className="justify-between"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    <span>Liquid Glass</span>
+                  </span>
+                  {uiStyle === 'liquid' && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
