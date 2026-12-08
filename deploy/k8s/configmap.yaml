@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: testfed-config
+data:
+  NODE_ENV: "production"
+  HOST: "0.0.0.0"
+  PORT: "3000"
+  DATA_DIR: "/data"
+  AUTH_MODE: "multi-user"
+  COOKIE_SECURE: "true"
+  TRUST_PROXY: "true"
+  APP_BASE_URL: "https://tms.company.local"
+  BACKUP_SCHEDULE_HOURS: "24"
+  BACKUP_RETENTION_COUNT: "14"
+  STRICT_PROJECT_MEMBERSHIP: "false"
+  INTEGRATION_ALLOWED_HOSTS: ""

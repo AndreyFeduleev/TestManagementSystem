@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: testfed
+  labels:
+    app: testfed
+spec:
+  # Keep replicas=1 and strategy=Recreate when using SQLite (/data/tms.db).
+  # For multiple replicas, configure PostgreSQL via DATABASE_URL and shared storage for uploads.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: testfed
+  template:
+    metadata:
+      labels:
+        app: testfed
+    spec:
+      securityContext:
+        fsGroup: 1001
+      containers:
+        - name: testfed
+          image: ghcr.io/feduleeff/testfed:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            allowPrivilegeEscalation: false
+          envFrom:
+            - configMapRef:
+                name: testfed-config
+            - secretRef:
+                name: testfed-secret
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1500m"
+              memory: 1536Mi
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: testfed-data
