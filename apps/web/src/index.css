@@ -62,6 +62,8 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  .dark,
+  html.dark,
   .dark body,
   html.dark body {
     background-color: #0d1017;
