@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, BarChart3, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { useTheme, type ThemePreference } from '../theme';
+import { useTheme, type ThemePalette, type ThemePreference } from '../theme';
 import type { AuthMode, PublicUser } from '../types';
 import { CommandPalette } from './CommandPalette';
 import {
@@ -29,7 +29,7 @@ export function Layout({
   children,
 }: LayoutProps) {
   const { lang, toggleLang, t, tRole } = useI18n();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, resolvedTheme, palette, setTheme, setPalette } = useTheme();
   const [cmdOpen, setCmdOpen] = useState(false);
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function Layout({
     <div className="min-h-screen flex flex-col bg-transparent text-[var(--text-primary)]">
       <header className="sticky top-0 z-30 uikit-glass-header">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 md:gap-5">
+          <div className="flex items-center gap-2.5 lg:gap-5 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate('/projects')}
@@ -133,13 +133,13 @@ export function Layout({
                 onClick={() => setCmdOpen(true)}
                 aria-label={t('cmdPaletteTrigger')}
                 title="Cmd+K / Ctrl+K"
-                className="inline-flex items-center justify-center sm:justify-between gap-2 h-8 px-2.5 sm:px-3 sm:w-52 md:w-64 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-xs text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center sm:justify-between md:justify-center lg:justify-between gap-2 h-8 px-2.5 sm:px-3 sm:w-44 md:w-8 md:px-0 lg:w-60 lg:px-3 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-xs text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Search className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline truncate">{t('cmdPaletteTrigger')}</span>
+                  <span className="hidden sm:inline md:hidden lg:inline truncate">{t('cmdPaletteTrigger')}</span>
                 </span>
-                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white/80 dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.10] text-[#6E6E73] dark:text-[#98989D] shrink-0">
+                <kbd className="hidden sm:inline-block md:hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white/80 dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.10] text-[#6E6E73] dark:text-[#98989D] shrink-0">
                   ⌘K
                 </kbd>
               </button>
@@ -182,6 +182,33 @@ export function Layout({
                     </DropdownMenuItem>
                   );
                 })}
+                <div className="my-1 border-t border-black/[0.08] dark:border-white/[0.10]" />
+                <div className="px-2 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  {t('paletteLabel')}
+                </div>
+                {(
+                  [
+                    { id: 'blue', label: t('paletteBlue'), swatch: '#3b68b8' },
+                    { id: 'sage', label: t('paletteSage'), swatch: '#2f7a67' },
+                    { id: 'graphite', label: t('paletteGraphite'), swatch: '#4b5563' },
+                    { id: 'sand', label: t('paletteSand'), swatch: '#9a6534' },
+                  ] as { id: ThemePalette; label: string; swatch: string }[]
+                ).map((opt) => (
+                  <DropdownMenuItem
+                    key={opt.id}
+                    onSelect={() => setPalette(opt.id)}
+                    className="justify-between"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                        style={{ backgroundColor: opt.swatch }}
+                      />
+                      <span>{opt.label}</span>
+                    </span>
+                    {palette === opt.id && <Check className="w-3.5 h-3.5 text-[var(--accent)]" />}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
 

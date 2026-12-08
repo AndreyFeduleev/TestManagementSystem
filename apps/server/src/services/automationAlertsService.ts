@@ -251,6 +251,9 @@ function buildAlertPayload(
   if (webhook.channel === 'slack') {
     return { text: summaryText };
   }
+  if (webhook.channel === 'mattermost') {
+    return { username: 'Testfed', text: summaryText };
+  }
   if (webhook.channel === 'telegram') {
     return {
       chat_id: webhook.telegram_chat_id,
@@ -402,6 +405,8 @@ export async function dispatchRunClosedAlerts(
     let payload: unknown;
     if (wh.channel === 'slack') {
       payload = { text: summaryText };
+    } else if (wh.channel === 'mattermost') {
+      payload = { username: 'Testfed', text: summaryText };
     } else if (wh.channel === 'telegram') {
       payload = {
         chat_id: wh.telegram_chat_id,

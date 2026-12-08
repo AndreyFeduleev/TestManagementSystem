@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### Добавлено и улучшено (Added & Improved — Палитры тем, Mattermost/Telegram и Mobile Runner MVP)
+- **Спокойные цветовые гаммы для светлой и тёмной темы ([`theme.tsx`](apps/web/src/theme.tsx), [`index.css`](apps/web/src/index.css), [`Layout.tsx`](apps/web/src/components/Layout.tsx)):**
+  - В меню выбора темы в хедере добавлены 4 приглушённые палитры: **`Синий`** (`blue`), **`Шалфей`** (`sage`), **`Графит`** (`graphite`) и **`Песок`** (`sand`), работающие и в светлом, и в тёмном режиме (сохраняются в `localStorage`).
+- **Уведомления в Mattermost и Telegram ([`automationAlertsService.ts`](apps/server/src/services/automationAlertsService.ts), [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx)):**
+  - Добавлен канал **`mattermost`** (`{ username: 'Testfed', text }`) в [`AutomationAlertChannelSchema`](packages/shared/src/index.ts), [`types.ts`](apps/web/src/types.ts) и настройки уведомлений с подсказками и плейсхолдерами для Telegram и Mattermost.
+  - Добавлен интеграционный тест [`stage34-telegram-mattermost-alerts.test.ts`](apps/server/tests/stage34-telegram-mattermost-alerts.test.ts) с проверкой тестовой отправки, закрытия ручного прогона и падения CI-прогона.
+- **Мобильный и планшетный Runner MVP ([`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx), [`mobile-runner.spec.ts`](e2e/mobile-runner.spec.ts)):**
+  - Исправлены перенос длинных заголовков (`min-w-0 break-words`) и ширина поля ввода статуса на узких экранах (`360px`).
+  - Добавлен Playwright-тест проверки отсутствия горизонтального скролла и кликабельности статусов в Runner на разрешениях **Galaxy (`360×800`)**, **iPhone (`390×844`)**, **Pixel (`412×915`)**, **iPad (`768×1024`)** и **iPad Air (`820×1180`)**.
+
 ### Добавлено и изменено (Added & Changed — RBAC v2: матричные права и роли на проект)
 - **Разделение прав `projects.edit` и `runs.manage` ([`packages/shared/src/index.ts`](packages/shared/src/index.ts), [`types.ts`](apps/web/src/types.ts)):**
   - Право **`projects.edit`** (переименование и изменение метаданных проекта) убрано у роли `tester` и оставлено только у `admin` и `lead`.

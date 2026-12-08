@@ -845,16 +845,16 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
       <Card className="p-4 space-y-3 uikit-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-              className="p-1.5 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors"
+              className="p-1.5 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.06] dark:hover:bg-white/[0.10] cursor-pointer transition-colors shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">{run.title}</h1>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] break-words">{run.title}</h1>
               {run.environment && (
                 <div className="text-xs text-[#6E6E73] dark:text-[#98989D]">{run.environment}</div>
               )}
@@ -948,8 +948,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="uikit-segmented overflow-x-auto max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="uikit-segmented overflow-x-auto max-w-full min-w-0">
             {(['all', 'untested', 'passed', 'failed', 'blocked'] as const).map((f) => (
               <button
                 key={f}
@@ -966,8 +966,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="uikit-segmented">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+            <div className="uikit-segmented overflow-x-auto max-w-full min-w-0">
             {(['all', 'mine', ...(items.some((i) => !i.assignedTo) ? (['unassigned'] as const) : [])] as const).map(
               (af) => (
               <button
@@ -1081,7 +1081,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <div
           className={`${
             mobileTab === 'list' ? 'block' : 'hidden'
-          } md:block md:col-span-4 space-y-1.5`}
+          } md:block md:col-span-4 space-y-1.5 min-w-0`}
         >
           {filteredItems.map((it) => (
             <button
@@ -1148,10 +1148,10 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <Card
           className={`${
             mobileTab === 'test' ? 'block' : 'hidden'
-          } md:block md:col-span-8 p-4 sm:p-5 space-y-4 uikit-card`}
+          } md:block md:col-span-8 p-4 sm:p-5 space-y-4 uikit-card min-w-0`}
         >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)]">
                     {selectedItem.snapshot.code}
@@ -1803,7 +1803,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       value={targetRemoteStatus}
                       onChange={(e) => setTargetRemoteStatus(e.target.value)}
                       placeholder={t('pushStatusTarget')}
-                      className="flex-1 min-w-[180px] text-xs"
+                      className="flex-1 min-w-0 w-full sm:min-w-[180px] sm:w-auto text-xs"
                     />
                     <Button
                       type="submit"

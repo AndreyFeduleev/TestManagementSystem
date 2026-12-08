@@ -540,7 +540,7 @@ export interface AutomationRunDetail extends AutomationRunSummary {
   results: AutomationResultRecord[];
 }
 
-export type AutomationAlertChannel = 'generic' | 'slack' | 'telegram';
+export type AutomationAlertChannel = 'generic' | 'slack' | 'mattermost' | 'telegram';
 
 export interface AutomationAlertWebhookSummary {
   id: string;

@@ -1074,8 +1074,9 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 value={alertChannel}
                 onValueChange={(v) => setAlertChannel(v as AutomationAlertChannel)}
                 options={[
-                  { value: 'slack', label: 'Slack' },
                   { value: 'telegram', label: 'Telegram' },
+                  { value: 'mattermost', label: 'Mattermost' },
+                  { value: 'slack', label: 'Slack' },
                   { value: 'generic', label: 'Webhook (JSON)' },
                 ]}
                 className="w-full"
@@ -1091,7 +1092,15 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 uiSize="sm"
                 value={alertTarget}
                 onChange={(e) => setAlertTarget(e.target.value)}
-                placeholder={t('alertsTargetPlaceholder')}
+                placeholder={
+                  alertChannel === 'telegram'
+                    ? t('alertsTargetPlaceholderTelegram')
+                    : alertChannel === 'mattermost'
+                      ? t('alertsTargetPlaceholderMattermost')
+                      : alertChannel === 'slack'
+                        ? t('alertsTargetPlaceholderSlack')
+                        : t('alertsTargetPlaceholderGeneric')
+                }
               />
             </div>
 
@@ -1160,6 +1169,11 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 {t('alertsAddBtn')}
               </Button>
             </div>
+            {(alertChannel === 'telegram' || alertChannel === 'mattermost') && (
+              <p className="sm:col-span-6 text-[11px] text-slate-500 dark:text-slate-400">
+                {alertChannel === 'telegram' ? t('alertsHintTelegram') : t('alertsHintMattermost')}
+              </p>
+            )}
           </form>
 
           {alerts.length === 0 ? (

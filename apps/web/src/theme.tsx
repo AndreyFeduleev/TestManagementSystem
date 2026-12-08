@@ -1,14 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type ThemePalette = 'blue' | 'sage' | 'graphite' | 'sand';
 
 interface ThemeContextValue {
   theme: ThemePreference;
   resolvedTheme: 'light' | 'dark';
+  palette: ThemePalette;
   setTheme: (next: ThemePreference) => void;
+  setPalette: (next: ThemePalette) => void;
 }
 
 const STORAGE_KEY = 'testfed_theme';
+const PALETTE_STORAGE_KEY = 'testfed_palette';
 
 function getSystemDark(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -25,14 +29,27 @@ function readStoredTheme(): ThemePreference {
   return 'system';
 }
 
+function readStoredPalette(): ThemePalette {
+  try {
+    const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+    if (raw === 'blue' || raw === 'sage' || raw === 'graphite' || raw === 'sand') return raw;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'blue';
+}
+
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'system',
   resolvedTheme: 'light',
+  palette: 'blue',
   setTheme: () => {},
+  setPalette: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>(() => readStoredTheme());
+  const [palette, setPaletteState] = useState<ThemePalette>(() => readStoredPalette());
   const [systemDark, setSystemDark] = useState<boolean>(() => getSystemDark());
 
   const resolvedTheme: 'light' | 'dark' =
@@ -43,6 +60,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
     }
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.palette = palette;
+    }
+  }, [palette]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -61,8 +84,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setPalette = useCallback((next: ThemePalette) => {
+    setPaletteState(next);
+    try {
+      localStorage.setItem(PALETTE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, resolvedTheme, palette, setTheme, setPalette }}>
       {children}
     </ThemeContext.Provider>
   );

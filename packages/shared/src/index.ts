@@ -915,7 +915,12 @@ export interface AutomationIngestResponse {
   linkedRunSync?: LinkedRunSyncSummary;
 }
 
-export const AutomationAlertChannelSchema = z.enum(['generic', 'slack', 'telegram']);
+export const AutomationAlertChannelSchema = z.enum([
+  'generic',
+  'slack',
+  'mattermost',
+  'telegram',
+]);
 export type AutomationAlertChannel = z.infer<typeof AutomationAlertChannelSchema>;
 
 export const CreateAutomationAlertWebhookInputSchema = z

@@ -22,6 +22,9 @@
   --semantic-red: #c94440;
   --semantic-red-hover: #b23834;
   --semantic-amber: #c7841c;
+  --canvas-glow-1: rgba(59, 104, 184, 0.06);
+  --canvas-glow-2: rgba(90, 155, 200, 0.05);
+  --canvas-glow-3: rgba(130, 110, 180, 0.04);
 }
 
 .dark {
@@ -44,16 +47,85 @@
   --semantic-red: #d45b57;
   --semantic-red-hover: #df6e6a;
   --semantic-amber: #d4983b;
+  --canvas-glow-1: rgba(79, 128, 209, 0.1);
+  --canvas-glow-2: rgba(70, 140, 180, 0.06);
+  --canvas-glow-3: rgba(95, 92, 175, 0.08);
+}
+
+[data-palette="sage"] {
+  --surface-canvas: #f2f5f3;
+  --accent: #2f7a67;
+  --accent-hover: #266555;
+  --accent-tint: rgba(47, 122, 103, 0.11);
+  --accent-border: rgba(47, 122, 103, 0.24);
+  --canvas-glow-1: rgba(47, 122, 103, 0.06);
+  --canvas-glow-2: rgba(78, 148, 130, 0.05);
+  --canvas-glow-3: rgba(110, 145, 135, 0.04);
+}
+
+.dark[data-palette="sage"] {
+  --surface-canvas: #0d1311;
+  --accent: #45a38a;
+  --accent-hover: #54b299;
+  --accent-tint: rgba(69, 163, 138, 0.16);
+  --accent-border: rgba(69, 163, 138, 0.30);
+  --canvas-glow-1: rgba(69, 163, 138, 0.09);
+  --canvas-glow-2: rgba(56, 128, 114, 0.06);
+  --canvas-glow-3: rgba(85, 120, 145, 0.07);
+}
+
+[data-palette="graphite"] {
+  --surface-canvas: #f3f4f6;
+  --accent: #4b5563;
+  --accent-hover: #374151;
+  --accent-tint: rgba(75, 85, 99, 0.11);
+  --accent-border: rgba(75, 85, 99, 0.24);
+  --canvas-glow-1: rgba(75, 85, 99, 0.05);
+  --canvas-glow-2: rgba(107, 114, 128, 0.04);
+  --canvas-glow-3: rgba(148, 163, 184, 0.04);
+}
+
+.dark[data-palette="graphite"] {
+  --surface-canvas: #111215;
+  --accent: #8b95a8;
+  --accent-hover: #9fa8b8;
+  --accent-tint: rgba(139, 149, 168, 0.16);
+  --accent-border: rgba(139, 149, 168, 0.30);
+  --canvas-glow-1: rgba(139, 149, 168, 0.08);
+  --canvas-glow-2: rgba(107, 114, 128, 0.05);
+  --canvas-glow-3: rgba(75, 85, 99, 0.06);
+}
+
+[data-palette="sand"] {
+  --surface-canvas: #f6f3ef;
+  --accent: #9a6534;
+  --accent-hover: #815329;
+  --accent-tint: rgba(154, 101, 52, 0.11);
+  --accent-border: rgba(154, 101, 52, 0.24);
+  --canvas-glow-1: rgba(154, 101, 52, 0.06);
+  --canvas-glow-2: rgba(180, 130, 80, 0.05);
+  --canvas-glow-3: rgba(145, 115, 95, 0.04);
+}
+
+.dark[data-palette="sand"] {
+  --surface-canvas: #14110f;
+  --accent: #c48b52;
+  --accent-hover: #d19c66;
+  --accent-tint: rgba(196, 139, 82, 0.16);
+  --accent-border: rgba(196, 139, 82, 0.30);
+  --canvas-glow-1: rgba(196, 139, 82, 0.09);
+  --canvas-glow-2: rgba(154, 101, 52, 0.06);
+  --canvas-glow-3: rgba(120, 95, 85, 0.06);
 }
 
 @layer base {
   html,
   body {
-    background-color: #f2f4f7;
+    background-color: var(--surface-canvas);
     background-image:
-      radial-gradient(62% 52% at 10% 0%, rgba(59, 104, 184, 0.06) 0%, transparent 65%),
-      radial-gradient(50% 48% at 88% 8%, rgba(90, 155, 200, 0.05) 0%, transparent 62%),
-      radial-gradient(56% 52% at 55% 96%, rgba(130, 110, 180, 0.04) 0%, transparent 66%);
+      radial-gradient(62% 52% at 10% 0%, var(--canvas-glow-1) 0%, transparent 65%),
+      radial-gradient(50% 48% at 88% 8%, var(--canvas-glow-2) 0%, transparent 62%),
+      radial-gradient(56% 52% at 55% 96%, var(--canvas-glow-3) 0%, transparent 66%);
     background-attachment: fixed;
     color: var(--text-primary);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui,
@@ -66,11 +138,11 @@
   html.dark,
   .dark body,
   html.dark body {
-    background-color: #0d1017;
+    background-color: var(--surface-canvas);
     background-image:
-      radial-gradient(60% 52% at 12% 0%, rgba(79, 128, 209, 0.1) 0%, transparent 65%),
-      radial-gradient(52% 48% at 90% 10%, rgba(70, 140, 180, 0.06) 0%, transparent 62%),
-      radial-gradient(58% 54% at 52% 96%, rgba(95, 92, 175, 0.08) 0%, transparent 68%);
+      radial-gradient(60% 52% at 12% 0%, var(--canvas-glow-1) 0%, transparent 65%),
+      radial-gradient(52% 48% at 90% 10%, var(--canvas-glow-2) 0%, transparent 62%),
+      radial-gradient(58% 54% at 52% 96%, var(--canvas-glow-3) 0%, transparent 68%);
     background-attachment: fixed;
   }
 }
