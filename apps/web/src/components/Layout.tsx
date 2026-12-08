@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
+import { Activity, BarChart3, Check, CheckSquare, FolderKanban, FolderOpen, Globe, LogOut, Monitor, Moon, Play, Search, Settings, Sun } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme, type ThemePreference } from '../theme';
 import type { AuthMode, PublicUser } from '../types';
@@ -49,8 +49,9 @@ export function Layout({
   const isRepoTab = Boolean(activeProjectId && currentPath.includes('/repository'));
   const isRunsTab = Boolean(activeProjectId && currentPath.includes('/runs'));
   const isAutomationTab = Boolean(activeProjectId && currentPath.includes('/automation'));
+  const isDashboard = currentPath === '/dashboard' || currentPath.endsWith('/dashboard');
   const isRunsGlobal = currentPath === '/runs' || currentPath.startsWith('/runs/');
-  const isProjects = currentPath === '/' || currentPath.startsWith('/projects');
+  const isProjects = (currentPath === '/' || currentPath.startsWith('/projects')) && !isDashboard;
   const isSettings = currentPath.startsWith('/settings');
 
   return (
@@ -94,6 +95,20 @@ export function Layout({
                 >
                   <Play className="w-4 h-4 shrink-0" />
                   <span>{t('testRuns')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate(activeProjectId ? `/projects/${activeProjectId}/dashboard` : '/dashboard')
+                  }
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
+                    isDashboard
+                      ? 'bg-[var(--accent-tint)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <BarChart3 className="w-4 h-4 shrink-0" />
+                  <span>{t('navDashboard')}</span>
                 </button>
                 <button
                   type="button"
@@ -212,7 +227,7 @@ export function Layout({
         <nav
           aria-label="Mobile navigation"
           className={`md:hidden fixed bottom-0 inset-x-0 z-30 uikit-glass-header !border-b-0 !border-t border-white/60 dark:border-white/15 h-14 grid ${
-            activeProjectId ? 'grid-cols-5' : 'grid-cols-3'
+            activeProjectId ? 'grid-cols-5' : 'grid-cols-4'
           }`}
         >
           <button
@@ -229,18 +244,32 @@ export function Layout({
           </button>
 
           {!activeProjectId && (
-            <button
-              type="button"
-              onClick={() => onNavigate('/runs')}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                isRunsGlobal
-                  ? 'text-[var(--accent)]'
-                  : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
-              }`}
-            >
-              <Play className="w-5 h-5" />
-              <span>{t('testRuns')}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => onNavigate('/runs')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                  isRunsGlobal
+                    ? 'text-[var(--accent)]'
+                    : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <Play className="w-5 h-5" />
+                <span>{t('testRuns')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('/dashboard')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                  isDashboard
+                    ? 'text-[var(--accent)]'
+                    : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                }`}
+              >
+                <BarChart3 className="w-5 h-5" />
+                <span>{t('navDashboard')}</span>
+              </button>
+            </>
           )}
 
           {activeProjectId && (

@@ -8,8 +8,9 @@
 ## [Unreleased]
 
 ### Добавлено (Added — Навигация, кросс-проектные прогоны и изоляция отделов, Этап 5)
-- **Разделение верхнего меню и глобальные прогоны (`/runs`):**
-  - Верхнее меню в [`Layout.tsx`](apps/web/src/components/Layout.tsx) разделено на **`Проекты`**, **`Прогоны`** и **`Настройки`** (включая мобильную нижнюю панель).
+- **Разделение верхнего меню, дашборд и глобальные прогоны (`/runs`, `/dashboard`):**
+  - Верхнее меню в [`Layout.tsx`](apps/web/src/components/Layout.tsx) разделено на **`Проекты`**, **`Прогоны`**, **`Дашборд`** и **`Настройки`** (включая мобильную нижнюю панель), а с карточек проектов в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) убраны дублирующие кнопки «Прогоны» и «Дашборд» (оставлена кнопка «Библиотека»).
+  - В [`DashboardPage.tsx`](apps/web/src/pages/DashboardPage.tsx) и [`App.tsx`](apps/web/src/App.tsx) добавлен глобальный маршрут `/dashboard` с селектором проекта.
   - Добавлена страница [`AllRunsPage.tsx`](apps/web/src/pages/AllRunsPage.tsx) (`/runs`) со списком всех прогонов по доступным проектам, фильтрами (поиск, проект, статус `Все / Открытые / Закрытые`) и модалкой создания кросс-проектного прогона.
   - На бэкенде добавлены эндпоинты `GET /api/v1/runs` и `POST /api/v1/runs` ([`runs.ts`](apps/server/src/routes/runs.ts), [`runsService.ts`](apps/server/src/services/runsService.ts), [`CreateCrossProjectRunInputSchema`](packages/shared/src/index.ts)).
 - **Изоляция доступа по отделам (`project_members`):**

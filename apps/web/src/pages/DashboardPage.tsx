@@ -1,34 +1,54 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, Bug, CheckCircle2, ExternalLink, Layers, Play } from 'lucide-react';
 import { api } from '../api';
-import { Card } from '../components/ui';
+import { AppSelect, Card } from '../components/ui';
 import { useI18n } from '../i18n';
-import type { ProjectDashboardResponse, PublicUser } from '../types';
+import type { Project, ProjectDashboardResponse, PublicUser } from '../types';
 
 interface DashboardPageProps {
-  projectId: string;
+  projectId?: string;
   user: PublicUser;
   onNavigate: (path: string) => void;
 }
 
 export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
   const { t, tPriority, formatError } = useI18n();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [data, setData] = useState<ProjectDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    void api
+      .listProjects()
+      .then((res) => {
+        setProjects(res.projects);
+        if (!projectId && res.projects[0]) {
+          setSelectedProjectId((prev) => prev || res.projects[0]!.id);
+        }
+      })
+      .catch(() => {});
+  }, [projectId]);
+
+  const activeProjectId = projectId || selectedProjectId || projects[0]?.id || '';
+
   const load = useCallback(async () => {
+    if (!activeProjectId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getProjectDashboard(projectId);
+      const res = await api.getProjectDashboard(activeProjectId);
       setData(res);
     } catch (err) {
       setError(formatError(err));
     } finally {
       setLoading(false);
     }
-  }, [projectId, formatError]);
+  }, [activeProjectId, formatError]);
 
   useEffect(() => {
     void load();
@@ -62,35 +82,60 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
           </h1>
         </div>
 
-        <div className="hidden md:inline-flex uikit-segmented">
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/repository`)}
-            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
-          >
-            {t('repository')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
-          >
-            {t('testRuns')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-            className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
-          >
-            {t('navAutomation')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/projects/${projectId}/dashboard`)}
-            className="uikit-segment uikit-segment-active px-3 py-1 text-xs cursor-pointer"
-          >
-            {t('navDashboard')}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {projects.length > 1 && (
+            <div className="w-56 max-w-full">
+              <AppSelect
+                size="sm"
+                className="w-full"
+                value={activeProjectId}
+                onValueChange={(nextId) => {
+                  if (projectId) {
+                    onNavigate(`/projects/${nextId}/dashboard`);
+                  } else {
+                    setSelectedProjectId(nextId);
+                  }
+                }}
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: `${p.key} — ${p.name}`,
+                }))}
+              />
+            </div>
+          )}
+
+          {activeProjectId && (
+            <div className="hidden md:inline-flex uikit-segmented">
+              <button
+                type="button"
+                onClick={() => onNavigate(`/projects/${activeProjectId}/repository`)}
+                className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+              >
+                {t('repository')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate(`/projects/${activeProjectId}/runs`)}
+                className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+              >
+                {t('testRuns')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate(`/projects/${activeProjectId}/automation`)}
+                className="uikit-segment px-3 py-1 text-xs font-medium text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] cursor-pointer"
+              >
+                {t('navAutomation')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate(`/projects/${activeProjectId}/dashboard`)}
+                className="uikit-segment uikit-segment-active px-3 py-1 text-xs cursor-pointer"
+              >
+                {t('navDashboard')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

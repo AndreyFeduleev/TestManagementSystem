@@ -134,6 +134,10 @@ function AppInner() {
       return <AllRunsPage user={user} onNavigate={navigate} />;
     }
 
+    if (pathname === '/dashboard') {
+      return <DashboardPage user={user} onNavigate={navigate} />;
+    }
+
     const runnerMatch = pathname.match(/^\/runs\/([^/]+)$/);
     if (runnerMatch) {
       return <RunnerPage runId={runnerMatch[1]!} user={user} onNavigate={navigate} />;

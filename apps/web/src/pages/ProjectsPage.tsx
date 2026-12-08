@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Copy, FolderKanban, Pencil, Play, Plus, Trash2, Users } from 'lucide-react';
+import { Copy, FolderKanban, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { Button, Card, Dialog, Input } from '../components/ui';
@@ -451,33 +451,15 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5">
+                <div>
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => onNavigate(`/projects/${p.id}/repository`)}
-                    className="w-full !px-2 !gap-1"
+                    className="w-full"
                   >
                     <FolderKanban className="w-3.5 h-3.5 shrink-0" />
                     <span className="whitespace-nowrap">{t('repository')}</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onNavigate(`/projects/${p.id}/runs`)}
-                    className="w-full !px-2 !gap-1"
-                  >
-                    <Play className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-nowrap">{t('testRuns')}</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onNavigate(`/projects/${p.id}/dashboard`)}
-                    className="w-full !px-2 !gap-1"
-                  >
-                    <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="whitespace-nowrap">{t('navDashboard')}</span>
                   </Button>
                 </div>
               </div>
