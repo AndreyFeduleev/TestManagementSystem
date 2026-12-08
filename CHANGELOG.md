@@ -7,6 +7,21 @@
 
 ## [Unreleased]
 
+### Добавлено и изменено (Added & Changed — RBAC v2: матричные права и роли на проект)
+- **Разделение прав `projects.edit` и `runs.manage` ([`packages/shared/src/index.ts`](packages/shared/src/index.ts), [`types.ts`](apps/web/src/types.ts)):**
+  - Право **`projects.edit`** (переименование и изменение метаданных проекта) убрано у роли `tester` и оставлено только у `admin` и `lead`.
+  - Введено отдельное право **`runs.manage`** (`admin`, `lead`) для закрытия/переоткрытия прогонов и управления тест-планами, тогда как **`runs.write`** (`admin`, `lead`, `tester`) отвечает за создание и прохождение прогонов. Соответствующие элементы интерфейса скрыты в [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) и [`RunsPage.tsx`](apps/web/src/pages/RunsPage.tsx).
+- **Роли участников на уровне конкретного проекта (`project_members.role`):**
+  - В [`projectAccess.ts`](apps/server/src/auth/projectAccess.ts) добавлены `getEffectiveProjectRole` и `assertProjectPermission`: роль, назначенная пользователю в конкретном проекте (`lead` / `tester` / `viewer`), переопределяет его глобальную роль при проверке прав внутри этого проекта.
+  - В [`projects.ts`](apps/server/src/routes/projects.ts) (`GET/PUT /api/v1/projects/:projectId/members`) и модалке «Доступ к проекту» в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) добавлен выбор проектной роли для каждого участника.
+- **Приглашение наблюдателей (`viewer`) ролью `lead`:**
+  - `POST /api/v1/users/invite` в [`users.ts`](apps/server/src/routes/users.ts) разрешён для `lead` только при создании инвайта с ролью `viewer` (попытка пригласить другую роль возвращает `403`).
+  - В модалке «Доступ к проекту» в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) для `lead` и `admin` добавлена форма **`+ Добавить наблюдателя`** (генерация одноразовой ссылки-приглашения `viewer` без перехода в общие настройки).
+- **Строгий режим изоляции проектов (`STRICT_PROJECT_MEMBERSHIP`):**
+  - В [`config.ts`](apps/server/src/config.ts) и [`.env.example`](.env.example) добавлена переменная `STRICT_PROJECT_MEMBERSHIP` (по умолчанию `false`). При значении `true` пользователи с ролями `lead` и `tester` без назначений в `project_members` видят 0 проектов до явного добавления администратором или лидом.
+- **Тесты RBAC v2:**
+  - Добавлен [`stage33-rbac-v2.test.ts`](apps/server/tests/stage33-rbac-v2.test.ts), обновлены [`stage14-rbac-roles.test.ts`](apps/server/tests/stage14-rbac-roles.test.ts) и [`web-core.test.ts`](apps/web/tests/web-core.test.ts).
+
 ### Добавлено (Added — Навигация, кросс-проектные прогоны и изоляция отделов, Этап 5)
 - **Разделение верхнего меню, дашборд и глобальные прогоны (`/runs`, `/dashboard`):**
   - Верхнее меню в [`Layout.tsx`](apps/web/src/components/Layout.tsx) разделено на **`Проекты`**, **`Прогоны`**, **`Дашборд`** и **`Настройки`** (включая мобильную нижнюю панель), а с карточек проектов в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) убраны дублирующие кнопки «Прогоны» и «Дашборд» (оставлена кнопка «Библиотека»).

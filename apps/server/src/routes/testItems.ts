@@ -12,7 +12,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
-import { assertProjectAccess } from '../auth/projectAccess.js';
+import { assertProjectAccess, assertProjectPermission } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import {
   allocateProjectCodes,
@@ -229,9 +229,10 @@ export async function registerTestItemRoutes(
 
   app.post<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/items',
-    { preHandler: requirePermission('items.write') },
+    { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectPermission(dbHandle.db, request.currentUser, projectId, 'items.write');
       const input = CreateTestItemInputSchema.parse(request.body);
 
       const project = await dbHandle.db

@@ -13,7 +13,11 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
-import { assertProjectAccess, getAccessibleProjectIds } from '../auth/projectAccess.js';
+import {
+  assertProjectAccess,
+  assertProjectPermission,
+  getAccessibleProjectIds,
+} from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { RunItemStatus } from '@testfed/shared';
 import type { AppConfig } from '../config.js';
@@ -216,10 +220,10 @@ export async function registerRunRoutes(
 
   app.post<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/runs',
-    { preHandler: requirePermission('runs.write') },
+    { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { projectId } = request.params;
-      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      await assertProjectPermission(dbHandle.db, request.currentUser, projectId, 'runs.write');
       const input = CreateRunInputSchema.parse(request.body);
       const detail = await createTestRun(
         dbHandle.db,
@@ -255,7 +259,7 @@ export async function registerRunRoutes(
 
   app.patch<{ Params: { runId: string } }>(
     '/api/v1/runs/:runId',
-    { preHandler: requirePermission('runs.write') },
+    { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { runId } = request.params;
       const input = UpdateRunInputSchema.parse(request.body);
@@ -269,6 +273,12 @@ export async function registerRunRoutes(
       if (!existing) {
         return reply.code(404).send({ error: 'Test run not found' });
       }
+      await assertProjectPermission(
+        dbHandle.db,
+        request.currentUser,
+        existing.project_id,
+        'runs.manage',
+      );
 
       const updates: {
         title?: string;
@@ -658,9 +668,10 @@ export async function registerRunRoutes(
 
   app.post<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/plans',
-    { preHandler: requirePermission('runs.write') },
+    { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectPermission(dbHandle.db, request.currentUser, projectId, 'runs.manage');
       const input = CreateTestPlanInputSchema.parse(request.body);
       const plan = await createTestPlan(
         dbHandle.db,
@@ -681,9 +692,23 @@ export async function registerRunRoutes(
 
   app.patch<{ Params: { planId: string } }>(
     '/api/v1/plans/:planId',
-    { preHandler: requirePermission('runs.write') },
+    { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { planId } = request.params;
+      const existingPlan = await dbHandle.db
+        .selectFrom('test_plans')
+        .select('project_id')
+        .where('id', '=', planId)
+        .executeTakeFirst();
+      if (!existingPlan) {
+        return reply.code(404).send({ error: 'Test plan not found' });
+      }
+      await assertProjectPermission(
+        dbHandle.db,
+        request.currentUser,
+        existingPlan.project_id,
+        'runs.manage',
+      );
       const input = UpdateTestPlanInputSchema.parse(request.body);
       const plan = await updateTestPlan(dbHandle.db, planId, input);
       await recordAuditEvent(dbHandle.db, {
@@ -699,9 +724,23 @@ export async function registerRunRoutes(
 
   app.delete<{ Params: { planId: string } }>(
     '/api/v1/plans/:planId',
-    { preHandler: requirePermission('runs.write') },
+    { preHandler: requirePermission('runs.read') },
     async (request, reply) => {
       const { planId } = request.params;
+      const existingPlan = await dbHandle.db
+        .selectFrom('test_plans')
+        .select('project_id')
+        .where('id', '=', planId)
+        .executeTakeFirst();
+      if (!existingPlan) {
+        return reply.code(404).send({ error: 'Test plan not found' });
+      }
+      await assertProjectPermission(
+        dbHandle.db,
+        request.currentUser,
+        existingPlan.project_id,
+        'runs.manage',
+      );
       const { projectId } = await deleteTestPlan(dbHandle.db, planId);
       await recordAuditEvent(dbHandle.db, {
         actorUserId: request.currentUser?.id ?? null,

@@ -55,6 +55,7 @@ export type Permission =
   | 'items.write'
   | 'items.purge'
   | 'runs.write'
+  | 'runs.manage'
   | 'items.read'
   | 'runs.read'
   | 'export.csv';
@@ -62,12 +63,13 @@ export type Permission =
 export const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'users.manage': ['admin'],
   'projects.manage': ['admin', 'lead'],
-  'projects.edit': ['admin', 'lead', 'tester'],
+  'projects.edit': ['admin', 'lead'],
   'projects.delete': ['admin', 'lead'],
   'integrations.manage': ['admin', 'lead'],
   'items.write': ['admin', 'lead', 'tester'],
   'items.purge': ['admin', 'lead'],
   'runs.write': ['admin', 'lead', 'tester'],
+  'runs.manage': ['admin', 'lead'],
   'items.read': ['admin', 'lead', 'tester', 'viewer'],
   'runs.read': ['admin', 'lead', 'tester', 'viewer'],
   'export.csv': ['admin', 'lead', 'tester', 'viewer'],
@@ -206,8 +208,17 @@ export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
 export const CopyProjectInputSchema = CreateProjectInputSchema;
 export type CopyProjectInput = z.infer<typeof CopyProjectInputSchema>;
 
+export const ProjectMemberRoleSchema = z.enum(['lead', 'tester', 'viewer']);
+export type ProjectMemberRole = z.infer<typeof ProjectMemberRoleSchema>;
+
+export const ProjectMemberInputSchema = z.object({
+  userId: z.string().min(1),
+  role: ProjectMemberRoleSchema,
+});
+
 export const UpdateProjectMembersInputSchema = z.object({
-  userIds: z.array(z.string().min(1)).max(500),
+  userIds: z.array(z.string().min(1)).max(500).optional(),
+  members: z.array(ProjectMemberInputSchema).max(500).optional(),
 });
 export type UpdateProjectMembersInput = z.infer<typeof UpdateProjectMembersInputSchema>;
 

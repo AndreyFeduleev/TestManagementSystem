@@ -251,13 +251,19 @@ export const api = {
   getProjectMembers: (id: string) =>
     apiFetch<{
       memberIds: string[];
+      members?: { userId: string; role: 'lead' | 'tester' | 'viewer' }[];
       users?: ProjectMemberOption[];
       viewers: ProjectMemberOption[];
     }>(`/api/v1/projects/${id}/members`),
-  updateProjectMembers: (id: string, userIds: string[]) =>
+  updateProjectMembers: (
+    id: string,
+    payload:
+      | string[]
+      | { userIds?: string[]; members?: { userId: string; role: 'lead' | 'tester' | 'viewer' }[] },
+  ) =>
     apiFetch<{ memberIds: string[] }>(`/api/v1/projects/${id}/members`, {
       method: 'PUT',
-      body: JSON.stringify({ userIds }),
+      body: JSON.stringify(Array.isArray(payload) ? { userIds: payload } : payload),
     }),
   deleteProject: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/v1/projects/${id}`, { method: 'DELETE' }),

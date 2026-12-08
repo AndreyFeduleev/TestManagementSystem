@@ -670,7 +670,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
                         {pl.dueDate}
                       </span>
                     )}
-                    {canWrite && (
+                    {can(user.role, 'runs.manage') && (
                       <div className="flex items-center gap-1 ml-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"

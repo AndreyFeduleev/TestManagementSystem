@@ -8,7 +8,11 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
-import { assertProjectAccess, getAccessibleProjectIds } from '../auth/projectAccess.js';
+import {
+  assertProjectAccess,
+  assertProjectPermission,
+  getAccessibleProjectIds,
+} from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { ProjectsTable } from '../db/types.js';
 import { recordTestItemRevision } from '../services/revisionService.js';
@@ -158,9 +162,10 @@ export async function registerProjectRoutes(
 
   app.patch<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId',
-    { preHandler: requirePermission('projects.edit') },
+    { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectPermission(dbHandle.db, request.currentUser, projectId, 'projects.edit');
       const input = UpdateProjectInputSchema.parse(request.body);
 
       const existing = await dbHandle.db
@@ -468,7 +473,7 @@ export async function registerProjectRoutes(
       const [members, nonAdminUsers] = await Promise.all([
         dbHandle.db
           .selectFrom('project_members')
-          .select('user_id')
+          .select(['user_id', 'role'])
           .where('project_id', '=', projectId)
           .execute(),
         dbHandle.db
@@ -489,6 +494,7 @@ export async function registerProjectRoutes(
 
       return reply.send({
         memberIds: members.map((m) => m.user_id),
+        members: members.map((m) => ({ userId: m.user_id, role: m.role })),
         users: serializedUsers,
         viewers: serializedUsers.filter((u) => u.role === 'viewer'),
       });
@@ -510,19 +516,42 @@ export async function registerProjectRoutes(
         return reply.code(404).send({ error: 'Project not found' });
       }
 
-      const uniqueIds = Array.from(new Set(input.userIds));
+      let resolvedMembers: { userId: string; role: 'lead' | 'tester' | 'viewer' }[] = [];
+      if (input.members && input.members.length > 0) {
+        const seen = new Set<string>();
+        for (const m of input.members) {
+          if (seen.has(m.userId)) continue;
+          seen.add(m.userId);
+          resolvedMembers.push(m);
+        }
+      } else if (input.userIds && input.userIds.length > 0) {
+        const uniqueIds = Array.from(new Set(input.userIds));
+        const userRows = await dbHandle.db
+          .selectFrom('users')
+          .select(['id', 'role'])
+          .where('id', 'in', uniqueIds)
+          .execute();
+        const roleById = new Map(userRows.map((u) => [u.id, u.role]));
+        resolvedMembers = uniqueIds.map((uid) => {
+          const r = roleById.get(uid);
+          const safeRole = r === 'lead' || r === 'tester' || r === 'viewer' ? r : 'viewer';
+          return { userId: uid, role: safeRole };
+        });
+      }
+
+      const uniqueIds = resolvedMembers.map((m) => m.userId);
       const now = new Date().toISOString();
 
       await dbHandle.db.transaction().execute(async (trx) => {
         await trx.deleteFrom('project_members').where('project_id', '=', projectId).execute();
-        if (uniqueIds.length > 0) {
+        if (resolvedMembers.length > 0) {
           await trx
             .insertInto('project_members')
             .values(
-              uniqueIds.map((uid) => ({
+              resolvedMembers.map((m) => ({
                 project_id: projectId,
-                user_id: uid,
-                role: 'viewer' as const,
+                user_id: m.userId,
+                role: m.role,
                 created_at: now,
               })),
             )

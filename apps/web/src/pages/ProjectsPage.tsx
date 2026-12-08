@@ -46,6 +46,9 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
   const [membersTarget, setMembersTarget] = useState<Project | null>(null);
   const [viewersList, setViewersList] = useState<ProjectMemberOption[]>([]);
   const [selectedViewerIds, setSelectedViewerIds] = useState<string[]>([]);
+  const [selectedMemberRoles, setSelectedMemberRoles] = useState<
+    Record<string, 'lead' | 'tester' | 'viewer'>
+  >({});
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersSaving, setMembersSaving] = useState(false);
   const [membersError, setMembersError] = useState<string | null>(null);
@@ -189,8 +192,19 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     setNewViewerPassword('');
     try {
       const res = await api.getProjectMembers(p.id);
-      setViewersList(res.users ?? res.viewers);
+      const list = res.users ?? res.viewers;
+      setViewersList(list);
       setSelectedViewerIds(res.memberIds);
+      const roleMap: Record<string, 'lead' | 'tester' | 'viewer'> = {};
+      for (const u of list) {
+        if (u.role === 'lead' || u.role === 'tester' || u.role === 'viewer') {
+          roleMap[u.id] = u.role;
+        }
+      }
+      for (const m of res.members ?? []) {
+        roleMap[m.userId] = m.role;
+      }
+      setSelectedMemberRoles(roleMap);
     } catch (err) {
       setMembersError(formatError(err));
     } finally {
@@ -244,7 +258,12 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     setMembersSaving(true);
     setMembersError(null);
     try {
-      await api.updateProjectMembers(membersTarget.id, selectedViewerIds);
+      await api.updateProjectMembers(membersTarget.id, {
+        members: selectedViewerIds.map((uid) => ({
+          userId: uid,
+          role: selectedMemberRoles[uid] ?? 'viewer',
+        })),
+      });
       setMembersTarget(null);
     } catch (err) {
       setMembersError(formatError(err));
@@ -612,14 +631,15 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 <p className="text-xs text-slate-600 dark:text-slate-400">{t('projectAccessHint')}</p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('projectAccessDeptHint')}</p>
               </div>
-              {can(user.role, 'users.manage') && (
+              {(can(user.role, 'users.manage') || user.role === 'lead') && (
                 <button
                   type="button"
                   onClick={() => {
+                    setAddViewerMode('invite');
                     setAddViewerOpen((v) => !v);
                     setMembersError(null);
                   }}
-                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 shrink-0 cursor-pointer"
+                  className="text-xs font-medium text-[var(--accent)] hover:opacity-80 shrink-0 cursor-pointer"
                 >
                   {t('addViewerInlineBtn')}
                 </button>
@@ -634,23 +654,25 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                     onClick={() => setAddViewerMode('invite')}
                     className={`px-2 py-0.5 rounded cursor-pointer ${
                       addViewerMode === 'invite'
-                        ? 'bg-indigo-600 text-white font-medium'
+                        ? 'bg-[var(--accent)] text-white font-medium'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {t('inviteModeTab')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setAddViewerMode('manual')}
-                    className={`px-2 py-0.5 rounded cursor-pointer ${
-                      addViewerMode === 'manual'
-                        ? 'bg-indigo-600 text-white font-medium'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {t('manualModeTab')}
-                  </button>
+                  {can(user.role, 'users.manage') && (
+                    <button
+                      type="button"
+                      onClick={() => setAddViewerMode('manual')}
+                      className={`px-2 py-0.5 rounded cursor-pointer ${
+                        addViewerMode === 'manual'
+                          ? 'bg-[var(--accent)] text-white font-medium'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {t('manualModeTab')}
+                    </button>
+                  )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <Input
@@ -728,35 +750,55 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
                 {viewersList.map((v) => {
                   const checked = selectedViewerIds.includes(v.id);
+                  const memberRole =
+                    selectedMemberRoles[v.id] ??
+                    (v.role === 'lead' || v.role === 'tester' || v.role === 'viewer'
+                      ? v.role
+                      : 'viewer');
                   return (
-                    <label
+                    <div
                       key={v.id}
-                      className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                      className="flex items-center gap-2.5 p-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setSelectedViewerIds((prev) =>
-                            checked ? prev.filter((x) => x !== v.id) : [...prev, v.id],
-                          )
-                        }
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
-                          <span>{v.displayName}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-[var(--accent-tint)] text-[var(--accent)] text-[10px]">
-                            {tRole(v.role)}
-                          </span>
-                          {v.isActive === false && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px]">
-                              {t('viewerPendingBadge')}
-                            </span>
-                          )}
+                      <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedViewerIds((prev) =>
+                              checked ? prev.filter((x) => x !== v.id) : [...prev, v.id],
+                            )
+                          }
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                            <span>{v.displayName}</span>
+                            {v.isActive === false && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px]">
+                                {t('viewerPendingBadge')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-slate-500 dark:text-slate-400 truncate">{v.email}</div>
                         </div>
-                        <div className="text-slate-500 dark:text-slate-400 truncate">{v.email}</div>
-                      </div>
-                    </label>
+                      </label>
+                      <select
+                        aria-label={`Role for ${v.displayName}`}
+                        disabled={!checked}
+                        value={memberRole}
+                        onChange={(e) =>
+                          setSelectedMemberRoles((prev) => ({
+                            ...prev,
+                            [v.id]: e.target.value as 'lead' | 'tester' | 'viewer',
+                          }))
+                        }
+                        className="h-7 px-2 rounded-lg border border-black/[0.10] dark:border-white/[0.12] bg-white/75 dark:bg-[#1C1C1E]/75 text-[11px] font-medium text-[var(--text-primary)] disabled:opacity-45 cursor-pointer"
+                      >
+                        <option value="lead">{tRole('lead')}</option>
+                        <option value="tester">{tRole('tester')}</option>
+                        <option value="viewer">{tRole('viewer')}</option>
+                      </select>
+                    </div>
                   );
                 })}
               </div>

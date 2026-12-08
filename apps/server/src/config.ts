@@ -83,6 +83,11 @@ const EnvSchema = z.object({
   BACKUP_DIR: z.string().optional().default(''),
   BACKUP_SCHEDULE_HOURS: z.coerce.number().int().min(0).max(720).default(0),
   BACKUP_RETENTION_COUNT: z.coerce.number().int().min(1).max(365).default(14),
+  STRICT_PROJECT_MEMBERSHIP: z
+    .string()
+    .optional()
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;
@@ -137,6 +142,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     BACKUP_DIR: env.BACKUP_DIR,
     BACKUP_SCHEDULE_HOURS: env.BACKUP_SCHEDULE_HOURS,
     BACKUP_RETENTION_COUNT: env.BACKUP_RETENTION_COUNT,
+    STRICT_PROJECT_MEMBERSHIP: env.STRICT_PROJECT_MEMBERSHIP,
   });
 }
 

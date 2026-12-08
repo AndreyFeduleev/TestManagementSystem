@@ -89,13 +89,17 @@ export async function registerUserRoutes(
 
   app.post(
     '/api/v1/users/invite',
-    { preHandler: requirePermission('users.manage') },
+    { preHandler: requirePermission('items.read') },
     async (request, reply) => {
       if (config.AUTH_MODE !== 'multi-user') {
         return reply.code(400).send({ error: 'User invites are only available in multi-user mode' });
       }
 
       const input = InviteUserInputSchema.parse(request.body);
+      const actorRole = request.currentUser?.role;
+      if (actorRole !== 'admin' && !(actorRole === 'lead' && input.role === 'viewer')) {
+        return reply.code(403).send({ error: 'Only admins can invite non-viewer users' });
+      }
       const email = input.email.toLowerCase();
 
       const existing = await dbHandle.db

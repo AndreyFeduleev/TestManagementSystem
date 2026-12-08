@@ -915,7 +915,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 <span className="hidden sm:inline">{t('shareReportBtn')}</span>
               </button>
             )}
-            {canWrite && (
+            {can(user.role, 'runs.manage') && (
               <button
                 type="button"
                 onClick={toggleRunStatus}

@@ -121,7 +121,7 @@ describe('Stage 14: Granular RBAC Roles, Project Cloning & Viewer Project Isolat
     });
     expect(projBItems.json().items[0].code).toBe('PROJB-1');
 
-    // 5. Tester: sees & edits projects, edits content, CANNOT create/clone/delete projects or purge
+    // 5. Tester: sees projects, edits content, CANNOT edit project settings or create/clone/delete projects
     const testerList = await app.inject({
       method: 'GET',
       url: '/api/v1/projects',
@@ -135,7 +135,7 @@ describe('Stage 14: Granular RBAC Roles, Project Cloning & Viewer Project Isolat
       headers: { cookie: tester.cookie },
       payload: { name: 'Project A (Edited by Tester)' },
     });
-    expect(testerEditProj.statusCode).toBe(200);
+    expect(testerEditProj.statusCode).toBe(403);
 
     expect(
       (
