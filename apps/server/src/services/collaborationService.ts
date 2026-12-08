@@ -8,7 +8,7 @@ import type {
   RunReportShareSummary,
   TestItemComment,
 } from '@testfed/shared';
-import { getViewerProjectIds } from '../auth/projectAccess.js';
+import { getAccessibleProjectIds } from '../auth/projectAccess.js';
 import type { Database, RunReportSharesTable } from '../db/types.js';
 import { ServiceHttpError } from './repositoryService.js';
 
@@ -24,8 +24,7 @@ export async function globalSearch(
 ): Promise<GlobalSearchResponse> {
   const q = rawQuery.trim();
   const capped = Math.min(Math.max(limit, 1), 20);
-  const viewerProjectIds =
-    user.role === 'viewer' ? await getViewerProjectIds(db, user.id) : null;
+  const viewerProjectIds = await getAccessibleProjectIds(db, user);
 
   if (viewerProjectIds !== null && viewerProjectIds.length === 0) {
     return { query: q, projects: [], items: [], runs: [], plans: [] };

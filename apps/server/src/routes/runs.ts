@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   BulkAssignRunItemsInputSchema,
+  CreateCrossProjectRunInputSchema,
   CreateIssueLinkInputSchema,
   CreateRunInputSchema,
   CreateTestPlanInputSchema,
@@ -12,7 +13,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
-import { assertProjectAccess } from '../auth/projectAccess.js';
+import { assertProjectAccess, getAccessibleProjectIds } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { RunItemStatus } from '@testfed/shared';
 import type { AppConfig } from '../config.js';
@@ -23,6 +24,7 @@ import { getTrackerAdapter } from '../services/trackers/registry.js';
 import {
   bulkAssignRunItems,
   computeRunStats,
+  createCrossProjectTestRun,
   createTestRun,
   getRunDetail,
   rerunTestRun,
@@ -43,6 +45,128 @@ export async function registerRunRoutes(
   config?: AppConfig,
   fetchFn: typeof fetch = fetch,
 ): Promise<void> {
+  app.get<{
+    Querystring: {
+      projectId?: string;
+      status?: string;
+      q?: string;
+      limit?: string;
+    };
+  }>(
+    '/api/v1/runs',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const allowedIds = await getAccessibleProjectIds(dbHandle.db, request.currentUser);
+      if (allowedIds !== null && allowedIds.length === 0) {
+        return reply.send({ runs: [] });
+      }
+
+      const { projectId, status, q } = request.query;
+      const limit = Math.min(Math.max(Number(request.query.limit) || 100, 1), 200);
+
+      if (projectId && allowedIds !== null && !allowedIds.includes(projectId)) {
+        return reply.code(403).send({ error: 'You do not have access to this project' });
+      }
+
+      let query = dbHandle.db
+        .selectFrom('test_runs')
+        .innerJoin('projects', 'projects.id', 'test_runs.project_id')
+        .select([
+          'test_runs.id',
+          'test_runs.project_id',
+          'test_runs.title',
+          'test_runs.description',
+          'test_runs.environment',
+          'test_runs.status',
+          'test_runs.plan_id',
+          'test_runs.created_by',
+          'test_runs.created_at',
+          'test_runs.closed_at',
+          'projects.key as projectKey',
+          'projects.name as projectName',
+        ])
+        .orderBy('test_runs.created_at', 'desc')
+        .limit(limit);
+
+      if (allowedIds !== null) {
+        query = query.where('test_runs.project_id', 'in', allowedIds);
+      }
+      if (projectId) {
+        query = query.where('test_runs.project_id', '=', projectId);
+      }
+      if (status === 'open' || status === 'closed') {
+        query = query.where('test_runs.status', '=', status);
+      }
+      if (q && q.trim()) {
+        const pattern = `%${q.trim()}%`;
+        query = query.where((eb) =>
+          eb.or([
+            eb('test_runs.title', 'like', pattern),
+            eb('projects.key', 'like', pattern),
+            eb('projects.name', 'like', pattern),
+          ]),
+        );
+      }
+
+      const rows = await query.execute();
+      if (rows.length === 0) {
+        return reply.send({ runs: [] });
+      }
+
+      const runIds = rows.map((r) => r.id);
+      const itemStatuses = await dbHandle.db
+        .selectFrom('run_items')
+        .select(['run_id', 'status'])
+        .where('run_id', 'in', runIds)
+        .execute();
+
+      const statusesByRun = new Map<string, RunItemStatus[]>();
+      for (const row of itemStatuses) {
+        const list = statusesByRun.get(row.run_id) ?? [];
+        list.push(row.status);
+        statusesByRun.set(row.run_id, list);
+      }
+
+      return reply.send({
+        runs: rows.map((r) => ({
+          ...serializeRun(r, computeRunStats(statusesByRun.get(r.id) ?? [])),
+          projectKey: r.projectKey,
+          projectName: r.projectName,
+        })),
+      });
+    },
+  );
+
+  app.post(
+    '/api/v1/runs',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const input = CreateCrossProjectRunInputSchema.parse(request.body);
+      for (const pid of input.projectIds) {
+        await assertProjectAccess(dbHandle.db, request.currentUser, pid);
+      }
+      const detail = await createCrossProjectTestRun(
+        dbHandle.db,
+        request.currentUser?.id ?? null,
+        input,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'run.created',
+        entityType: 'test_run',
+        entityId: detail?.run.id ?? null,
+        metadata: {
+          projectIds: input.projectIds,
+          title: input.title,
+          total: detail?.run.stats.total ?? 0,
+        },
+      });
+
+      return reply.code(201).send(detail);
+    },
+  );
+
   app.get<{ Params: { projectId: string } }>(
     '/api/v1/projects/:projectId/runs',
     { preHandler: requirePermission('runs.read') },
@@ -95,6 +219,7 @@ export async function registerRunRoutes(
     { preHandler: requirePermission('runs.write') },
     async (request, reply) => {
       const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
       const input = CreateRunInputSchema.parse(request.body);
       const detail = await createTestRun(
         dbHandle.db,

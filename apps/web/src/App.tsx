@@ -15,6 +15,9 @@ const DashboardPage = lazy(() =>
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
 );
+const AllRunsPage = lazy(() =>
+  import('./pages/AllRunsPage').then((m) => ({ default: m.AllRunsPage })),
+);
 const RepositoryPage = lazy(() =>
   import('./pages/RepositoryPage').then((m) => ({ default: m.RepositoryPage })),
 );
@@ -125,6 +128,10 @@ function AppInner() {
     const automationMatch = pathname.match(/^\/projects\/([^/]+)\/automation$/);
     if (automationMatch) {
       return <AutomationPage projectId={automationMatch[1]!} user={user} onNavigate={navigate} />;
+    }
+
+    if (pathname === '/runs') {
+      return <AllRunsPage user={user} onNavigate={navigate} />;
     }
 
     const runnerMatch = pathname.match(/^\/runs\/([^/]+)$/);

@@ -226,6 +226,11 @@ export interface TestRun {
   stats: RunStats;
 }
 
+export interface GlobalRunSummary extends TestRun {
+  projectKey: string;
+  projectName: string;
+}
+
 export type TestPlanStatus = 'active' | 'completed';
 
 export interface TestPlanSummary {

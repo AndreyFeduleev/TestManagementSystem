@@ -1376,3 +1376,12 @@ export interface ProjectCustomField {
   createdAt: string;
   updatedAt: string;
 }
+
+export const CreateCrossProjectRunInputSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+  environment: z.string().trim().max(120).nullable().optional(),
+  projectIds: z.array(z.string().min(1)).min(1),
+  itemIds: z.array(z.string().min(1)).optional(),
+});
+export type CreateCrossProjectRunInput = z.infer<typeof CreateCrossProjectRunInputSchema>;

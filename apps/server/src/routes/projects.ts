@@ -8,7 +8,7 @@ import {
 } from '@testfed/shared';
 import { recordAuditEvent } from '../auth/audit.js';
 import { requirePermission } from '../auth/plugin.js';
-import { assertProjectAccess, getViewerProjectIds } from '../auth/projectAccess.js';
+import { assertProjectAccess, getAccessibleProjectIds } from '../auth/projectAccess.js';
 import type { DbHandle } from '../db/connection.js';
 import type { ProjectsTable } from '../db/types.js';
 import { recordTestItemRevision } from '../services/revisionService.js';
@@ -76,8 +76,8 @@ export async function registerProjectRoutes(
         query = query.where('is_archived', '=', 0);
       }
 
-      if (request.currentUser?.role === 'viewer') {
-        const allowedIds = await getViewerProjectIds(dbHandle.db, request.currentUser.id);
+      const allowedIds = await getAccessibleProjectIds(dbHandle.db, request.currentUser);
+      if (allowedIds !== null) {
         if (allowedIds.length === 0) {
           return reply.send({ projects: [] });
         }
@@ -465,7 +465,7 @@ export async function registerProjectRoutes(
         return reply.code(404).send({ error: 'Project not found' });
       }
 
-      const [members, viewers] = await Promise.all([
+      const [members, nonAdminUsers] = await Promise.all([
         dbHandle.db
           .selectFrom('project_members')
           .select('user_id')
@@ -474,20 +474,23 @@ export async function registerProjectRoutes(
         dbHandle.db
           .selectFrom('users')
           .select(['id', 'email', 'display_name', 'role', 'is_active'])
-          .where('role', '=', 'viewer')
+          .where('role', '!=', 'admin')
           .orderBy('display_name', 'asc')
           .execute(),
       ]);
 
+      const serializedUsers = nonAdminUsers.map((u) => ({
+        id: u.id,
+        email: u.email,
+        displayName: u.display_name,
+        role: u.role,
+        isActive: u.is_active === 1,
+      }));
+
       return reply.send({
         memberIds: members.map((m) => m.user_id),
-        viewers: viewers.map((v) => ({
-          id: v.id,
-          email: v.email,
-          displayName: v.display_name,
-          role: v.role,
-          isActive: v.is_active === 1,
-        })),
+        users: serializedUsers,
+        viewers: serializedUsers.filter((u) => u.role === 'viewer'),
       });
     },
   );

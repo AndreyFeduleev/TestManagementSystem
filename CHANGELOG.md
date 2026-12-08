@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+### Добавлено (Added — Навигация, кросс-проектные прогоны и изоляция отделов, Этап 5)
+- **Разделение верхнего меню и глобальные прогоны (`/runs`):**
+  - Верхнее меню в [`Layout.tsx`](apps/web/src/components/Layout.tsx) разделено на **`Проекты`**, **`Прогоны`** и **`Настройки`** (включая мобильную нижнюю панель).
+  - Добавлена страница [`AllRunsPage.tsx`](apps/web/src/pages/AllRunsPage.tsx) (`/runs`) со списком всех прогонов по доступным проектам, фильтрами (поиск, проект, статус `Все / Открытые / Закрытые`) и модалкой создания кросс-проектного прогона.
+  - На бэкенде добавлены эндпоинты `GET /api/v1/runs` и `POST /api/v1/runs` ([`runs.ts`](apps/server/src/routes/runs.ts), [`runsService.ts`](apps/server/src/services/runsService.ts), [`CreateCrossProjectRunInputSchema`](packages/shared/src/index.ts)).
+- **Изоляция доступа по отделам (`project_members`):**
+  - В [`projectAccess.ts`](apps/server/src/auth/projectAccess.ts) добавлена функция `getAccessibleProjectIds`: пользователи с ролями `tester` и `lead` без назначений по-прежнему видят все проекты, но при привязке к конкретным проектам в [`projects.ts`](apps/server/src/routes/projects.ts) изолируются в рамках своего отдела. Модалка доступа в [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) теперь отображает всех не-админ пользователей с их ролями.
+  - Добавлен автотест [`stage32-global-runs-dept-isolation.test.ts`](apps/server/tests/stage32-global-runs-dept-isolation.test.ts).
+
 ### Исправлено и улучшено (Fixed & Improved — Liquid Glass и мобильная адаптация)
 - **Палитра, кнопки и тени Liquid Glass:**
   - Переведены цвета акцента и семантических статусов в [`index.css`](apps/web/src/index.css) на спокойные приглушённые CSS-переменные (`--accent` `#3B68B8` / `#4F80D1`, `--semantic-green`, `--semantic-red`, `--semantic-amber`), что снижает нагрузку на зрение и подготавливает систему для будущих пресетов цветовой гаммы.

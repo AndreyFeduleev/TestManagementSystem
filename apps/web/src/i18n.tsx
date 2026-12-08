@@ -430,6 +430,15 @@ export const DICT = {
     projectAccessTitle: 'Доступ наблюдателей к проекту',
     projectAccessHint:
       'Выберите пользователей с ролью «Наблюдатель», которым будет открыт этот проект (только чтение и локальная песочница выполнения).',
+    projectAccessDeptHint:
+      'Участники с ролями «Лид» и «Тестировщик» без привязки видят все проекты; при назначении в конкретные проекты они изолируются в рамках своего отдела.',
+    allRunsTitle: 'Все прогоны',
+    allProjectsOption: 'Все проекты',
+    crossProjectRunBtn: 'Кросс-проектный прогон',
+    crossProjectRunTitle: 'Новый кросс-проектный прогон',
+    selectProjectsLabel: 'Проекты для прогона',
+    statusOpen: 'Открытые',
+    statusClosed: 'Закрытые',
     projectAccessNoViewers: 'В системе пока нет активных пользователей с ролью «Наблюдатель».',
     viewerNoProjectsTitle: 'Нет назначенных проектов',
     viewerNoProjectsHint:
@@ -1112,6 +1121,15 @@ export const DICT = {
     projectAccessTitle: 'Viewer Access to Project',
     projectAccessHint:
       'Select Viewer users who can open this project (read-only + local execution sandbox).',
+    projectAccessDeptHint:
+      'Lead and Tester users without project assignments see all projects; once assigned to specific projects, they are isolated to those department projects.',
+    allRunsTitle: 'All Test Runs',
+    allProjectsOption: 'All projects',
+    crossProjectRunBtn: 'Cross-project run',
+    crossProjectRunTitle: 'New Cross-Project Run',
+    selectProjectsLabel: 'Projects to include',
+    statusOpen: 'Open',
+    statusClosed: 'Closed',
     projectAccessNoViewers: 'No active Viewer users found in the system yet.',
     viewerNoProjectsTitle: 'No assigned projects',
     viewerNoProjectsHint:

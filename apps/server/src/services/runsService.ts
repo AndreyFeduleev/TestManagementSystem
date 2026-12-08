@@ -4,6 +4,7 @@ import {
   computeChecklistStatus,
   type AutomationAttachmentRecord,
   type BulkAssignRunItemsInput,
+  type CreateCrossProjectRunInput,
   type CreateRunInput,
   type Priority,
   type RerunFailedInput,
@@ -523,7 +524,30 @@ export async function createTestRun(
     throw new ServiceHttpError(400, 'No active test items selected for run');
   }
 
-  const snapshots = await buildSnapshotsMap(db, selectedItems);
+  return insertRunWithSnapshots(db, {
+    projectId,
+    title: input.title,
+    description: input.description ?? null,
+    environment: input.environment ?? null,
+    planId: input.planId ?? null,
+    actorUserId,
+    selectedItems,
+  });
+}
+
+async function insertRunWithSnapshots(
+  db: Kysely<Database>,
+  opts: {
+    projectId: string;
+    title: string;
+    description: string | null;
+    environment: string | null;
+    planId: string | null;
+    actorUserId: string | null;
+    selectedItems: TestItemsTable[];
+  },
+) {
+  const snapshots = await buildSnapshotsMap(db, opts.selectedItems);
   const runId = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -532,13 +556,13 @@ export async function createTestRun(
       .insertInto('test_runs')
       .values({
         id: runId,
-        project_id: projectId,
-        title: input.title,
-        description: input.description ?? null,
-        environment: input.environment ?? null,
+        project_id: opts.projectId,
+        title: opts.title,
+        description: opts.description,
+        environment: opts.environment,
         status: 'open',
-        plan_id: input.planId ?? null,
-        created_by: actorUserId,
+        plan_id: opts.planId,
+        created_by: opts.actorUserId,
         created_at: now,
         closed_at: null,
       })
@@ -547,7 +571,7 @@ export async function createTestRun(
     await trx
       .insertInto('run_items')
       .values(
-        selectedItems.map((item) => ({
+        opts.selectedItems.map((item) => ({
           id: crypto.randomUUID(),
           run_id: runId,
           test_item_id: item.id,
@@ -567,6 +591,52 @@ export async function createTestRun(
   });
 
   return getRunDetail(db, runId);
+}
+
+export async function createCrossProjectTestRun(
+  db: Kysely<Database>,
+  actorUserId: string | null,
+  input: CreateCrossProjectRunInput,
+) {
+  const uniqueProjectIds = Array.from(new Set(input.projectIds));
+  const projects = await db
+    .selectFrom('projects')
+    .select('id')
+    .where('id', 'in', uniqueProjectIds)
+    .execute();
+
+  if (projects.length !== uniqueProjectIds.length) {
+    throw new ServiceHttpError(404, 'One or more projects not found');
+  }
+
+  let query = db
+    .selectFrom('test_items')
+    .selectAll()
+    .where('project_id', 'in', uniqueProjectIds)
+    .where('deleted_at', 'is', null);
+
+  if (input.itemIds && input.itemIds.length > 0) {
+    query = query.where('id', 'in', input.itemIds);
+  }
+
+  const selectedItems = await query
+    .orderBy('position', 'asc')
+    .orderBy('created_at', 'asc')
+    .execute();
+
+  if (selectedItems.length === 0) {
+    throw new ServiceHttpError(400, 'No active test items selected for run');
+  }
+
+  return insertRunWithSnapshots(db, {
+    projectId: uniqueProjectIds[0]!,
+    title: input.title,
+    description: input.description ?? null,
+    environment: input.environment ?? null,
+    planId: null,
+    actorUserId,
+    selectedItems,
+  });
 }
 
 export async function rerunTestRun(

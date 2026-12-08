@@ -15,26 +15,37 @@ export async function getViewerProjectIds(
   return rows.map((r) => r.project_id);
 }
 
+/**
+ * Returns restricted list of project IDs accessible to `user`, or `null` when unrestricted.
+ * - `admin`: always unrestricted (`null`).
+ * - `viewer`: strict whitelist from `project_members` (empty array = zero projects).
+ * - `lead` / `tester`: if assigned to at least one project in `project_members`, restricted
+ *   to those projects (department isolation); if unassigned, unrestricted (`null`).
+ */
+export async function getAccessibleProjectIds(
+  db: Kysely<Database>,
+  user: PublicUser | null,
+): Promise<string[] | null> {
+  if (!user) {
+    throw new ServiceHttpError(401, 'Authentication required');
+  }
+  if (user.role === 'admin') {
+    return null;
+  }
+  const memberIds = await getViewerProjectIds(db, user.id);
+  if (user.role === 'viewer') {
+    return memberIds;
+  }
+  return memberIds.length > 0 ? memberIds : null;
+}
+
 export async function assertProjectAccess(
   db: Kysely<Database>,
   user: PublicUser | null,
   projectId: string,
 ): Promise<void> {
-  if (!user) {
-    throw new ServiceHttpError(401, 'Authentication required');
-  }
-  if (user.role !== 'viewer') {
-    return;
-  }
-
-  const membership = await db
-    .selectFrom('project_members')
-    .select('project_id')
-    .where('project_id', '=', projectId)
-    .where('user_id', '=', user.id)
-    .executeTakeFirst();
-
-  if (!membership) {
+  const allowedIds = await getAccessibleProjectIds(db, user);
+  if (allowedIds !== null && !allowedIds.includes(projectId)) {
     throw new ServiceHttpError(403, 'You do not have access to this project');
   }
 }

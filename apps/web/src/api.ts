@@ -5,6 +5,7 @@ import type {
   AuthProvidersResponse,
   CsvImportSummary,
   CsvPreviewResponse,
+  GlobalRunSummary,
   HealthResponse,
   IssueLink,
   IssueProvider,
@@ -248,9 +249,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getProjectMembers: (id: string) =>
-    apiFetch<{ memberIds: string[]; viewers: ProjectMemberOption[] }>(
-      `/api/v1/projects/${id}/members`,
-    ),
+    apiFetch<{
+      memberIds: string[];
+      users?: ProjectMemberOption[];
+      viewers: ProjectMemberOption[];
+    }>(`/api/v1/projects/${id}/members`),
   updateProjectMembers: (id: string, userIds: string[]) =>
     apiFetch<{ memberIds: string[] }>(`/api/v1/projects/${id}/members`, {
       method: 'PUT',
@@ -463,6 +466,25 @@ export const api = {
       body: JSON.stringify({ csvText, mode, ...options }),
     }),
 
+  listAllRuns: (filters?: { projectId?: string; status?: 'open' | 'closed' | ''; q?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.projectId) params.set('projectId', filters.projectId);
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.q) params.set('q', filters.q);
+    const qs = params.toString();
+    return apiFetch<{ runs: GlobalRunSummary[] }>(`/api/v1/runs${qs ? `?${qs}` : ''}`);
+  },
+  createCrossProjectRun: (payload: {
+    title: string;
+    description?: string | null;
+    environment?: string | null;
+    projectIds: string[];
+    itemIds?: string[];
+  }) =>
+    apiFetch<{ run: TestRun; items: RunItem[] }>('/api/v1/runs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   listRuns: (projectId: string) =>
     apiFetch<{ runs: TestRun[] }>(`/api/v1/projects/${projectId}/runs`),
   createRun: (

@@ -17,7 +17,7 @@ interface ProjectsPageProps {
 }
 
 export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
-  const { t, formatError } = useI18n();
+  const { t, tRole, formatError } = useI18n();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -189,7 +189,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     setNewViewerPassword('');
     try {
       const res = await api.getProjectMembers(p.id);
-      setViewersList(res.viewers);
+      setViewersList(res.users ?? res.viewers);
       setSelectedViewerIds(res.memberIds);
     } catch (err) {
       setMembersError(formatError(err));
@@ -626,7 +626,10 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
         {membersTarget && (
           <form onSubmit={handleMembersSave} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-600 dark:text-slate-400 flex-1">{t('projectAccessHint')}</p>
+              <div className="space-y-1 flex-1">
+                <p className="text-xs text-slate-600 dark:text-slate-400">{t('projectAccessHint')}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('projectAccessDeptHint')}</p>
+              </div>
               {can(user.role, 'users.manage') && (
                 <button
                   type="button"
@@ -760,6 +763,9 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
                           <span>{v.displayName}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--accent-tint)] text-[var(--accent)] text-[10px]">
+                            {tRole(v.role)}
+                          </span>
                           {v.isActive === false && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px]">
                               {t('viewerPendingBadge')}
