@@ -180,7 +180,7 @@ export function AllRunsPage({ user, onNavigate }: AllRunsPageProps) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent-text)] font-mono text-xs font-semibold">
                         {r.projectKey}
                       </span>
                       <span

@@ -284,7 +284,7 @@ export function RunsPage({ projectId, user, onNavigate }: RunsPageProps) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
+          <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent-text)] font-mono text-xs font-semibold">
             {project?.key ?? '...'}
           </span>
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">

@@ -6,7 +6,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral:
     'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   indigo:
-    'bg-[var(--accent-tint)] text-[var(--accent)] border-[var(--accent-border)]',
+    'bg-[var(--accent-tint)] text-[var(--accent-text)] border-[var(--accent-border)]',
   emerald:
     'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
   rose:

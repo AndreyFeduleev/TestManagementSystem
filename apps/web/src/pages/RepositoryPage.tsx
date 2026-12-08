@@ -781,7 +781,7 @@ export function RepositoryPage({
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent-text)] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
@@ -802,7 +802,7 @@ export function RepositoryPage({
             <Menu className="w-4 h-4" />
           </button>
           <div className="hidden md:flex items-center gap-2.5">
-            <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent-text)] font-mono text-xs font-semibold">
               {project?.key ?? '...'}
             </span>
             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -950,7 +950,7 @@ export function RepositoryPage({
           <button
             type="button"
             onClick={openQuickRunPrompt}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent)] text-xs sm:text-sm font-semibold hover:opacity-85 cursor-pointer md:ml-auto whitespace-nowrap transition-opacity"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent-text)] text-xs sm:text-sm font-semibold hover:opacity-85 cursor-pointer md:ml-auto whitespace-nowrap transition-opacity"
           >
             <Play className="w-3.5 h-3.5" />
             <span className="sm:hidden">{t('startRunShort')}</span>
@@ -1227,7 +1227,7 @@ export function RepositoryPage({
                     </span>
                   </label>
                   {selectedIds.length > 0 && (
-                    <span className="font-semibold text-[var(--accent)]">
+                    <span className="font-semibold text-[var(--accent-text)]">
                       {t('bulkSelectedCount')}: {selectedIds.length}
                     </span>
                   )}

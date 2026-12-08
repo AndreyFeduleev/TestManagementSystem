@@ -122,17 +122,17 @@ test.describe('Mobile & Tablet Runner MVP + Color Palettes', () => {
     // Verify Color Palette selector in header dropdown
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByRole('button', { name: 'Тема оформления' }).click();
-    await page.getByRole('menuitem', { name: 'Шалфей' }).click();
-    const paletteAfterSage = await page.evaluate(
+    await page.getByRole('menuitem', { name: 'Лаванда' }).click();
+    const paletteAfterLavender = await page.evaluate(
       () => document.documentElement.dataset.palette,
     );
-    expect(paletteAfterSage).toBe('sage');
+    expect(paletteAfterLavender).toBe('lavender');
 
     await page.getByRole('button', { name: 'Тема оформления' }).click();
-    await page.getByRole('menuitem', { name: 'Графит' }).click();
-    const paletteAfterGraphite = await page.evaluate(
+    await page.getByRole('menuitem', { name: 'Аква' }).click();
+    const paletteAfterAqua = await page.evaluate(
       () => document.documentElement.dataset.palette,
     );
-    expect(paletteAfterGraphite).toBe('graphite');
+    expect(paletteAfterAqua).toBe('aqua');
   });
 });

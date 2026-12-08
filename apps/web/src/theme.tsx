@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
-export type ThemePalette = 'blue' | 'sage' | 'graphite' | 'sand';
+export type ThemePalette = 'blue' | 'slate' | 'lavender' | 'aqua';
 
 interface ThemeContextValue {
   theme: ThemePreference;
@@ -32,7 +32,7 @@ function readStoredTheme(): ThemePreference {
 function readStoredPalette(): ThemePalette {
   try {
     const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
-    if (raw === 'blue' || raw === 'sage' || raw === 'graphite' || raw === 'sand') return raw;
+    if (raw === 'blue' || raw === 'slate' || raw === 'lavender' || raw === 'aqua') return raw;
   } catch {
     // Ignore storage errors
   }

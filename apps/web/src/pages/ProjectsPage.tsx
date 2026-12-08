@@ -402,7 +402,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent-text)] font-mono text-xs font-semibold">
                     {p.key}
                   </span>
                   <div className="flex items-center gap-1">
@@ -465,7 +465,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                     <div className="text-[11px] text-[var(--text-secondary)]">{t('checklistsCount')}</div>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-[var(--accent)]">{p.activeRunCount}</div>
+                    <div className="text-sm font-semibold text-[var(--accent-text)]">{p.activeRunCount}</div>
                     <div className="text-[11px] text-[var(--text-secondary)]">{t('activeRuns')}</div>
                   </div>
                 </div>
@@ -639,7 +639,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                     setAddViewerOpen((v) => !v);
                     setMembersError(null);
                   }}
-                  className="text-xs font-medium text-[var(--accent)] hover:opacity-80 shrink-0 cursor-pointer"
+                  className="text-xs font-medium text-[var(--accent-text)] hover:opacity-80 shrink-0 cursor-pointer"
                 >
                   {t('addViewerInlineBtn')}
                 </button>

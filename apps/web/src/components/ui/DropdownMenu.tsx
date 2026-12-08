@@ -37,7 +37,7 @@ export function DropdownMenuItem({
       className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs sm:text-sm outline-none select-none cursor-pointer transition-colors data-[disabled]:opacity-40 data-[disabled]:pointer-events-none ${
         destructive
           ? 'text-[var(--semantic-red)] data-[highlighted]:bg-rose-500/10'
-          : 'text-[var(--text-primary)] data-[highlighted]:bg-[var(--accent-tint)] data-[highlighted]:text-[var(--accent)]'
+          : 'text-[var(--text-primary)] data-[highlighted]:bg-[var(--accent-tint)] data-[highlighted]:text-[var(--accent-text)]'
       } ${className}`}
       {...props}
     />

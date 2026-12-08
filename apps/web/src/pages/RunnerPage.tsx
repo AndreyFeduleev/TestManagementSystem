@@ -813,7 +813,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent-text)] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
@@ -821,7 +821,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent-text)] cursor-pointer transition-colors"
         >
           {t('testRuns')}
         </button>
@@ -1098,7 +1098,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="font-mono text-xs font-semibold text-[var(--accent)]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent-text)]">
                   {it.snapshot.code}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -1153,7 +1153,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)]">
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent-text)]">
                     {selectedItem.snapshot.code}
                   </span>
                   <span
@@ -1243,7 +1243,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       }
                       selectItem(nextUntestedItem);
                     }}
-                    className="px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent)] text-xs font-semibold hover:opacity-85 cursor-pointer shrink-0 transition-opacity"
+                    className="px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent-text)] text-xs font-semibold hover:opacity-85 cursor-pointer shrink-0 transition-opacity"
                   >
                     <span className="sm:hidden">{t('nextShort')}</span>
                     <span className="hidden sm:inline">{t('nextUntested')}</span>

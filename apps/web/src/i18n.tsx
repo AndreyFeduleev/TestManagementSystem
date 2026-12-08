@@ -710,9 +710,9 @@ export const DICT = {
     themeSystem: 'Системная',
     paletteLabel: 'Цветовая гамма',
     paletteBlue: 'Синий',
-    paletteSage: 'Шалфей',
-    paletteGraphite: 'Графит',
-    paletteSand: 'Песок',
+    paletteSlate: 'Стальной',
+    paletteLavender: 'Лаванда',
+    paletteAqua: 'Аква',
   },
   en: {
     brand: 'Testfed',
@@ -1411,10 +1411,10 @@ export const DICT = {
     themeDark: 'Dark',
     themeSystem: 'System',
     paletteLabel: 'Color palette',
-    paletteBlue: 'Slate Blue',
-    paletteSage: 'Sage',
-    paletteGraphite: 'Graphite',
-    paletteSand: 'Warm Sand',
+    paletteBlue: 'Classic Blue',
+    paletteSlate: 'Slate Blue',
+    paletteLavender: 'Lavender',
+    paletteAqua: 'Aqua',
   },
 } as const;
 

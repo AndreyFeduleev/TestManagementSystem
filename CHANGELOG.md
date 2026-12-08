@@ -8,8 +8,9 @@
 ## [Unreleased]
 
 ### Добавлено и улучшено (Added & Improved — Палитры тем, Mattermost/Telegram и Mobile Runner MVP)
-- **Спокойные цветовые гаммы для светлой и тёмной темы ([`theme.tsx`](apps/web/src/theme.tsx), [`index.css`](apps/web/src/index.css), [`Layout.tsx`](apps/web/src/components/Layout.tsx)):**
-  - В меню выбора темы в хедере добавлены 4 приглушённые палитры: **`Синий`** (`blue`), **`Шалфей`** (`sage`), **`Графит`** (`graphite`) и **`Песок`** (`sand`), работающие и в светлом, и в тёмном режиме (сохраняются в `localStorage`).
+- **Спокойные цветовые гаммы в стиле Chrome для светлой и тёмной темы ([`theme.tsx`](apps/web/src/theme.tsx), [`index.css`](apps/web/src/index.css), [`Layout.tsx`](apps/web/src/components/Layout.tsx)):**
+  - В меню выбора темы в хедере добавлены 4 приглушённые палитры в стиле Chrome: **`Синий`** (`blue`), **`Стальной`** (`slate`), **`Лаванда`** (`lavender`) и **`Аква`** (`aqua`), работающие и в светлом, и в тёмном режиме (сохраняются в `localStorage`).
+  - Введены отдельные токены `--accent-text` и `--surface-header` для гарантированной читаемости акцентного текста на карточках и полупрозрачных бейджах; добавлен автотест проверки контрастности WCAG AA по всем 8 комбинациям ([`theme-contrast.spec.ts`](e2e/theme-contrast.spec.ts)).
 - **Уведомления в Mattermost и Telegram ([`automationAlertsService.ts`](apps/server/src/services/automationAlertsService.ts), [`SettingsPage.tsx`](apps/web/src/pages/SettingsPage.tsx)):**
   - Добавлен канал **`mattermost`** (`{ username: 'Testfed', text }`) в [`AutomationAlertChannelSchema`](packages/shared/src/index.ts), [`types.ts`](apps/web/src/types.ts) и настройки уведомлений с подсказками и плейсхолдерами для Telegram и Mattermost.
   - Добавлен интеграционный тест [`stage34-telegram-mattermost-alerts.test.ts`](apps/server/tests/stage34-telegram-mattermost-alerts.test.ts) с проверкой тестовой отправки, закрытия ручного прогона и падения CI-прогона.
