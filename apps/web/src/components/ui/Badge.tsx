@@ -6,7 +6,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral:
     'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   indigo:
-    'bg-[#007AFF]/12 text-[#007AFF] border-[#007AFF]/25 dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] dark:border-[#0A84FF]/30',
+    'bg-[var(--accent-tint)] text-[var(--accent)] border-[var(--accent-border)]',
   emerald:
     'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
   rose:
@@ -24,7 +24,7 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 export function Badge({ tone = 'neutral', className = '', ...props }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold leading-tight ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-semibold leading-tight ${TONE_CLASSES[tone]} ${className}`}
       {...props}
     />
   );

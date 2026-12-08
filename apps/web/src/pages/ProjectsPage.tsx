@@ -379,11 +379,11 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
           {projects.map((p) => (
             <Card
               key={p.id}
-              className="p-4 flex flex-col justify-between gap-4 hover:border-indigo-300 dark:hover:border-indigo-500/60 transition-colors"
+              className="p-4 flex flex-col justify-between gap-4 hover:border-[var(--accent-border)] transition-colors"
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-xs font-semibold">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
                     {p.key}
                   </span>
                   <div className="flex items-center gap-1">
@@ -436,48 +436,48 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
               </div>
 
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-2">
+                <div className="grid grid-cols-3 gap-2 text-center bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.07] rounded-xl p-2">
                   <div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{p.caseCount}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('casesCount')}</div>
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">{p.caseCount}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">{t('casesCount')}</div>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{p.checklistCount}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('checklistsCount')}</div>
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">{p.checklistCount}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">{t('checklistsCount')}</div>
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{p.activeRunCount}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('activeRuns')}</div>
+                    <div className="text-sm font-semibold text-[var(--accent)]">{p.activeRunCount}</div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">{t('activeRuns')}</div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <Button
                     size="sm"
                     variant="primary"
                     onClick={() => onNavigate(`/projects/${p.id}/repository`)}
-                    className="w-full"
+                    className="w-full !px-2 !gap-1"
                   >
                     <FolderKanban className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('repository')}</span>
+                    <span className="whitespace-nowrap">{t('repository')}</span>
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => onNavigate(`/projects/${p.id}/runs`)}
-                    className="w-full"
+                    className="w-full !px-2 !gap-1"
                   >
                     <Play className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('testRuns')}</span>
+                    <span className="whitespace-nowrap">{t('testRuns')}</span>
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => onNavigate(`/projects/${p.id}/dashboard`)}
-                    className="w-full"
+                    className="w-full !px-2 !gap-1"
                   >
                     <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('navDashboard')}</span>
+                    <span className="whitespace-nowrap">{t('navDashboard')}</span>
                   </Button>
                 </div>
               </div>

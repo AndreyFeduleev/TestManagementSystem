@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Исправлено и улучшено (Fixed & Improved — Liquid Glass и мобильная адаптация)
+- **Палитра, кнопки и тени Liquid Glass:**
+  - Переведены цвета акцента и семантических статусов в [`index.css`](apps/web/src/index.css) на спокойные приглушённые CSS-переменные (`--accent` `#3B68B8` / `#4F80D1`, `--semantic-green`, `--semantic-red`, `--semantic-amber`), что снижает нагрузку на зрение и подготавливает систему для будущих пресетов цветовой гаммы.
+  - В [`Button.tsx`](apps/web/src/components/ui/Button.tsx) и [`ProjectsPage.tsx`](apps/web/src/pages/ProjectsPage.tsx) уменьшено скругление (`rounded-[10px]` / `rounded-xl`) и убраны цветные светящиеся тени над кнопками «Библиотека» в светлой теме; подписи «Библиотека», «Прогоны», «Дашборд» на карточках проектов отображаются целиком без обрезки.
+  - В [`RunnerPage.tsx`](apps/web/src/pages/RunnerPage.tsx) кнопки статусов пунктов чек-листа переведены на перенос под текст на ширине планшета (`lg:flex-row`), чтобы текст пунктов оставался широким и читаемым на телефонах (`390px`) и планшетах (`768px`).
+
 ### Изменено (Changed — UI-дизайн, Этап 4)
 - **Единая дизайн-система Apple Liquid Glass на всех страницах:**
   - Убран временный переключатель `Apple UIKit / Liquid Glass` — **Apple Liquid Glass** сделан единым постоянным стилем оформления для всего приложения ([`index.css`](apps/web/src/index.css), [`theme.tsx`](apps/web/src/theme.tsx), [`Layout.tsx`](apps/web/src/components/Layout.tsx)).

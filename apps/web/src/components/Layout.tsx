@@ -60,9 +60,9 @@ export function Layout({
             <button
               type="button"
               onClick={() => onNavigate('/projects')}
-              className="flex items-center gap-2 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] hover:text-[#007AFF] dark:hover:text-[#0A84FF] transition-colors cursor-pointer"
+              className="flex items-center gap-2 font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-[10px] bg-[#007AFF] dark:bg-[#0A84FF] text-white flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,122,255,0.3)]">
+              <span className="w-8 h-8 rounded-[10px] bg-[var(--accent)] text-white flex items-center justify-center shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
                 <CheckSquare className="w-4 h-4" />
               </span>
               <span className="text-base tracking-tight">{t('brand')}</span>
@@ -73,10 +73,10 @@ export function Layout({
                 <button
                   type="button"
                   onClick={() => onNavigate('/projects')}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
                     isProjects
-                      ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-semibold'
-                      : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                      ? 'bg-[var(--accent-tint)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <FolderKanban className="w-4 h-4 shrink-0" />
@@ -85,10 +85,10 @@ export function Layout({
                 <button
                   type="button"
                   onClick={() => onNavigate('/settings')}
-                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
                     isSettings
-                      ? 'bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-semibold'
-                      : 'text-[#6E6E73] dark:text-[#98989D] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                      ? 'bg-[var(--accent-tint)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Settings className="w-4 h-4 shrink-0" />
@@ -150,7 +150,7 @@ export function Layout({
                         <Icon className="w-4 h-4" />
                         <span>{opt.label}</span>
                       </span>
-                      {theme === opt.id && <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF]" />}
+                      {theme === opt.id && <Check className="w-3.5 h-3.5 text-[var(--accent)]" />}
                     </DropdownMenuItem>
                   );
                 })}
@@ -180,7 +180,7 @@ export function Layout({
                     type="button"
                     onClick={onLogout}
                     title={t('logout')}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[#6E6E73] dark:text-[#98989D] hover:text-[#FF3B30] dark:hover:text-[#FF453A] hover:bg-[#FF3B30]/10 cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] border border-black/[0.08] dark:border-white/[0.10] bg-black/[0.03] dark:bg-white/[0.06] text-[var(--text-secondary)] hover:text-[var(--semantic-red)] hover:bg-rose-500/10 cursor-pointer transition-colors"
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
@@ -207,7 +207,7 @@ export function Layout({
             onClick={() => onNavigate('/projects')}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
               isProjects && !isRepoTab && !isRunsTab && !isAutomationTab
-                ? 'text-[#007AFF] dark:text-[#0A84FF]'
+                ? 'text-[var(--accent)]'
                 : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
             }`}
           >
@@ -221,7 +221,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/repository`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isRepoTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                  isRepoTab ? 'text-[var(--accent)]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <FolderOpen className="w-5 h-5" />
@@ -231,7 +231,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/runs`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isRunsTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                  isRunsTab ? 'text-[var(--accent)]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <Play className="w-5 h-5" />
@@ -241,7 +241,7 @@ export function Layout({
                 type="button"
                 onClick={() => onNavigate(`/projects/${activeProjectId}/automation`)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                  isAutomationTab ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+                  isAutomationTab ? 'text-[var(--accent)]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <Activity className="w-5 h-5" />
@@ -254,7 +254,7 @@ export function Layout({
             type="button"
             onClick={() => onNavigate('/settings')}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-              isSettings ? 'text-[#007AFF] dark:text-[#0A84FF]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
+              isSettings ? 'text-[var(--accent)]' : 'text-[#6E6E73] dark:text-[#98989D] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
             }`}
           >
             <Settings className="w-5 h-5" />

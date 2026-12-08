@@ -813,7 +813,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
@@ -821,7 +821,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
         <button
           type="button"
           onClick={() => onNavigate(`/projects/${run.projectId}/runs`)}
-          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
         >
           {t('testRuns')}
         </button>
@@ -931,15 +931,15 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
 
         <div className="w-full h-2 rounded-full bg-black/[0.06] dark:bg-white/[0.10] overflow-hidden flex">
           <div
-            className="bg-[#34C759] dark:bg-[#30D158]"
+            className="bg-[var(--semantic-green)]"
             style={{ width: `${(run.stats.passed / total) * 100}%` }}
           />
           <div
-            className="bg-[#FF3B30] dark:bg-[#FF453A]"
+            className="bg-[var(--semantic-red)]"
             style={{ width: `${(run.stats.failed / total) * 100}%` }}
           />
           <div
-            className="bg-[#FF9500] dark:bg-[#FF9F0A]"
+            className="bg-[var(--semantic-amber)]"
             style={{ width: `${(run.stats.blocked / total) * 100}%` }}
           />
           <div
@@ -1093,12 +1093,12 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
               }}
               className={`w-full text-left p-3 rounded-2xl border transition-colors cursor-pointer ${
                 selectedItem?.id === it.id
-                  ? 'bg-[#007AFF]/[0.09] dark:bg-[#0A84FF]/[0.15] border-[#007AFF]/50 dark:border-[#0A84FF]/60 shadow-[0_1px_2px_rgba(0,122,255,0.12)]'
+                  ? 'bg-[var(--accent-tint)] border-[var(--accent-border)]'
                   : 'bg-[var(--surface-card)] border-black/[0.08] dark:border-white/[0.10] hover:border-black/[0.18] dark:hover:border-white/[0.20]'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="font-mono text-xs font-semibold text-[#007AFF] dark:text-[#0A84FF]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent)]">
                   {it.snapshot.code}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -1153,7 +1153,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF]">
+                  <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)]">
                     {selectedItem.snapshot.code}
                   </span>
                   <span
@@ -1243,7 +1243,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       }
                       selectItem(nextUntestedItem);
                     }}
-                    className="px-3 py-1.5 rounded-[10px] border border-[#007AFF]/25 dark:border-[#0A84FF]/35 bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF] text-xs font-semibold hover:bg-[#007AFF]/20 dark:hover:bg-[#0A84FF]/28 cursor-pointer shrink-0 transition-colors"
+                    className="px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent)] text-xs font-semibold hover:opacity-85 cursor-pointer shrink-0 transition-opacity"
                   >
                     <span className="sm:hidden">{t('nextShort')}</span>
                     <span className="hidden sm:inline">{t('nextUntested')}</span>
@@ -1383,8 +1383,8 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                       onClick={() => updateStatus(selectedItem, st)}
                       className={`py-2.5 px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                         selectedItem.status === st
-                          ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF] border-transparent ' + STATUS_STYLE[st]
-                          : 'bg-[var(--surface-card)] border-black/[0.08] dark:border-white/[0.10] text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                          ? 'ring-2 ring-[var(--accent)] border-transparent ' + STATUS_STYLE[st]
+                          : 'bg-[var(--surface-card)] border-black/[0.08] dark:border-white/[0.10] text-[var(--text-primary)] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                       }`}
                     >
                       <span>{t(st)}</span>
@@ -1445,9 +1445,9 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                         key={ci.id}
                         data-checklist-idx={ciIdx}
                         onClick={() => setFocusedChecklistIdx(ciIdx)}
-                        className={`p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] border flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 transition-colors scroll-mt-24 scroll-mb-24 ${
+                        className={`p-3 rounded-xl bg-black/[0.025] dark:bg-white/[0.04] border flex flex-col lg:flex-row lg:items-start justify-between gap-2.5 transition-colors scroll-mt-24 scroll-mb-24 ${
                           isFocused
-                            ? 'ring-2 ring-[#007AFF] dark:ring-[#0A84FF] border-[#007AFF]/60 dark:border-[#0A84FF]/60'
+                            ? 'ring-2 ring-[var(--accent)] border-[var(--accent-border)]'
                             : 'border-black/[0.08] dark:border-white/[0.10]'
                         }`}
                       >

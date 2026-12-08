@@ -36,8 +36,8 @@ export function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs sm:text-sm outline-none select-none cursor-pointer transition-colors data-[disabled]:opacity-40 data-[disabled]:pointer-events-none ${
         destructive
-          ? 'text-[#FF3B30] dark:text-[#FF453A] data-[highlighted]:bg-[#FF3B30]/10 dark:data-[highlighted]:bg-[#FF453A]/15'
-          : 'text-[#1D1D1F] dark:text-[#F5F5F7] data-[highlighted]:bg-[#007AFF]/12 dark:data-[highlighted]:bg-[#0A84FF]/20 data-[highlighted]:text-[#007AFF] dark:data-[highlighted]:text-[#0A84FF]'
+          ? 'text-[var(--semantic-red)] data-[highlighted]:bg-rose-500/10'
+          : 'text-[var(--text-primary)] data-[highlighted]:bg-[var(--accent-tint)] data-[highlighted]:text-[var(--accent)]'
       } ${className}`}
       {...props}
     />

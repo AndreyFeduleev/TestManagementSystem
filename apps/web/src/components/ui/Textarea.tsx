@@ -33,7 +33,7 @@ export function AutoTextarea({
       value={value}
       onChange={onChange}
       style={{ minHeight: `${minHeightPx}px`, maxHeight: `${maxHeightPx}px` }}
-      className={`w-full resize-none overflow-y-auto rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white/70 dark:bg-[#1C1C1E]/70 backdrop-blur-md px-3 py-2 text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] dark:placeholder:text-[#8E8E93] focus:outline-none focus:ring-2 focus:ring-[#007AFF]/50 dark:focus:ring-[#0A84FF]/50 disabled:bg-black/[0.04] dark:disabled:bg-white/[0.04] disabled:text-[#86868B] dark:disabled:text-[#8E8E93] ${className}`}
+      className={`w-full resize-none overflow-y-auto rounded-xl border border-black/[0.10] dark:border-white/[0.12] bg-white/75 dark:bg-[#1C1C1E]/75 backdrop-blur-md px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40 disabled:bg-black/[0.04] dark:disabled:bg-white/[0.04] disabled:text-[var(--text-muted)] ${className}`}
       {...props}
     />
   );

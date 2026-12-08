@@ -781,7 +781,7 @@ export function RepositoryPage({
         <button
           type="button"
           onClick={() => onNavigate('/projects')}
-          className="hover:text-[#007AFF] dark:hover:text-[#0A84FF] cursor-pointer transition-colors"
+          className="hover:text-[var(--accent)] cursor-pointer transition-colors"
         >
           {t('projects')}
         </button>
@@ -802,7 +802,7 @@ export function RepositoryPage({
             <Menu className="w-4 h-4" />
           </button>
           <div className="hidden md:flex items-center gap-2.5">
-            <span className="px-2 py-0.5 rounded-md bg-[#007AFF]/12 text-[#007AFF] dark:bg-[#0A84FF]/18 dark:text-[#0A84FF] font-mono text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded-md bg-[var(--accent-tint)] text-[var(--accent)] font-mono text-xs font-semibold">
               {project?.key ?? '...'}
             </span>
             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -859,7 +859,7 @@ export function RepositoryPage({
               onClick={() =>
                 setEditorState({ open: true, kind: 'case', editing: null })
               }
-              className="whitespace-nowrap !bg-[#007AFF] hover:!bg-[#0066D6] dark:!bg-[#0A84FF] dark:hover:!bg-[#409CFF] !rounded-[10px] !shadow-[0_1px_2px_rgba(0,122,255,0.28)]"
+              className="whitespace-nowrap"
             >
               <span className="sm:hidden">{t('newCaseShort')}</span>
               <span className="hidden sm:inline">{t('newCase')}</span>
@@ -871,7 +871,7 @@ export function RepositoryPage({
               onClick={() =>
                 setEditorState({ open: true, kind: 'checklist', editing: null })
               }
-              className="whitespace-nowrap !bg-[#34C759] hover:!bg-[#2BB34D] dark:!bg-[#30D158] dark:hover:!bg-[#28B94C] !rounded-[10px]"
+              className="whitespace-nowrap"
             >
               <span className="sm:hidden">{t('newChecklistShort')}</span>
               <span className="hidden sm:inline">{t('newChecklist')}</span>
@@ -881,7 +881,7 @@ export function RepositoryPage({
               variant="secondary"
               size="sm"
               onClick={() => setCsvOpen(true)}
-              className="hidden md:inline-flex !rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
+              className="hidden md:inline-flex"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{t('importCsv')}</span>
@@ -895,7 +895,6 @@ export function RepositoryPage({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="!rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{t('exportBtn')}</span>
@@ -943,7 +942,7 @@ export function RepositoryPage({
           variant="secondary"
           size="sm"
           onClick={() => setSharedStepsOpen(true)}
-          className="hidden md:inline-flex whitespace-nowrap !rounded-[10px] !bg-black/[0.05] dark:!bg-white/[0.08] !text-[#1D1D1F] dark:!text-[#F5F5F7] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.14]"
+          className="hidden md:inline-flex whitespace-nowrap"
         >
           <span>{t('sharedStepsTitle')}</span>
         </Button>
@@ -951,7 +950,7 @@ export function RepositoryPage({
           <button
             type="button"
             onClick={openQuickRunPrompt}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#007AFF]/25 dark:border-[#0A84FF]/35 bg-[#007AFF]/12 dark:bg-[#0A84FF]/18 text-[#007AFF] dark:text-[#0A84FF] text-xs sm:text-sm font-semibold hover:bg-[#007AFF]/20 dark:hover:bg-[#0A84FF]/28 cursor-pointer md:ml-auto whitespace-nowrap transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-tint)] text-[var(--accent)] text-xs sm:text-sm font-semibold hover:opacity-85 cursor-pointer md:ml-auto whitespace-nowrap transition-opacity"
           >
             <Play className="w-3.5 h-3.5" />
             <span className="sm:hidden">{t('startRunShort')}</span>
@@ -1228,7 +1227,7 @@ export function RepositoryPage({
                     </span>
                   </label>
                   {selectedIds.length > 0 && (
-                    <span className="font-semibold text-[#007AFF] dark:text-[#0A84FF]">
+                    <span className="font-semibold text-[var(--accent)]">
                       {t('bulkSelectedCount')}: {selectedIds.length}
                     </span>
                   )}
@@ -1236,8 +1235,8 @@ export function RepositoryPage({
               )}
 
               {!trashMode && selectedIds.length > 0 && (
-                <div className="sticky top-16 z-20 p-2.5 rounded-2xl bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-md border border-[#007AFF]/30 dark:border-[#0A84FF]/40 shadow-sm flex flex-wrap items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#007AFF] dark:bg-[#0A84FF] text-white font-semibold">
+                <div className="sticky top-16 z-20 p-2.5 rounded-2xl bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-md border border-[var(--accent-border)] shadow-sm flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-[var(--accent)] text-white font-semibold">
                     {t('bulkSelectedCount')}: {selectedIds.length}
                   </span>
                   {canWrite && (
@@ -1341,7 +1340,7 @@ export function RepositoryPage({
                   }}
                   className={`uikit-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                     isChecked
-                      ? '!border-[#007AFF] dark:!border-[#0A84FF] !bg-[#007AFF]/[0.05] dark:!bg-[#0A84FF]/[0.10]'
+                      ? '!border-[var(--accent)] !bg-[var(--accent-tint)]'
                       : 'hover:!border-black/[0.16] dark:hover:!border-white/[0.18]'
                   }`}
                 >
