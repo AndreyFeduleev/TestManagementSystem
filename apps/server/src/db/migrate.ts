@@ -13,6 +13,8 @@ import * as m010 from './migrations/010_test_plans.js';
 import * as m011 from './migrations/011_github_ci_sync.js';
 import * as m012 from './migrations/012_comments_and_report_shares.js';
 import * as m013 from './migrations/013_shared_steps_custom_fields.js';
+import * as m014 from './migrations/014_ci_triggers.js';
+import * as m015 from './migrations/015_api_runner.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
@@ -29,6 +31,8 @@ const migrations: Record<string, Migration> = {
   '011_github_ci_sync': m011,
   '012_comments_and_report_shares': m012,
   '013_shared_steps_custom_fields': m013,
+  '014_ci_triggers': m014,
+  '015_api_runner': m015,
 };
 
 const staticProvider: MigrationProvider = {

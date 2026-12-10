@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { runApiChecksForRun } from '../services/apiRunnerService.js';
 import {
   BulkAssignRunItemsInputSchema,
   CreateCrossProjectRunInputSchema,
@@ -770,6 +772,29 @@ export async function registerRunRoutes(
         targetRunId,
       );
       return reply.send(comparison);
+    },
+  );
+
+  app.post<{ Params: { runId: string } }>(
+    '/api/v1/runs/:runId/execute-api-checks',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { runId } = request.params;
+      const body = z
+        .object({
+          environment: z.string().trim().min(1).max(64),
+          itemIds: z.array(z.string().trim().min(1)).max(500).optional(),
+        })
+        .parse(request.body);
+
+      const summary = await runApiChecksForRun(
+        dbHandle.db,
+        config!,
+        runId,
+        body.environment,
+        body.itemIds,
+      );
+      return reply.send(summary);
     },
   );
 }

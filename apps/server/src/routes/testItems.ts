@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import {
+  ApiSpecInputSchema,
+  getTestItemApiSpec,
+  upsertTestItemApiSpec,
+} from '../services/apiRunnerService.js';
 import { sql } from 'kysely';
 import {
   BulkItemsActionInputSchema,
@@ -744,6 +749,25 @@ export async function registerTestItemRoutes(
       });
 
       return reply.send({ affected: matchedIds.length });
+    },
+  );
+
+  app.get<{ Params: { itemId: string } }>(
+    '/api/v1/items/:itemId/api-spec',
+    { preHandler: requirePermission('items.read') },
+    async (request, reply) => {
+      const spec = await getTestItemApiSpec(dbHandle.db, request.params.itemId);
+      return reply.send({ apiSpec: spec });
+    },
+  );
+
+  app.put<{ Params: { itemId: string } }>(
+    '/api/v1/items/:itemId/api-spec',
+    { preHandler: requirePermission('items.write') },
+    async (request, reply) => {
+      const input = ApiSpecInputSchema.parse(request.body);
+      const spec = await upsertTestItemApiSpec(dbHandle.db, request.params.itemId, input);
+      return reply.send({ apiSpec: spec });
     },
   );
 }

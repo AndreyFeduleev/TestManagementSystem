@@ -75,4 +75,6 @@ curl -fsSL -X POST \
 | `POST /api/v1/runs/:id/shares` | Создание публичной read-only ссылки на HTML-отчёт (`/r/:token`) |
 | `GET /r/:token` | Публичный read-only HTML-отчёт прогона (без авторизации) |
 | `GET /api/v1/projects/:id/runs/compare?baseRunId=...&targetRunId=...` | Сравнение двух тест-прогонов (регрессии / исправления) |
+| `GET/PUT /api/v1/items/:itemId/api-spec` | Чтение и настройка встроенной HTTP-проверки (API Runner) для тест-кейса |
+| `POST /api/v1/runs/:runId/execute-api-checks` | Запуск встроенных API-проверок для прогона по выбранному окружению |
 | `GET /api/v1/backup/export` | Полный ZIP-бэкап БД и вложений (только `admin`) |

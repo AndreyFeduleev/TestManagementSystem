@@ -76,6 +76,28 @@ export interface SuitesTable {
   updated_at: string;
 }
 
+export interface TestItemApiSpecsTable {
+  item_id: string;
+  method: string;
+  path_or_url: string;
+  headers_json: string;
+  body: string | null;
+  expected_status: number;
+  expected_body_contains: string | null;
+  timeout_ms: number;
+  updated_at: string;
+}
+
+export interface ProjectEnvSecretsTable {
+  id: string;
+  project_id: string;
+  environment_name: string;
+  encrypted_headers: string;
+  headers_iv: string;
+  headers_auth_tag: string;
+  updated_at: string;
+}
+
 export interface TestItemsTable {
   id: string;
   project_id: string;
@@ -305,6 +327,8 @@ export interface AutomationAlertWebhooksTable {
 }
 
 export interface Database {
+  test_item_api_specs: TestItemApiSpecsTable;
+  project_env_secrets: ProjectEnvSecretsTable;
   users: UsersTable;
   sessions: SessionsTable;
   auth_tokens: AuthTokensTable;
@@ -330,10 +354,27 @@ export interface Database {
   automation_alert_webhooks: AutomationAlertWebhooksTable;
   test_plans: TestPlansTable;
   project_github_configs: ProjectGithubConfigsTable;
+  project_ci_trigger_configs: ProjectCiTriggerConfigsTable;
   test_item_comments: TestItemCommentsTable;
   run_report_shares: RunReportSharesTable;
   shared_steps: SharedStepsTable;
   project_custom_fields: ProjectCustomFieldsTable;
+}
+
+export interface ProjectCiTriggerConfigsTable {
+  project_id: string;
+  provider: 'gitlab' | 'github';
+  base_url: string | null;
+  repository: string;
+  workflow_id: string | null;
+  default_ref: string;
+  environments_json: string;
+  encrypted_token: string | null;
+  token_iv: string | null;
+  token_auth_tag: string | null;
+  updated_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface TestPlansTable {
@@ -405,5 +446,27 @@ export interface ProjectCustomFieldsTable {
   is_required: number;
   position: number;
   created_at: string;
+  updated_at: string;
+}
+
+export interface TestItemApiSpecsTable {
+  item_id: string;
+  method: string;
+  path_or_url: string;
+  headers_json: string;
+  body: string | null;
+  expected_status: number;
+  expected_body_contains: string | null;
+  timeout_ms: number;
+  updated_at: string;
+}
+
+export interface ProjectEnvSecretsTable {
+  id: string;
+  project_id: string;
+  environment_name: string;
+  encrypted_headers: string;
+  headers_iv: string;
+  headers_auth_tag: string;
   updated_at: string;
 }
