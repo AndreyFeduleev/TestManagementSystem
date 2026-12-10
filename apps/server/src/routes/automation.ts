@@ -33,6 +33,14 @@ import {
   getTestItemAutomationHistory,
 } from '../services/automationAnalyticsService.js';
 import {
+  CiTriggerConfigInputSchema,
+  CiTriggerRunInputSchema,
+  deleteCiTriggerConfig,
+  getCiTriggerConfig,
+  saveCiTriggerConfig,
+  triggerCiRun,
+} from '../services/ciTriggerService.js';
+import {
   createAutomationAlert,
   deleteAutomationAlert,
   dispatchAutomationAlerts,
@@ -529,6 +537,78 @@ export async function registerAutomationRoutes(
         fetchFn,
       });
       return reply.send(res);
+    },
+  );
+
+  // CI Trigger (GitLab CI & GitHub Actions)
+  app.get<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/ci-trigger',
+    { preHandler: requirePermission('runs.read') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const ciConfig = await getCiTriggerConfig(dbHandle.db, projectId);
+      return reply.send({ config: ciConfig });
+    },
+  );
+
+  app.put<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/ci-trigger',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = CiTriggerConfigInputSchema.parse(request.body);
+      const saved = await saveCiTriggerConfig(
+        dbHandle.db,
+        config,
+        projectId,
+        request.currentUser?.id ?? null,
+        input,
+      );
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'ci_trigger.configured',
+        entityType: 'project_ci_trigger_config',
+        entityId: projectId,
+        metadata: { provider: saved.provider, repository: saved.repository, hasToken: saved.hasToken },
+      });
+      return reply.send({ config: saved });
+    },
+  );
+
+  app.delete<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/ci-trigger',
+    { preHandler: requirePermission('integrations.manage') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      await deleteCiTriggerConfig(dbHandle.db, projectId);
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.post<{ Params: { projectId: string } }>(
+    '/api/v1/projects/:projectId/automation/ci-trigger/run',
+    { preHandler: requirePermission('runs.write') },
+    async (request, reply) => {
+      const { projectId } = request.params;
+      await assertProjectAccess(dbHandle.db, request.currentUser, projectId);
+      const input = CiTriggerRunInputSchema.parse(request.body);
+      const result = await triggerCiRun(dbHandle.db, config, projectId, input, fetchFn);
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'ci_trigger.run',
+        entityType: 'project_ci_trigger_config',
+        entityId: projectId,
+        metadata: {
+          provider: result.provider,
+          environment: result.environment,
+          ref: result.ref,
+          externalRunId: result.externalRunId,
+        },
+      });
+      return reply.send(result);
     },
   );
 }
