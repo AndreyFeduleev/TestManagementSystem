@@ -9,6 +9,7 @@ import type {
   HealthResponse,
   IssueLink,
   IssueProvider,
+  Permission,
   Project,
   ProjectIntegration,
   ProjectMemberOption,
@@ -230,6 +231,23 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   listAudit: (limit = 50) => apiFetch<{ events: AuditEvent[] }>(`/api/v1/audit?limit=${limit}`),
+  getRbacRoles: () =>
+    apiFetch<{ roles: Record<UserRole, Permission[]>; allPermissions: Permission[] }>(
+      '/api/v1/rbac/roles',
+    ),
+  updateRolePermissions: (role: UserRole, permissions: Permission[]) =>
+    apiFetch<{ role: UserRole; permissions: Permission[]; roles: Record<UserRole, Permission[]> }>(
+      `/api/v1/rbac/roles/${role}/permissions`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ permissions }),
+      },
+    ),
+  updateUserPermissions: (userId: string, payload: { allow: Permission[]; deny: Permission[] }) =>
+    apiFetch<{ user: PublicUser }>(`/api/v1/users/${userId}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 
   listProjects: () => apiFetch<{ projects: Project[] }>('/api/v1/projects'),
   getProject: (id: string) => apiFetch<{ project: Project }>(`/api/v1/projects/${id}`),

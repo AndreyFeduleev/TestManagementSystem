@@ -15,6 +15,7 @@ import * as m012 from './migrations/012_comments_and_report_shares.js';
 import * as m013 from './migrations/013_shared_steps_custom_fields.js';
 import * as m014 from './migrations/014_ci_triggers.js';
 import * as m015 from './migrations/015_api_runner.js';
+import * as m016 from './migrations/016_role_permissions.js';
 import type { Database } from './types.js';
 
 const migrations: Record<string, Migration> = {
@@ -33,6 +34,7 @@ const migrations: Record<string, Migration> = {
   '013_shared_steps_custom_fields': m013,
   '014_ci_triggers': m014,
   '015_api_runner': m015,
+  '016_role_permissions': m016,
 };
 
 const staticProvider: MigrationProvider = {

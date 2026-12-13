@@ -18,7 +18,7 @@ export function DropdownMenuContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
-        className={`z-[90] min-w-[180px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-white/70 dark:border-white/15 bg-white/88 dark:bg-[#1A1E2A]/90 backdrop-blur-2xl p-1 shadow-xl dark:shadow-black/50 ${className}`}
+        className={`z-[90] min-w-[180px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--text-primary)] backdrop-blur-2xl p-1 shadow-xl dark:shadow-black/50 ${className}`}
         {...props}
       >
         {children}
@@ -50,7 +50,7 @@ export function DropdownMenuSeparator({
 }: DropdownMenuPrimitive.DropdownMenuSeparatorProps) {
   return (
     <DropdownMenuPrimitive.Separator
-      className={`my-1 h-px bg-slate-100 dark:bg-slate-700 ${className}`}
+      className={`my-1 h-px bg-[var(--border-default)] ${className}`}
       {...props}
     />
   );

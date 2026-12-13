@@ -7,7 +7,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { Input } from '../components/ui/Input';
 import { AppSelect } from '../components/ui/Select';
 import { useI18n } from '../i18n';
-import type { GlobalRunSummary, Project, PublicUser } from '../types';
+import { can, type GlobalRunSummary, type Project, type PublicUser } from '../types';
 
 interface AllRunsPageProps {
   user: PublicUser;
@@ -16,7 +16,7 @@ interface AllRunsPageProps {
 
 export function AllRunsPage({ user, onNavigate }: AllRunsPageProps) {
   const { t } = useI18n();
-  const canWrite = user.role !== 'viewer';
+  const canWrite = can(user, 'runs.write');
 
   const [runs, setRuns] = useState<GlobalRunSummary[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);

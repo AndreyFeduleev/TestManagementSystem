@@ -118,9 +118,9 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
     }
   };
 
-  const canManage = can(user.role, 'projects.manage');
-  const canEdit = can(user.role, 'projects.edit');
-  const canDelete = can(user.role, 'projects.delete');
+  const canManage = can(user, 'projects.manage');
+  const canEdit = can(user, 'projects.edit');
+  const canDelete = can(user, 'projects.delete');
 
   const openEditModal = (p: Project) => {
     setEditTarget(p);
@@ -631,7 +631,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                 <p className="text-xs text-slate-600 dark:text-slate-400">{t('projectAccessHint')}</p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">{t('projectAccessDeptHint')}</p>
               </div>
-              {(can(user.role, 'users.manage') || user.role === 'lead') && (
+              {(can(user, 'users.manage') || user.role === 'lead') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -660,7 +660,7 @@ export function ProjectsPage({ user, onNavigate }: ProjectsPageProps) {
                   >
                     {t('inviteModeTab')}
                   </button>
-                  {can(user.role, 'users.manage') && (
+                  {can(user, 'users.manage') && (
                     <button
                       type="button"
                       onClick={() => setAddViewerMode('manual')}

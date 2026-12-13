@@ -422,27 +422,27 @@ export function ItemEditorModal({
         if (e.target === e.currentTarget && !restoreTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-slate-900 sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full h-full flex flex-col overflow-hidden">
-        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900">
-          <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">{modalTitle}</h2>
+      <div className="bg-[var(--surface-elevated)] text-[var(--text-primary)] backdrop-blur-2xl sm:rounded-2xl shadow-2xl border border-[var(--border-default)] w-full h-full flex flex-col overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-[var(--border-default)] flex items-center justify-between shrink-0 bg-[var(--surface-subtle)]">
+          <h2 className="text-base sm:text-lg font-semibold text-[var(--text-primary)]">{modalTitle}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+            className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {editingItem && (
-          <div className="px-4 sm:px-6 pt-2.5 border-b border-slate-200 dark:border-slate-800 flex gap-2 bg-slate-50/70 dark:bg-slate-900/80">
+          <div className="px-4 sm:px-6 pt-2.5 border-b border-[var(--border-default)] flex gap-2 bg-[var(--surface-subtle)]">
             <button
               type="button"
               onClick={() => handleTabSwitch('editor')}
               className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 cursor-pointer ${
                 activeTab === 'editor'
-                  ? 'border-indigo-600 dark:border-indigo-400 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'border-[var(--accent)] text-[var(--accent-text)] bg-[var(--surface-elevated)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t('tabEditor')}
@@ -452,8 +452,8 @@ export function ItemEditorModal({
               onClick={() => handleTabSwitch('history')}
               className={`px-3 py-1.5 text-xs font-medium rounded-t-md border-b-2 cursor-pointer inline-flex items-center gap-1.5 ${
                 activeTab === 'history'
-                  ? 'border-indigo-600 dark:border-indigo-400 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'border-[var(--accent)] text-[var(--accent-text)] bg-[var(--surface-elevated)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <History className="w-3.5 h-3.5" />
@@ -786,7 +786,7 @@ export function ItemEditorModal({
                       onClick={() =>
                         setSteps([...steps, { action: '', expectedResult: '', sharedStepId: null }])
                       }
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 cursor-pointer flex items-center gap-1"
+                      className="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer flex items-center gap-1"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       {t('addStep')}
@@ -839,7 +839,7 @@ export function ItemEditorModal({
                       <span>#{idx + 1}</span>
                     </div>
                     {step.sharedStepId ? (
-                      <div className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200">
+                      <div className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--accent-tint)] border border-[var(--accent-border)] text-xs text-[var(--accent-text)]">
                         <Layers className="w-3.5 h-3.5 shrink-0" />
                         <span className="font-semibold">{t('sharedStepBadge')}:</span>
                         <span className="truncate">{step.action}</span>
@@ -1160,7 +1160,7 @@ export function ItemEditorModal({
           </div>
           </div>
 
-          <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/90 flex justify-end gap-2 shrink-0">
+          <div className="px-4 sm:px-6 py-3 border-t border-[var(--border-default)] bg-[var(--surface-subtle)] flex justify-end gap-2 shrink-0">
             {editingItem && onDelete && (
               <Button
                 type="button"

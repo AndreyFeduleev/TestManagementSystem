@@ -7,6 +7,7 @@ import type { DbHandle } from '../db/connection.js';
 import type { UsersTable } from '../db/types.js';
 import { LOCAL_ADMIN_EMAIL } from './bootstrap.js';
 import { hashSessionToken } from './password.js';
+import { enrichPublicUser } from './rbac.js';
 
 export const SESSION_COOKIE_NAME = 'testfed_session';
 
@@ -37,12 +38,18 @@ export async function requireAuth(
   }
 }
 
+export function userHasPermission(user: PublicUser, permission: Permission): boolean {
+  if (user.role === 'admin') return true;
+  if (user.permissions) return user.permissions.includes(permission);
+  return hasPermission(user.role, permission);
+}
+
 export function requirePermission(permission: Permission) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (!request.currentUser) {
       return reply.code(401).send({ error: 'Authentication required' });
     }
-    if (!hasPermission(request.currentUser.role, permission)) {
+    if (!userHasPermission(request.currentUser, permission)) {
       return reply.code(403).send({ error: 'Forbidden' });
     }
   };
@@ -83,7 +90,7 @@ export async function registerAuthPlugin(
         .executeTakeFirst();
 
       if (localUser) {
-        request.currentUser = toPublicUser(localUser);
+        request.currentUser = await enrichPublicUser(dbHandle.db, localUser);
       }
       return;
     }
@@ -121,7 +128,7 @@ export async function registerAuthPlugin(
       return;
     }
 
-    request.currentUser = toPublicUser(userRow);
+    request.currentUser = await enrichPublicUser(dbHandle.db, userRow);
     request.sessionId = sessionRow.id;
   });
 

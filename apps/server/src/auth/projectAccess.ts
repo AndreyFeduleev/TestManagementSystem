@@ -7,6 +7,11 @@ import {
 } from '@testfed/shared';
 import type { Database } from '../db/types.js';
 import { ServiceHttpError } from '../services/repositoryService.js';
+import {
+  computeEffectivePermissions,
+  getPermissionsForRole,
+  getUserPermissionOverridesMap,
+} from './rbac.js';
 
 export interface ProjectAccessOptions {
   strictMembership?: boolean;
@@ -109,8 +114,40 @@ export async function assertProjectPermission(
   permission: Permission,
   opts?: ProjectAccessOptions,
 ): Promise<void> {
-  const effectiveRole = await getEffectiveProjectRole(db, user, projectId, opts);
-  if (!hasPermission(effectiveRole, permission)) {
+  if (!user) {
+    throw new ServiceHttpError(401, 'Authentication required');
+  }
+  if (user.role === 'admin') {
+    return;
+  }
+
+  const row = await db
+    .selectFrom('project_members')
+    .select('role')
+    .where('project_id', '=', projectId)
+    .where('user_id', '=', user.id)
+    .executeTakeFirst();
+
+  if (!row) {
+    await assertProjectAccess(db, user, projectId, opts);
+    const allowed = user.permissions
+      ? user.permissions.includes(permission)
+      : hasPermission(user.role, permission);
+    if (!allowed) {
+      throw new ServiceHttpError(403, 'Insufficient permissions for this project');
+    }
+    return;
+  }
+
+  const rolePerms = await getPermissionsForRole(db, row.role);
+  const overridesMap = await getUserPermissionOverridesMap(db, [user.id]);
+  const rawOverrides = overridesMap.get(user.id);
+  const effectiveOverrides =
+    row.role === 'viewer' && rawOverrides
+      ? { allow: [], deny: rawOverrides.deny }
+      : rawOverrides;
+  const effectivePerms = computeEffectivePermissions(row.role, rolePerms, effectiveOverrides);
+  if (!effectivePerms.includes(permission)) {
     throw new ServiceHttpError(403, 'Insufficient permissions for this project');
   }
 }

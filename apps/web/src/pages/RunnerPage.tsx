@@ -88,7 +88,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
   const [focusedChecklistIdx, setFocusedChecklistIdx] = useState(-1);
 
-  const canWrite = can(user.role, 'runs.write');
+  const canWrite = can(user, 'runs.write');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -915,7 +915,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
                 <span className="hidden sm:inline">{t('shareReportBtn')}</span>
               </button>
             )}
-            {can(user.role, 'runs.manage') && (
+            {can(user, 'runs.manage') && (
               <button
                 type="button"
                 onClick={toggleRunStatus}
@@ -2452,7 +2452,7 @@ export function RunnerPage({ runId, user, onNavigate }: RunnerPageProps) {
           onClick={() => setAutoLightboxUrl(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-4xl max-h-[90vh] overflow-auto p-3 space-y-2"
+            className="bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl max-w-4xl max-h-[90vh] overflow-auto p-3 space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">

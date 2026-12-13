@@ -46,19 +46,23 @@ export const HealthResponseSchema = z.object({
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
-export type Permission =
-  | 'users.manage'
-  | 'projects.manage'
-  | 'projects.edit'
-  | 'projects.delete'
-  | 'integrations.manage'
-  | 'items.write'
-  | 'items.purge'
-  | 'runs.write'
-  | 'runs.manage'
-  | 'items.read'
-  | 'runs.read'
-  | 'export.csv';
+export const ALL_PERMISSIONS = [
+  'users.manage',
+  'projects.manage',
+  'projects.edit',
+  'projects.delete',
+  'integrations.manage',
+  'items.write',
+  'items.purge',
+  'runs.write',
+  'runs.manage',
+  'items.read',
+  'runs.read',
+  'export.csv',
+] as const;
+
+export const PermissionSchema = z.enum(ALL_PERMISSIONS);
+export type Permission = z.infer<typeof PermissionSchema>;
 
 export const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'users.manage': ['admin'],
@@ -79,6 +83,16 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
   return ROLE_PERMISSIONS[permission].includes(role);
 }
 
+export function getDefaultPermissionsForRole(role: UserRole): Permission[] {
+  return ALL_PERMISSIONS.filter((p) => ROLE_PERMISSIONS[p].includes(role));
+}
+
+export const UserPermissionOverridesSchema = z.object({
+  allow: z.array(PermissionSchema),
+  deny: z.array(PermissionSchema),
+});
+export type UserPermissionOverrides = z.infer<typeof UserPermissionOverridesSchema>;
+
 export const PublicUserSchema = z.object({
   id: z.string(),
   email: z.string().email(),
@@ -86,8 +100,21 @@ export const PublicUserSchema = z.object({
   role: UserRoleSchema,
   isActive: z.boolean(),
   createdAt: z.string(),
+  permissions: z.array(PermissionSchema).optional(),
+  permissionOverrides: UserPermissionOverridesSchema.optional(),
 });
 export type PublicUser = z.infer<typeof PublicUserSchema>;
+
+export const UpdateRolePermissionsInputSchema = z.object({
+  permissions: z.array(PermissionSchema).max(50),
+});
+export type UpdateRolePermissionsInput = z.infer<typeof UpdateRolePermissionsInputSchema>;
+
+export const UpdateUserPermissionsInputSchema = z.object({
+  allow: z.array(PermissionSchema).max(50),
+  deny: z.array(PermissionSchema).max(50),
+});
+export type UpdateUserPermissionsInput = z.infer<typeof UpdateUserPermissionsInputSchema>;
 
 export const AuthMeResponseSchema = z.object({
   authMode: AuthModeSchema,

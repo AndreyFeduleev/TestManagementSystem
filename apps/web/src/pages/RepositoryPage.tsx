@@ -129,9 +129,9 @@ export function RepositoryPage({
     | null
   >(null);
 
-  const canWrite = can(user.role, 'items.write');
-  const canPurge = can(user.role, 'items.purge');
-  const canRun = can(user.role, 'runs.write');
+  const canWrite = can(user, 'items.write');
+  const canPurge = can(user, 'items.purge');
+  const canRun = can(user, 'runs.write');
 
   useEffect(() => {
     setSelectedIds([]);
@@ -967,7 +967,7 @@ export function RepositoryPage({
 
         {mobileDrawerOpen && (
           <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 h-full p-4 shadow-xl overflow-y-auto">
+            <div className="w-72 bg-[var(--surface-elevated)] text-[var(--text-primary)] border-r border-[var(--border-default)] h-full p-4 shadow-xl overflow-y-auto">
               <div className="flex justify-end mb-2">
                 <button
                   type="button"
@@ -1235,7 +1235,7 @@ export function RepositoryPage({
               )}
 
               {!trashMode && selectedIds.length > 0 && (
-                <div className="sticky top-16 z-20 p-2.5 rounded-2xl bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-md border border-[var(--accent-border)] shadow-sm flex flex-wrap items-center gap-2 text-xs">
+                <div className="sticky top-16 z-20 p-2.5 rounded-2xl bg-[var(--surface-elevated)] backdrop-blur-md border border-[var(--accent-border)] shadow-sm flex flex-wrap items-center gap-2 text-xs">
                   <span className="px-2.5 py-1 rounded-lg bg-[var(--accent)] text-white font-semibold">
                     {t('bulkSelectedCount')}: {selectedIds.length}
                   </span>
@@ -1288,7 +1288,7 @@ export function RepositoryPage({
                       type="button"
                       disabled={bulkBusy}
                       onClick={openBulkRunPrompt}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--accent)] text-white font-medium hover:bg-[var(--accent-hover)] cursor-pointer"
                     >
                       <Play className="w-3 h-3" />
                       <span>{t('bulkStartRun')}</span>

@@ -144,7 +144,7 @@ export function AuthPage({
     return (
       <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
             <CheckSquare className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -220,7 +220,7 @@ export function AuthPage({
     return (
       <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -266,7 +266,7 @@ export function AuthPage({
   return (
     <Card className="max-w-md mx-auto mt-10 p-6 space-y-5 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
           <CheckSquare className="w-5 h-5" />
         </div>
         <div className="min-w-0">
@@ -384,7 +384,7 @@ export function AuthPage({
                 setInfoMessage(null);
                 setView('forgot');
               }}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
+              className="text-xs text-[var(--accent-text)] hover:underline cursor-pointer"
             >
               {t('forgotPasswordLink')}
             </button>
@@ -401,9 +401,9 @@ export function AuthPage({
           </div>
           <a
             href="/api/v1/auth/oidc/login"
-            className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl border border-[var(--border-default)] bg-[var(--surface-card)] text-[var(--text-primary)] text-sm font-medium hover:bg-[var(--surface-elevated)] flex items-center justify-center gap-2 transition-colors"
           >
-            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <KeyRound className="w-4 h-4 text-[var(--accent-text)]" />
             <span>
               {t('ssoSignInWith')} {providers.oidc.label}
             </span>

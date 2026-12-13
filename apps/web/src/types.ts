@@ -8,19 +8,22 @@ export type RunStatus = 'open' | 'closed';
 export type RunItemStatus = 'untested' | 'passed' | 'failed' | 'blocked' | 'skipped';
 export type IssueProvider = 'youtrack' | 'jira' | 'redmine' | 'generic';
 
-export type Permission =
-  | 'users.manage'
-  | 'projects.manage'
-  | 'projects.edit'
-  | 'projects.delete'
-  | 'integrations.manage'
-  | 'items.write'
-  | 'items.purge'
-  | 'runs.write'
-  | 'runs.manage'
-  | 'items.read'
-  | 'runs.read'
-  | 'export.csv';
+export const ALL_PERMISSIONS = [
+  'users.manage',
+  'projects.manage',
+  'projects.edit',
+  'projects.delete',
+  'integrations.manage',
+  'items.write',
+  'items.purge',
+  'runs.write',
+  'runs.manage',
+  'items.read',
+  'runs.read',
+  'export.csv',
+] as const;
+
+export type Permission = (typeof ALL_PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'users.manage': ['admin'],
@@ -37,9 +40,24 @@ const ROLE_PERMISSIONS: Record<Permission, readonly UserRole[]> = {
   'export.csv': ['admin', 'lead', 'tester', 'viewer'],
 };
 
-export function can(role: UserRole | undefined, permission: Permission): boolean {
-  if (!role) return false;
-  return ROLE_PERMISSIONS[permission].includes(role);
+export interface UserPermissionOverrides {
+  allow: Permission[];
+  deny: Permission[];
+}
+
+export function can(
+  subject: UserRole | Pick<PublicUser, 'role' | 'permissions'> | null | undefined,
+  permission: Permission,
+): boolean {
+  if (!subject) return false;
+  if (typeof subject === 'string') {
+    return ROLE_PERMISSIONS[permission].includes(subject);
+  }
+  if (subject.role === 'admin') return true;
+  if (subject.permissions) {
+    return subject.permissions.includes(permission);
+  }
+  return ROLE_PERMISSIONS[permission].includes(subject.role);
 }
 
 export interface PublicUser {
@@ -49,6 +67,8 @@ export interface PublicUser {
   role: UserRole;
   isActive: boolean;
   createdAt: string;
+  permissions?: Permission[];
+  permissionOverrides?: UserPermissionOverrides;
 }
 
 export interface AuthMeResponse {

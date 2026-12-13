@@ -6,6 +6,7 @@ import type {
   AutomationStatus,
   CiProvider,
   IssueProvider,
+  Permission,
   Priority,
   RunItemStatus,
   RunResultSource,
@@ -359,6 +360,22 @@ export interface Database {
   run_report_shares: RunReportSharesTable;
   shared_steps: SharedStepsTable;
   project_custom_fields: ProjectCustomFieldsTable;
+  role_permissions: RolePermissionsTable;
+  user_permission_overrides: UserPermissionOverridesTable;
+}
+
+export interface RolePermissionsTable {
+  role: UserRole;
+  permission: Permission;
+  granted: number;
+  updated_at: string;
+}
+
+export interface UserPermissionOverridesTable {
+  user_id: string;
+  permission: Permission;
+  effect: 'allow' | 'deny';
+  updated_at: string;
 }
 
 export interface ProjectCiTriggerConfigsTable {

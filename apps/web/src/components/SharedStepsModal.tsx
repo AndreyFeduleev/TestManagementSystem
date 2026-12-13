@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Edit2, Layers, Plus, Trash2 } from 'lucide-react';
+import { Edit2, Info, Layers, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import type { SharedStepEntry, SharedStepSummary } from '../types';
@@ -52,6 +52,22 @@ export function SharedStepsModal({
     setFormOpen(true);
   };
 
+  const startFromExample = () => {
+    setEditingId(null);
+    setTitle(t('sharedStepsExampleTitle'));
+    setSteps([
+      {
+        action: t('sharedStepsExampleStep1Action'),
+        expectedResult: t('sharedStepsExampleStep1Expected'),
+      },
+      {
+        action: t('sharedStepsExampleStep2Action'),
+        expectedResult: t('sharedStepsExampleStep2Expected'),
+      },
+    ]);
+    setFormOpen(true);
+  };
+
   const startEdit = (item: SharedStepSummary) => {
     setEditingId(item.id);
     setTitle(item.title);
@@ -94,21 +110,46 @@ export function SharedStepsModal({
       open={open}
       onOpenChange={onOpenChange}
       title={t('sharedStepsTitle')}
+      maxWidthClass="max-w-lg"
     >
       <div className="space-y-4">
+        {!formOpen && (
+          <div className="p-3 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-tint)] text-xs space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--accent-text)]">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('sharedStepsGuideTitle')}</span>
+            </div>
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              {t('sharedStepsGuideText')}
+            </p>
+          </div>
+        )}
+
         {!formOpen && canWrite && (
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="primary" onClick={startNew}>
-              <Plus className="w-3.5 h-3.5" />
+          <div className={list.length === 0 ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : ''}>
+            <Button type="button" size="md" variant="primary" className="w-full" onClick={startNew}>
+              <Plus className="w-4 h-4" />
               <span>{t('sharedStepNewBtn')}</span>
             </Button>
+            {list.length === 0 && (
+              <Button
+                type="button"
+                size="md"
+                variant="outline"
+                className="w-full"
+                onClick={startFromExample}
+              >
+                <Sparkles className="w-4 h-4 text-[var(--accent-text)]" />
+                <span>{t('sharedStepsExampleBtn')}</span>
+              </Button>
+            )}
           </div>
         )}
 
         {formOpen ? (
           <form onSubmit={handleSave} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 {t('sharedStepTitleLabel')} *
               </label>
               <Input
@@ -124,9 +165,9 @@ export function SharedStepsModal({
               {steps.map((s, idx) => (
                 <div
                   key={idx}
-                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row gap-2 items-center"
+                  className="p-2 rounded-lg border border-[var(--border-default)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row gap-2 items-center"
                 >
-                  <span className="text-xs font-mono text-slate-400 w-6 shrink-0">#{idx + 1}</span>
+                  <span className="text-xs font-mono text-[var(--text-muted)] w-6 shrink-0">#{idx + 1}</span>
                   <Input
                     uiSize="sm"
                     placeholder={t('action')}
@@ -151,7 +192,7 @@ export function SharedStepsModal({
                     <button
                       type="button"
                       onClick={() => setSteps(steps.filter((_, i) => i !== idx))}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--semantic-red)] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -161,14 +202,14 @@ export function SharedStepsModal({
               <button
                 type="button"
                 onClick={() => setSteps([...steps, { action: '', expectedResult: '' }])}
-                className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-medium text-[var(--accent-text)] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('addStep')}</span>
               </button>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-default)]">
               <Button
                 type="button"
                 size="sm"
@@ -183,9 +224,9 @@ export function SharedStepsModal({
             </div>
           </form>
         ) : loading ? (
-          <div className="text-xs text-slate-500 py-4 text-center">{t('loading')}</div>
+          <div className="text-xs text-[var(--text-muted)] py-4 text-center">{t('loading')}</div>
         ) : list.length === 0 ? (
-          <div className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+          <div className="text-xs text-[var(--text-muted)] py-3 text-center">
             {t('sharedStepsEmpty')}
           </div>
         ) : (
@@ -193,13 +234,13 @@ export function SharedStepsModal({
             {list.map((item) => (
               <div
                 key={item.id}
-                className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-1.5"
+                className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-semibold text-sm text-slate-900 dark:text-slate-100">
-                    <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <div className="flex items-center gap-1.5 font-semibold text-sm text-[var(--text-primary)]">
+                    <Layers className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
                     <span>{item.title}</span>
-                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-normal text-[var(--text-muted)]">
                       ({item.steps.length})
                     </span>
                   </div>
@@ -224,7 +265,7 @@ export function SharedStepsModal({
                     </div>
                   )}
                 </div>
-                <ol className="list-decimal list-inside text-xs text-slate-600 dark:text-slate-300 space-y-0.5 pl-1">
+                <ol className="list-decimal list-inside text-xs text-[var(--text-secondary)] space-y-0.5 pl-1">
                   {item.steps.map((s, idx) => (
                     <li key={idx} className="truncate">
                       {s.action}

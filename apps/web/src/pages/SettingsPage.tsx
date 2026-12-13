@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserPlus } from 'lucide-react';
+import { Bell, Check, Copy, Download, FolderKanban, KeyRound, Link2, Mail, PlugZap, Shield, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { AppSelect, Button, Card, Input } from '../components/ui';
-import { useI18n } from '../i18n';
+import { AppSelect, Button, Card, Dialog, Input } from '../components/ui';
+import { useI18n, type TranslationKey } from '../i18n';
 import {
+  ALL_PERMISSIONS,
   can,
   type AuditEvent,
   type AutomationAlertChannel,
   type AutomationAlertWebhookSummary,
   type CustomFieldType,
   type HealthResponse,
+  type Permission,
   type Project,
   type ProjectApiTokenSummary,
   type ProjectCustomField,
@@ -89,8 +91,16 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
   const [cfOptions, setCfOptions] = useState('');
   const [cfSaving, setCfSaving] = useState(false);
 
-  const isAdmin = can(user.role, 'users.manage');
-  const canManageIntegrations = can(user.role, 'integrations.manage');
+  const [rolePermissionsMap, setRolePermissionsMap] = useState<Record<UserRole, Permission[]> | null>(null);
+  const [rbacSavingRole, setRbacSavingRole] = useState<UserRole | null>(null);
+  const [rbacFeedback, setRbacFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editingPermsUser, setEditingPermsUser] = useState<PublicUser | null>(null);
+  const [permAllowDraft, setPermAllowDraft] = useState<Permission[]>([]);
+  const [permDenyDraft, setPermDenyDraft] = useState<Permission[]>([]);
+  const [savingUserPerms, setSavingUserPerms] = useState(false);
+
+  const isAdmin = can(user, 'users.manage');
+  const canManageIntegrations = can(user, 'integrations.manage');
 
   const loadIntegrations = useCallback(async (pid: string) => {
     if (!pid) {
@@ -154,10 +164,17 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
     setSelectedProjectId((prev) => prev || pRes.projects[0]?.id || '');
 
     if (isAdmin) {
-      const [uRes, aRes] = await Promise.all([api.listUsers(), api.listAudit(50)]);
+      const [uRes, aRes, rbacRes] = await Promise.all([
+        api.listUsers(),
+        api.listAudit(50),
+        api.getRbacRoles().catch(() => null),
+      ]);
       setUsers(uRes.users);
       setSmtpConfigured(Boolean(uRes.smtpConfigured));
       setAudit(aRes.events);
+      if (rbacRes) {
+        setRolePermissionsMap(rbacRes.roles);
+      }
     }
   }, [isAdmin]);
 
@@ -255,6 +272,92 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
     } catch (err) {
       setError(formatError(err));
     }
+  };
+
+  const handleChangeUserRole = async (target: PublicUser, nextRole: UserRole) => {
+    if (target.role === nextRole) return;
+    setError(null);
+    setRbacFeedback(null);
+    try {
+      await api.updateUser(target.id, { role: nextRole });
+      setRbacFeedback({ ok: true, text: `${target.displayName}: ${t('rbacRoleUpdated')}` });
+      await loadBase();
+    } catch (err) {
+      setError(formatError(err));
+    }
+  };
+
+  const toggleRolePermission = (targetRole: UserRole, perm: Permission) => {
+    if (targetRole === 'admin' || !rolePermissionsMap) return;
+    setRolePermissionsMap((prev) => {
+      if (!prev) return prev;
+      const current = new Set(prev[targetRole]);
+      if (current.has(perm)) {
+        current.delete(perm);
+      } else {
+        current.add(perm);
+      }
+      return {
+        ...prev,
+        [targetRole]: ALL_PERMISSIONS.filter((p) => current.has(p)),
+      };
+    });
+  };
+
+  const handleSaveRolePermissions = async (targetRole: UserRole) => {
+    if (targetRole === 'admin' || !rolePermissionsMap) return;
+    setRbacSavingRole(targetRole);
+    setRbacFeedback(null);
+    try {
+      const res = await api.updateRolePermissions(targetRole, rolePermissionsMap[targetRole]);
+      setRolePermissionsMap(res.roles);
+      setRbacFeedback({ ok: true, text: `${tRole(targetRole)}: ${t('rbacSavedNote')}` });
+      await loadBase();
+    } catch (err) {
+      setRbacFeedback({ ok: false, text: formatError(err) });
+    } finally {
+      setRbacSavingRole(null);
+    }
+  };
+
+  const openUserPermissionsModal = (target: PublicUser) => {
+    setEditingPermsUser(target);
+    setPermAllowDraft(target.permissionOverrides?.allow ?? []);
+    setPermDenyDraft(target.permissionOverrides?.deny ?? []);
+  };
+
+  const setUserPermOverride = (perm: Permission, mode: 'inherit' | 'allow' | 'deny') => {
+    setPermAllowDraft((prev) => {
+      const filtered = prev.filter((p) => p !== perm);
+      return mode === 'allow' ? [...filtered, perm] : filtered;
+    });
+    setPermDenyDraft((prev) => {
+      const filtered = prev.filter((p) => p !== perm);
+      return mode === 'deny' ? [...filtered, perm] : filtered;
+    });
+  };
+
+  const handleSaveUserOverrides = async () => {
+    if (!editingPermsUser) return;
+    setSavingUserPerms(true);
+    setError(null);
+    try {
+      await api.updateUserPermissions(editingPermsUser.id, {
+        allow: permAllowDraft,
+        deny: permDenyDraft,
+      });
+      setEditingPermsUser(null);
+      await loadBase();
+    } catch (err) {
+      setError(formatError(err));
+    } finally {
+      setSavingUserPerms(false);
+    }
+  };
+
+  const permLabel = (perm: Permission) => {
+    const key = `perm_${perm.replace(/\./g, '_')}` as TranslationKey;
+    return t(key);
   };
 
   const handleCreateResetLink = async (target: PublicUser) => {
@@ -365,17 +468,17 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
         </div>
         {health && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t('version')}</div>
-              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{health.version}</div>
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+              <div className="text-xs text-[var(--text-muted)]">{t('version')}</div>
+              <div className="font-mono font-semibold text-[var(--text-primary)]">{health.version}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t('dbDialect')}</div>
-              <div className="font-mono font-semibold uppercase text-slate-900 dark:text-slate-100">{health.dbDialect}</div>
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+              <div className="text-xs text-[var(--text-muted)]">{t('dbDialect')}</div>
+              <div className="font-mono font-semibold uppercase text-[var(--text-primary)]">{health.dbDialect}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t('authMode')}</div>
-              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{health.authMode}</div>
+            <div className="p-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-default)]">
+              <div className="text-xs text-[var(--text-muted)]">{t('authMode')}</div>
+              <div className="font-mono font-semibold text-[var(--text-primary)]">{health.authMode}</div>
             </div>
           </div>
         )}
@@ -385,13 +488,13 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       {isAdmin && (
         <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
-              <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <div className="flex items-center gap-2 font-semibold text-sm text-[var(--text-primary)]">
+              <Download className="w-4 h-4 text-[var(--accent-text)]" />
               <span>{t('backupTitle')}</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               {t('backupHint')}{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+              <code className="px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-default)] font-mono text-[11px] text-[var(--text-secondary)]">
                 pnpm backup
               </code>
             </p>
@@ -399,7 +502,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           <a
             href={api.backupDownloadUrl()}
             download
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white text-xs sm:text-sm font-medium hover:bg-indigo-700 dark:hover:bg-indigo-600 shrink-0 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm font-medium shrink-0 transition-colors"
           >
             <Download className="w-4 h-4" />
             <span>{t('backupDownloadBtn')}</span>
@@ -410,8 +513,8 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       {/* Self-service password change (multi-user) */}
       {health?.authMode === 'multi-user' && (
         <Card className="p-4 space-y-3">
-          <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
-            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+          <div className="flex items-center gap-2 font-semibold text-sm text-[var(--text-primary)]">
+            <KeyRound className="w-4 h-4 text-[var(--accent-text)]" />
             <span>{t('changePasswordTitle')}</span>
           </div>
           {pwFeedback && (
@@ -473,7 +576,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
         <Card className="p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
-              <Link2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Link2 className="w-4 h-4 text-[var(--accent-text)]" />
               <span>{t('integrationsTitle')}</span>
             </div>
             {projects.length > 0 && (
@@ -675,7 +778,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
-                <Terminal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <Terminal className="w-4 h-4 text-[var(--accent-text)]" />
                 <span>{t('apiTokensTitle')}</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('apiTokensSubtitle')}</p>
@@ -813,7 +916,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{t('ciSnippetsTitle')}</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('ciSnippetsHint')}</div>
               </div>
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-0.5 text-xs">
+              <div className="uikit-segmented text-xs">
                 {(['github', 'gitlab', 'jenkins'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -822,10 +925,10 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                       setCiSnippetTab(tab);
                       setCopiedSnippet(false);
                     }}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 cursor-pointer ${
                       ciSnippetTab === tab
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs font-medium'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        ? 'uikit-segment-active'
+                        : 'uikit-segment text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {tab === 'github' ? 'GitHub Actions' : tab === 'gitlab' ? 'GitLab CI' : 'Jenkins'}
@@ -834,7 +937,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
               </div>
             </div>
             <div className="relative">
-              <pre className="p-3 rounded-lg bg-slate-900 dark:bg-slate-950 border border-slate-800 text-slate-100 font-mono text-[11px] overflow-x-auto leading-relaxed">
+              <pre className="p-3 rounded-xl bg-black/[0.04] dark:bg-black/35 border border-[var(--border-default)] text-[var(--text-primary)] font-mono text-[11px] overflow-x-auto leading-relaxed">
                 {getCiSnippet(ciSnippetTab, selectedProjectId)}
               </pre>
               <button
@@ -843,7 +946,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                   void navigator.clipboard?.writeText(getCiSnippet(ciSnippetTab, selectedProjectId));
                   setCopiedSnippet(true);
                 }}
-                className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[11px] cursor-pointer"
+                className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] hover:bg-[var(--surface-card)] border border-[var(--border-default)] text-[var(--text-primary)] text-[11px] cursor-pointer"
               >
                 {copiedSnippet ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 <span>{copiedSnippet ? t('apiTokenCopied') : t('apiTokenCopyBtn')}</span>
@@ -857,8 +960,8 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
       {canManageIntegrations && projects.length > 0 && (
         <Card className="p-4 sm:p-5 space-y-4">
           <div>
-            <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-              <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--accent-text)]" />
               <span>{t('customFieldsTitle')}</span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1001,7 +1104,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-                <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <Bell className="w-4 h-4 text-[var(--accent-text)]" />
                 <span>{t('alertsTitle')}</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('alertsSubtitle')}</p>
@@ -1282,7 +1385,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
         <Card className="p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-slate-100">
-              <UserPlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <UserPlus className="w-4 h-4 text-[var(--accent-text)]" />
               <span>{t('usersManagement')}</span>
             </div>
             {health?.authMode === 'multi-user' && (
@@ -1451,32 +1554,68 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {users.map((u) => (
+                {users.map((u) => {
+                  const allowCount = u.permissionOverrides?.allow.length ?? 0;
+                  const denyCount = u.permissionOverrides?.deny.length ?? 0;
+                  return (
                   <tr key={u.id}>
-                    <td className="py-2 pr-3 font-medium text-slate-900 dark:text-slate-100">{u.displayName}</td>
-                    <td className="py-2 pr-3 text-slate-600 dark:text-slate-400">{u.email}</td>
-                    <td className="py-2 pr-3 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-                      {tRole(u.role)}
+                    <td className="py-2 pr-3 font-medium text-[var(--text-primary)]">{u.displayName}</td>
+                    <td className="py-2 pr-3 text-[var(--text-secondary)]">{u.email}</td>
+                    <td className="py-2 pr-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {u.id !== user.id ? (
+                          <AppSelect
+                            size="sm"
+                            value={u.role}
+                            onValueChange={(val) => void handleChangeUserRole(u, val as UserRole)}
+                            options={[
+                              { value: 'admin', label: tRole('admin') },
+                              { value: 'lead', label: tRole('lead') },
+                              { value: 'tester', label: tRole('tester') },
+                              { value: 'viewer', label: tRole('viewer') },
+                            ]}
+                            className="w-36"
+                          />
+                        ) : (
+                          <span className="text-xs font-semibold text-[var(--accent-text)]">
+                            {tRole(u.role)}
+                          </span>
+                        )}
+                        {(allowCount > 0 || denyCount > 0) && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--accent-tint)] text-[var(--accent-text)] border border-[var(--accent-border)]">
+                            {t('rbacOverridesBadge')}: +{allowCount}/-{denyCount}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2 pr-3">
                       <span
                         className={`px-2 py-0.5 rounded text-xs ${
                           u.isActive
                             ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                            : 'bg-[var(--surface-subtle)] text-[var(--text-muted)]'
                         }`}
                       >
                         {u.isActive ? t('active') : t('inactive')}
                       </span>
                     </td>
-                    <td className="py-2 text-right space-x-3">
+                    <td className="py-2 text-right space-x-3 whitespace-nowrap">
+                      {u.role !== 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => openUserPermissionsModal(u)}
+                          className="text-xs text-[var(--accent-text)] hover:underline cursor-pointer font-medium"
+                        >
+                          {t('rbacUserPermsBtn')}
+                        </button>
+                      )}
                       {health?.authMode === 'multi-user' && u.id !== user.id && (
                         <>
                           {!u.isActive ? (
                             <button
                               type="button"
                               onClick={() => handleResendInvite(u)}
-                              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
+                              className="text-xs text-[var(--accent-text)] hover:underline cursor-pointer"
                             >
                               {t('resendInviteBtn')}
                             </button>
@@ -1484,7 +1623,7 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                             <button
                               type="button"
                               onClick={() => handleCreateResetLink(u)}
-                              className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline cursor-pointer"
+                              className="text-xs text-[var(--accent-text)] hover:underline cursor-pointer"
                             >
                               {t('resetLinkBtn')}
                             </button>
@@ -1495,15 +1634,106 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
                         <button
                           type="button"
                           onClick={() => toggleUserActive(u)}
-                          className="text-xs text-slate-600 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-indigo-300 underline cursor-pointer"
+                          className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-text)] underline cursor-pointer"
                         >
                           {u.isActive ? t('disableUser') : t('enableUser')}
                         </button>
                       )}
                     </td>
                   </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Role Permissions Matrix */}
+      {isAdmin && rolePermissionsMap && (
+        <Card className="p-4 space-y-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 font-semibold text-sm text-[var(--text-primary)]">
+              <Shield className="w-4 h-4 text-[var(--accent-text)]" />
+              <span>{t('rbacMatrixTitle')}</span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">{t('rbacMatrixDesc')}</p>
+          </div>
+
+          {rbacFeedback && (
+            <div
+              className={`p-2.5 rounded-lg border text-xs ${
+                rbacFeedback.ok
+                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              {rbacFeedback.text}
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-[var(--text-muted)] border-b border-[var(--border-default)]">
+                <tr>
+                  <th className="py-2 pr-4 font-semibold">{t('rbacUserPermsBtn')}</th>
+                  {(['admin', 'lead', 'tester', 'viewer'] as const).map((r) => (
+                    <th key={r} className="py-2 px-3 text-center font-semibold">
+                      {tRole(r)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-default)]">
+                {ALL_PERMISSIONS.map((perm) => (
+                  <tr key={perm} className="hover:bg-[var(--surface-subtle)]">
+                    <td className="py-2 pr-4">
+                      <div className="font-medium text-[var(--text-primary)]">{permLabel(perm)}</div>
+                      <div className="text-[10px] font-mono text-[var(--text-muted)]">{perm}</div>
+                    </td>
+                    <td className="py-2 px-3 text-center">
+                      <input
+                        type="checkbox"
+                        checked={true}
+                        disabled
+                        title={t('rbacAdminLockedHint')}
+                        className="accent-[var(--accent)] opacity-60 cursor-not-allowed"
+                      />
+                    </td>
+                    {(['lead', 'tester', 'viewer'] as const).map((r) => (
+                      <td key={r} className="py-2 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={rolePermissionsMap[r].includes(perm)}
+                          onChange={() => toggleRolePermission(r, perm)}
+                          aria-label={`${r}:${perm}`}
+                          className="accent-[var(--accent)] cursor-pointer w-4 h-4"
+                        />
+                      </td>
+                    ))}
+                  </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="border-t border-[var(--border-default)]">
+                  <td className="py-2.5 pr-4 text-[11px] text-[var(--text-muted)]">
+                    {t('rbacAdminLockedHint')}
+                  </td>
+                  <td className="py-2.5 px-3 text-center text-[11px] text-[var(--text-muted)]">—</td>
+                  {(['lead', 'tester', 'viewer'] as const).map((r) => (
+                    <td key={r} className="py-2.5 px-3 text-center">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={rbacSavingRole === r}
+                        onClick={() => void handleSaveRolePermissions(r)}
+                      >
+                        {rbacSavingRole === r ? '...' : t('save')}
+                      </Button>
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
             </table>
           </div>
         </Card>
@@ -1561,6 +1791,89 @@ export function SettingsPage({ user, onNavigate }: SettingsPageProps) {
           await loadApiTokens(selectedProjectId);
         }}
       />
+
+      <Dialog
+        open={editingPermsUser !== null}
+        onOpenChange={(next) => {
+          if (!next && !savingUserPerms) setEditingPermsUser(null);
+        }}
+        title={
+          editingPermsUser
+            ? `${t('rbacUserPermsTitle')}: ${editingPermsUser.displayName}`
+            : t('rbacUserPermsTitle')
+        }
+        description={t('rbacUserPermsHint')}
+        maxWidthClass="max-w-xl"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              disabled={savingUserPerms}
+              onClick={() => setEditingPermsUser(null)}
+            >
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={savingUserPerms}
+              onClick={() => void handleSaveUserOverrides()}
+            >
+              {savingUserPerms ? '...' : t('save')}
+            </Button>
+          </>
+        }
+      >
+        {editingPermsUser && (
+          <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+            {ALL_PERMISSIONS.map((perm) => {
+              const mode: 'inherit' | 'allow' | 'deny' = permDenyDraft.includes(perm)
+                ? 'deny'
+                : permAllowDraft.includes(perm)
+                  ? 'allow'
+                  : 'inherit';
+              const roleHas =
+                rolePermissionsMap?.[editingPermsUser.role]?.includes(perm) ??
+                can(editingPermsUser.role, perm);
+
+              return (
+                <div
+                  key={perm}
+                  className="p-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-[var(--text-primary)]">
+                      {permLabel(perm)}
+                    </div>
+                    <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                      {perm} · {tRole(editingPermsUser.role)}: {roleHas ? '✓' : '—'}
+                    </div>
+                  </div>
+                  <div className="uikit-segmented shrink-0 text-[11px]">
+                    {(['inherit', 'allow', 'deny'] as const).map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setUserPermOverride(perm, opt)}
+                        className={`px-2.5 py-1 cursor-pointer ${
+                          mode === opt
+                            ? 'uikit-segment-active'
+                            : 'uikit-segment text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {opt === 'inherit'
+                          ? t('rbacInherit')
+                          : opt === 'allow'
+                            ? t('rbacAllow')
+                            : t('rbacDeny')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

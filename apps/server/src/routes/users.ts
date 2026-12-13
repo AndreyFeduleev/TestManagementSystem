@@ -1,16 +1,27 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
+  ALL_PERMISSIONS,
   CreateUserInputSchema,
   InviteUserInputSchema,
+  UpdateRolePermissionsInputSchema,
   UpdateUserInputSchema,
+  UpdateUserPermissionsInputSchema,
+  UserRoleSchema,
   type AuditEvent,
 } from '@testfed/shared';
 import type { AppConfig } from '../config.js';
 import type { DbHandle } from '../db/connection.js';
 import { recordAuditEvent } from '../auth/audit.js';
 import { hashPassword } from '../auth/password.js';
-import { requirePermission, toPublicUser } from '../auth/plugin.js';
+import { requirePermission, toPublicUser, userHasPermission } from '../auth/plugin.js';
+import {
+  enrichPublicUser,
+  enrichPublicUsers,
+  getRolePermissionsMap,
+  setRolePermissions,
+  setUserPermissionOverrides,
+} from '../auth/rbac.js';
 import { createAuthToken, resolvePublicBaseUrl } from '../services/authTokenService.js';
 import {
   buildInviteEmail,
@@ -36,7 +47,7 @@ export async function registerUserRoutes(
         .execute();
 
       return reply.send({
-        users: rows.map(toPublicUser),
+        users: await enrichPublicUsers(dbHandle.db, rows),
         smtpConfigured: mailSender.isConfigured,
       });
     },
@@ -83,7 +94,7 @@ export async function registerUserRoutes(
         metadata: { email, role: input.role },
       });
 
-      return reply.code(201).send({ user: toPublicUser(userRow) });
+      return reply.code(201).send({ user: await enrichPublicUser(dbHandle.db, userRow) });
     },
   );
 
@@ -96,8 +107,9 @@ export async function registerUserRoutes(
       }
 
       const input = InviteUserInputSchema.parse(request.body);
-      const actorRole = request.currentUser?.role;
-      if (actorRole !== 'admin' && !(actorRole === 'lead' && input.role === 'viewer')) {
+      const actor = request.currentUser;
+      const canManageUsers = actor ? userHasPermission(actor, 'users.manage') : false;
+      if (!canManageUsers && !(actor?.role === 'lead' && input.role === 'viewer')) {
         return reply.code(403).send({ error: 'Only admins can invite non-viewer users' });
       }
       const email = input.email.toLowerCase();
@@ -357,7 +369,82 @@ export async function registerUserRoutes(
         },
       });
 
-      return reply.send({ user: toPublicUser(updated) });
+      return reply.send({ user: await enrichPublicUser(dbHandle.db, updated) });
+    },
+  );
+
+  app.get(
+    '/api/v1/rbac/roles',
+    { preHandler: requirePermission('users.manage') },
+    async (_request, reply) => {
+      const roles = await getRolePermissionsMap(dbHandle.db);
+      return reply.send({
+        roles,
+        allPermissions: ALL_PERMISSIONS,
+      });
+    },
+  );
+
+  app.put<{ Params: { role: string } }>(
+    '/api/v1/rbac/roles/:role/permissions',
+    { preHandler: requirePermission('users.manage') },
+    async (request, reply) => {
+      const role = UserRoleSchema.parse(request.params.role);
+      if (role === 'admin') {
+        return reply.code(400).send({ error: 'Admin role always has all permissions' });
+      }
+      const input = UpdateRolePermissionsInputSchema.parse(request.body);
+      const permissions = await setRolePermissions(dbHandle.db, role, input.permissions);
+      const roles = await getRolePermissionsMap(dbHandle.db);
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'rbac.role_permissions_updated',
+        entityType: 'role',
+        entityId: role,
+        metadata: { permissions },
+      });
+
+      return reply.send({ role, permissions, roles });
+    },
+  );
+
+  app.put<{ Params: { id: string } }>(
+    '/api/v1/users/:id/permissions',
+    { preHandler: requirePermission('users.manage') },
+    async (request, reply) => {
+      const { id } = request.params;
+      const input = UpdateUserPermissionsInputSchema.parse(request.body);
+
+      const target = await dbHandle.db
+        .selectFrom('users')
+        .selectAll()
+        .where('id', '=', id)
+        .executeTakeFirst();
+
+      if (!target) {
+        return reply.code(404).send({ error: 'User not found' });
+      }
+      if (target.role === 'admin') {
+        return reply.code(400).send({ error: 'Admin role always has all permissions' });
+      }
+
+      const overrides = await setUserPermissionOverrides(
+        dbHandle.db,
+        id,
+        input.allow,
+        input.deny,
+      );
+
+      await recordAuditEvent(dbHandle.db, {
+        actorUserId: request.currentUser?.id ?? null,
+        action: 'user.permissions_updated',
+        entityType: 'user',
+        entityId: id,
+        metadata: overrides,
+      });
+
+      return reply.send({ user: await enrichPublicUser(dbHandle.db, target) });
     },
   );
 

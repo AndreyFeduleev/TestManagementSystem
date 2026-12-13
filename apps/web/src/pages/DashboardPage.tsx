@@ -155,7 +155,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Card className="p-3.5 space-y-1">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-indigo-500" />
+                <Layers className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span>{t('dashboardTotalTests')}</span>
               </div>
               <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
@@ -185,7 +185,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
 
             <Card className="p-3.5 space-y-1">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Play className="w-3.5 h-3.5 text-indigo-500" />
+                <Play className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                 <span>{t('dashboardOpenRuns')}</span>
               </div>
               <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
@@ -221,7 +221,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate(`/projects/${projectId}/runs`)}
-                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer"
                   >
                     {t('testRuns')}
                   </button>
@@ -240,7 +240,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
                           key={r.id}
                           type="button"
                           onClick={() => onNavigate(`/runs/${r.id}`)}
-                          className="w-full text-left p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-500/60 space-y-1.5 cursor-pointer"
+                          className="w-full text-left p-3 rounded-lg border border-[var(--border-default)] bg-[var(--surface-subtle)] hover:border-[var(--accent-border)] space-y-1.5 cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -318,7 +318,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate(`/projects/${projectId}/automation`)}
-                    className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer"
                   >
                     {t('dashboardOpenCi')}
                   </button>
@@ -383,7 +383,7 @@ export function DashboardPage({ projectId, onNavigate }: DashboardPageProps) {
                               href={iss.externalUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 font-mono font-semibold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0"
+                              className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--accent-text)] hover:underline shrink-0"
                             >
                               <span>{iss.externalKey}</span>
                               <ExternalLink className="w-3 h-3" />

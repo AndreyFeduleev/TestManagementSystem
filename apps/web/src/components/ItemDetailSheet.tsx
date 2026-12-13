@@ -267,7 +267,7 @@ export function ItemDetailSheet({
                 >
                   {step.sharedStepId && step.sharedStepSteps ? (
                     <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)]">
                         <Layers className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           {idx + 1}. {t('sharedStepBadge')}: {step.sharedStepTitle ?? step.action}
